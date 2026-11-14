@@ -29,7 +29,21 @@ $Testes = @(
     '03_isolamento_condominios.test.sql',
     '04_papeis_importador_anexos.test.sql',
     '06_matriz_views.test.sql',
-    '07_matriz_funcoes.test.sql'
+    '07_matriz_funcoes.test.sql',
+    '09_cobertura_fase1.test.sql',
+    # Fase 1.2 (13/11/2026): tenant, janela PUBLIC, conciliacao, auditoria
+    # hibrida, purga e privilegios do app_owner
+    '10_integridade_tenant.test.sql',
+    '11_janela_public.test.sql',
+    '12_conciliacao_criterios.test.sql',
+    '13_auditoria_hibrida.test.sql',
+    '14_purga_acesso_log.test.sql',
+    '15_privilegios_app_owner.test.sql',
+    '16_estado_competencia.test.sql',
+    '17_meus_condominios.test.sql',
+    '18_conciliacao_leitura.test.sql',
+    '19_tolerancia.test.sql',
+    '20_inicializacao_visibilidade.test.sql'
 )
 
 # Verificacoes AUTOCONTIDAS (SQL puro, sem pgtap, sem usuario, sem dado).
@@ -89,28 +103,95 @@ function Invoke-PsqlArquivo {
     return $saida
 }
 
-# As migrations novas que a Etapa 7 criou - a secao de idempotencia as
-# reaplica e compara o estado antes/depois (ver o fim do runner).
+# As migrations que a secao de idempotencia reaplica, EM ORDEM CRONOLOGICA.
+#
+# A lista precisa ser completa e ordenada: a 01800 (Etapa 7) recria as 5 views
+# financeiras SEM o `coalesce`, e a 02100 (Fase 1) recria as mesmas views COM
+# ele. Sem a 02100 na lista, a reaplicacao da 01800 tiraria o `coalesce` e a
+# verificacao acusaria "reaplicacao mudou o estado" - foi exatamente o que
+# aconteceu na primeira rodada da Fase 1 (a verificacao pegou o conflito).
 $MigrationsIdempotentes = @(
     '20261112001700_fase0_rpc_permissao.sql',
     '20261112001800_fase0_views_limiar.sql',
-    '20261112001900_fase0_revoga_grants_permitidos.sql'
+    '20261112001900_fase0_revoga_grants_permitidos.sql',
+    '20261113002000_fase0_rls_pendencias.sql',
+    '20261113002100_fase0_agregados_coalesce.sql',
+    '20261113002200_fase0_storage_policy_update.sql',
+    '20261113002300_fase0_storage_privilegios_anon.sql',
+    '20261113002400_fase0_storage_privilegios_anon_buckets.sql',
+    # Fase 1.2 (13/11/2026)
+    '20261113002450_fase0_default_privileges_public.sql',
+    '20261113002500_fase0_integridade_tenant_rpcs.sql',
+    '20261113002550_fase0_privilegios_app_owner.sql',
+    '20261113002600_fase0_conciliacao_criterios.sql',
+    '20261113002650_fase0_auditoria_hibrida.sql',
+    '20261114002700_fase0_estado_competencia.sql',
+    '20261114002800_fase0_v_meus_condominios.sql',
+    '20261114002900_fase0_v_conciliacao_leitura.sql',
+    '20261114003000_fase0_catalogo_granularidade.sql',
+    '20261114003010_fase0_inicializa_visibilidade.sql'
 )
 
 # Snapshot textual de TUDO que vive no schema public (definicoes + grants).
 # Serve de comparacao: se a reaplicacao mudar alguma coisa, o build quebra.
+#
+# O schema `storage` entra com um carater PROPRIO (as 4 policies do bucket e
+# os flags de RLS das duas tabelas) e NAO com o `relacl` cru: a plataforma
+# reescreve os ACLs do storage a cada inicializacao do projeto, e compara-los
+# aqui geraria falso positivo de idempotencia. O ACL do `anon` e verificado
+# pelos testes de drift (T47/T48), que medem o estado real e nao uma
+# comparacao antes/depois.
 $SqlSnapshot = @'
-select 'fn|' || p.proname || '|' || pg_get_functiondef(p.oid) || '|' || coalesce(p.proacl::text, '-')
+select 'fn|' || p.proname || '|' || pg_get_functiondef(p.oid) || '|' || coalesce(p.proacl::text, '-') || '|' || pg_get_userbyid(p.proowner)
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'public'
 union all
 select 'rel|' || c.relname || '|' || coalesce(c.relacl::text, '-') || '|' ||
-       coalesce(pg_get_viewdef(c.oid, true), '-')
+       coalesce(pg_get_viewdef(c.oid, true), '-') || '|' || pg_get_userbyid(c.relowner)
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
  where n.nspname = 'public'
    and c.relkind in ('r', 'v', 'm', 'S')
+union all
+select 'rls|' || c.relname || '|' || c.relrowsecurity::text || '|' || c.relforcerowsecurity::text
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public'
+   and c.relkind = 'r'
+union all
+select 'pol|' || p.polname || '|' || p.polcmd::text || '|' || p.polroles::text || '|' ||
+       coalesce(pg_get_expr(p.polqual, p.polrelid), '-') || '|' ||
+       coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-')
+  from pg_policy p
+  join pg_class c on c.oid = p.polrelid
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public'
+union all
+select 'trg|' || t.tgname || '|' || t.tgrelid::regclass::text || '|' || t.tgtype::text
+  from pg_trigger t
+  join pg_class c on c.oid = t.tgrelid
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public'
+   and not t.tgisinternal
+union all
+select 'acl|' || pg_get_userbyid(d.defaclrole) || '|' || coalesce(n2.nspname, '-') || '|' ||
+       d.defaclobjtype::text || '|' || d.defaclacl::text
+  from pg_default_acl d
+  left join pg_namespace n2 on n2.oid = d.defaclnamespace
+union all
+select 'stg|' || c.relname || '|' ||
+       coalesce((select string_agg(
+                   p.polcmd::text || ' / ' || p.polroles::text || ' / ' ||
+                   coalesce(pg_get_expr(p.polqual, p.polrelid), '-') || ' / ' ||
+                   coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-'),
+                   ' ;; ' order by p.polname)
+                  from pg_policy p where p.polrelid = c.oid), '-') || '|' ||
+       c.relrowsecurity::text || '|' || c.relforcerowsecurity::text
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'storage'
+   and c.relname in ('objects', 'buckets')
 order by 1;
 '@
 
@@ -276,9 +357,13 @@ Write-Host ''
 Write-Host '=== e2e: API REST com token real ===' -ForegroundColor Cyan
 
 if (-not $python) {
-    Write-Host 'python nao encontrado -- pulando o teste e2e' -ForegroundColor Yellow
+    Write-Host 'FALHOU: python nao encontrado - e2e REST NAO EXECUTADO' -ForegroundColor Red
+    # "nao executado" = falha: um build verde sem e2e nao vale nada.
+    $total++
+    $falhas++
 } else {
     $saidaE2e = & $python (Join-Path $PSScriptRoot 'e2e_rest.py') 2>&1
+    $codigoE2e = $LASTEXITCODE
     $saidaE2e | ForEach-Object { Write-Host $_ }
 
     $textoE2e = ($saidaE2e | Out-String)
@@ -287,10 +372,51 @@ if (-not $python) {
     $total += $okE2e
     $falhas += $notOkE2e
 
+    if ($codigoE2e -ne 0) {
+        $falhas++
+        Write-Host "FALHOU: e2e REST saiu com codigo $codigoE2e" -ForegroundColor Red
+    }
+
     if ($notOkE2e -gt 0) {
         Write-Host "FALHOU: $notOkE2e verificacao(oes) no e2e" -ForegroundColor Red
-    } else {
+    } elseif ($codigoE2e -eq 0) {
         Write-Host "OK: $okE2e verificacao(oes) no e2e" -ForegroundColor Green
+    }
+}
+
+# ----------------------------------------------------------------------------
+# TESTE DE STORAGE (Fase 1: achados A2 e A7) - API real do Storage
+# ----------------------------------------------------------------------------
+# Complementa o 09 (que testa a policy por SQL): aqui o comportamento e
+# verificado pelo CAMINHO REAL do front - HTTP com token de verdade (upload,
+# substituicao, download, listagem), incluindo o `anon`.
+Write-Host ''
+Write-Host '=== e2e: storage (API real) ===' -ForegroundColor Cyan
+
+if (-not $python) {
+    Write-Host 'FALHOU: python nao encontrado - e2e STORAGE NAO EXECUTADO' -ForegroundColor Red
+    $total++
+    $falhas++
+} else {
+    $saidaSt = & $python (Join-Path $PSScriptRoot 'e2e_storage_fase1.py') 2>&1
+    $codigoSt = $LASTEXITCODE
+    $saidaSt | ForEach-Object { Write-Host $_ }
+
+    $textoSt = ($saidaSt | Out-String)
+    $okSt    = ([regex]::Matches($textoSt, '(?m)^\s*ok\s+\d+\.')).Count
+    $notOkSt = ([regex]::Matches($textoSt, '(?m)^\s*NOT OK\s+\d+\.')).Count
+    $total += $okSt
+    $falhas += $notOkSt
+
+    if ($codigoSt -ne 0) {
+        $falhas++
+        Write-Host "FALHOU: e2e de storage saiu com codigo $codigoSt" -ForegroundColor Red
+    }
+
+    if ($notOkSt -gt 0) {
+        Write-Host "FALHOU: $notOkSt verificacao(oes) no e2e de storage" -ForegroundColor Red
+    } elseif ($codigoSt -eq 0) {
+        Write-Host "OK: $okSt verificacao(oes) no e2e de storage" -ForegroundColor Green
     }
 }
 

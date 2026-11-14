@@ -15,7 +15,10 @@
 --   Dashboard > SQL Editor > cole este arquivo > Run
 --   (ou: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 01-zerar_privilegios_remoto.sql)
 --
--- ⚠️ RODE UMA VEZ, e só depois de `supabase db push`.
+-- ⚠️ RODE UMA VEZ, ANTES do `supabase db push` (ordem: bootstrap → push → drift).
+--   O bootstrap zera os default privileges e revoga o default de PUBLIC das
+--   funções em `public`; executá-lo DEPOIS do push deixaria os objetos
+--   criados pelo push sob o default da plataforma.
 -- ============================================================================
 
 
@@ -64,13 +67,285 @@ alter default privileges for role postgres in schema public
 
 
 -- ============================================================================
+-- 1b. SCHEMA `storage` — PRIVILÉGIOS DO `anon` (achados A7 e M-1)
+-- ============================================================================
+-- O `anon` tem INSERT/UPDATE/DELETE em `storage.objects` E em
+-- `storage.buckets`: a plataforma concede `grant all` nas duas (migration da
+-- plataforma `0046-buckets-objects-grants.sql`), e a `0073` só revoga
+-- TRUNCATE/REFERENCES/TRIGGER/MAINTAIN. O privilégio foi concedido pelo
+-- OWNER da plataforma (`supabase_storage_admin`) num GRANT explícito — não é
+-- default privilege.
+--
+-- ⚠️ LIMITAÇÃO DE PROPRIEDADE (esperada no hospedado):
+--   revogar exige ser owner ou ter ADMIN OPTION sobre a concessão. O
+--   `postgres` hospedado tem apenas GRANT OPTION sobre as PRÓPRIAS
+--   concessões → o `revoke` do `anon` (concedido pelo owner) NÃO é aplicável
+--   por este papel.
+--
+--   O que então protege o ambiente? A **Camada 1: o RLS**. As 4 policies do
+--   bucket `anexos` são `to authenticated` → não existe policy nenhuma para
+--   `anon`/`public` no schema `storage` → o `anon` não lê nem escreve nada
+--   no bucket, mesmo com o privilégio de tabela. E a plataforma pode
+--   reaplicar o GRANT a cada inicialização do projeto.
+--
+--   Por isso o passo é: TENTAR → VERIFICAR no catálogo → registrar o
+--   resultado real (nunca declarar sucesso sem conferir), tabela por tabela
+--   e privilégio por privilégio.
+--
+-- ⚠️ O QUE ESTE PASSO NÃO ALCANÇA (limitação registrada):
+--   a plataforma também concede `ALL` a `anon` em `storage.buckets_analytics`
+--   (migration da plataforma `0038`). Essa tabela não tem policy nenhuma →
+--   o RLS nega tudo ao `anon` (exposição efetiva = zero), mas o ACL de
+--   escrita existe e o `postgres` não pode revogá-lo (o owner é
+--   `supabase_storage_admin`).
+-- ============================================================================
+do $$
+declare
+    v_antes   text;
+    v_depois  text;
+    v_antes_b text;
+    v_depois_b text;
+    v_ins     boolean;
+    v_upd     boolean;
+    v_del     boolean;
+    v_ins_b   boolean;
+    v_upd_b   boolean;
+    v_del_b   boolean;
+    v_owner   text;
+begin
+    select c.relowner::regrole::text into v_owner
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'storage' and c.relname = 'objects';
+
+    -- --- estado ANTES (registrado para a evidencia) ---------------------
+    select c.relacl::text into v_antes
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'storage' and c.relname = 'objects';
+    select c.relacl::text into v_antes_b
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'storage' and c.relname = 'buckets';
+
+    -- --- tentativa de revogacao (pode falhar por falta de propriedade) ----
+    begin
+        revoke insert, update, delete on storage.objects from anon;
+    exception
+        when insufficient_privilege then
+            raise warning
+                'A7: revogacao de anon em storage.objects NAO APLICAVEL por este papel '
+                '(falta de propriedade — o owner e supabase_storage_admin). '
+                'A protecao efetiva e o RLS: o bucket anexos nao tem policy para '
+                'anon nem public.';
+    end;
+    begin
+        revoke insert, update, delete on storage.buckets from anon;
+    exception
+        when insufficient_privilege then
+            raise warning
+                'A7/M-1: revogacao de anon em storage.buckets NAO APLICAVEL por este papel '
+                '(falta de propriedade — o owner e supabase_storage_admin). '
+                'A protecao efetiva e o RLS: nao ha policy alguma para anon em storage.buckets.';
+    end;
+
+    -- --- estado DEPOIS (medido, nunca presumido) --------------------------
+    select c.relacl::text into v_depois
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'storage' and c.relname = 'objects';
+    select c.relacl::text into v_depois_b
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'storage' and c.relname = 'buckets';
+
+    select has_table_privilege('anon','storage.objects','INSERT'),
+           has_table_privilege('anon','storage.objects','UPDATE'),
+           has_table_privilege('anon','storage.objects','DELETE')
+      into v_ins, v_upd, v_del;
+    select has_table_privilege('anon','storage.buckets','INSERT'),
+           has_table_privilege('anon','storage.buckets','UPDATE'),
+           has_table_privilege('anon','storage.buckets','DELETE')
+      into v_ins_b, v_upd_b, v_del_b;
+
+    -- --- resultado REAL, por tabela e por privilegio ---------------------
+    if v_ins or v_upd or v_del then
+        raise warning
+            'A7: o anon AINDA tem privilegio de escritura em storage.objects '
+            '(privilegio residual da plataforma, sem policy que o exponha). '
+            'INSERT=% UPDATE=% DELETE=% | ACL antes : % | ACL depois: %',
+            v_ins, v_upd, v_del, coalesce(v_antes, '-'), coalesce(v_depois, '-');
+    else
+        raise notice
+            'A7: privilege de escrita do anon removido de storage.objects (ACL: %)',
+            coalesce(v_depois, '-');
+    end if;
+
+    if v_ins_b or v_upd_b or v_del_b then
+        raise warning
+            'A7/M-1: o anon AINDA tem privilegio de escritura em storage.buckets '
+            '(privilegio residual da plataforma, sem policy que o exponha). '
+            'INSERT=% UPDATE=% DELETE=% | ACL antes : % | ACL depois: %',
+            v_ins_b, v_upd_b, v_del_b, coalesce(v_antes_b, '-'), coalesce(v_depois_b, '-');
+    else
+        raise notice
+            'A7/M-1: privilege de escrita do anon removido de storage.buckets (ACL: %)',
+            coalesce(v_depois_b, '-');
+    end if;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 1c. DEFAULT PRIVILEGE DO PRÓPRIO `postgres` NO SCHEMA `storage` (B-3)
+-- ----------------------------------------------------------------------------
+-- Entrada medida no catálogo: `postgres | storage | tabelas` com
+-- `anon=arwdDxtm/postgres`. É INERTE hoje (o `postgres` não tem CREATE no
+-- schema `storage`), mas é uma armadilha.
+--
+-- ESTA REVOGAÇÃO É APLICÁVEL NO HOSPEDADO: um papel sempre pode alterar os
+-- PRÓPRIOS default privileges — não depende de propriedade de objeto, ao
+-- contrário da revogação dos privilégios de tabela acima.
+--
+-- REVERSÍVEL (exatamente): o comando inverso, com o mesmo papel e o mesmo
+-- grantor, restaura o estado anterior:
+--   alter default privileges for role postgres in schema storage
+--       grant all on tables to anon;
+-- ----------------------------------------------------------------------------
+do $$
+declare
+    v_antes       text;
+    v_depois      text;
+    v_antes_anon  boolean;
+    v_depois_anon boolean;
+    v_executor    text;
+    v_e_proprio   boolean;
+    v_e_super     boolean;
+    v_erro        text;
+begin
+    v_executor  := current_user;
+    v_e_proprio := (v_executor = 'postgres');
+    select r.rolsuper into v_e_super from pg_roles r where r.rolname = v_executor;
+
+    select coalesce(d.defaclacl::text, '(sem entrada)') into v_antes
+      from pg_default_acl d
+     where d.defaclrole = 'postgres'::regrole
+       and d.defaclnamespace = 'storage'::regnamespace
+       and d.defaclobjtype = 'r';
+    v_antes_anon := (v_antes like '%anon=%');
+
+    if v_e_proprio or v_e_super then
+        v_erro := null;
+        begin
+            execute 'alter default privileges for role postgres in schema storage '
+                 || 'revoke all on tables from anon';
+        exception when insufficient_privilege then
+            v_erro := 'o papel executor nao pode alterar os defaults do papel postgres';
+        end;
+
+        select coalesce(d.defaclacl::text, '(sem entrada)') into v_depois
+          from pg_default_acl d
+         where d.defaclrole = 'postgres'::regrole
+           and d.defaclnamespace = 'storage'::regnamespace
+           and d.defaclobjtype = 'r';
+        v_depois_anon := (v_depois like '%anon=%');
+
+        if v_erro is not null then
+            raise warning
+                'A7/B-3: default privilege do postgres no schema storage: NAO APLICAVEL (%s). ACL antes: %',
+                v_erro, v_antes;
+        elsif v_depois_anon then
+            raise warning
+                'A7/B-3: default privilege do postgres no schema storage: AINDA CONCEDE ACESSO A ANON. ACL antes: % | ACL depois: %',
+                v_antes, v_depois;
+        elsif v_antes_anon then
+            raise notice
+                'A7/B-3: default privilege do postgres no schema storage: REVOGADO. ACL depois: %',
+                v_depois;
+        else
+            raise notice
+                'A7/B-3: default privilege do postgres no schema storage: JA_NAO CONCEDIA ACESSO A ANON. ACL: %',
+                v_depois;
+        end if;
+    else
+        raise warning
+            'A7/B-3: default privilege do postgres no schema storage: NAO APLICAVEL '
+            '(o executor e % e nao e o proprio papel postgres nem superuser). ACL antes: %',
+            v_executor, v_antes;
+    end if;
+end;
+$$;
+
+-- A conferencia que importa: nenhuma policy de storage expoe o bucket ao
+-- anon/public. (O resultado esperado e VAZIO.)
+select policyname, cmd, roles::text as roles
+  from pg_policies
+ where schemaname = 'storage'
+   and (roles::text like '%anon%' or roles::text like '%public%');
+
+
+-- ============================================================================
+-- 1b. Funções em `public` nascem SEM EXECUTE de PUBLIC (Fase 1.2, D6)
+-- ============================================================================
+-- O default interno do Postgres é EXECUTE para PUBLIC nas funções novas.
+-- Nenhuma função da plataforma vive em `public` (verificado em 13/11/2026:
+-- as 27 funções de `public` são todas nossas) — a revogação só afeta o que
+-- criarmos daqui em diante. O default do `postgres` só governa objetos
+-- criados por ele; objetos criados pelo `supabase_admin`/plataforma ficam
+-- fora do alcance deste papel (risco aceito e documentado).
+--
+-- A migration 20261113002450 aplica o mesmo default ANTES de qualquer
+-- migration que crie função nova — esta linha cobre os objetos criados
+-- FORA das migrations.
+-- ============================================================================
+alter default privileges for role postgres in schema public
+    revoke execute on functions from public;
+-- O `grant execute ... to service_role` é NECESSÁRIO: o PostgreSQL descarta
+-- um default privileges com UM ÚNICO item de ACL (só o owner) e usa o default
+-- EMBUTIDO — que para funções é `owner + EXECUTE para PUBLIC` (medido em
+-- 13/11/2026). Com o segundo item, o default passa a valer de fato. O
+-- `service_role` é o mesmo papel que o ambiente hospedado já recebe por
+-- default (D-8) — assim LOCAL e HOSPEDADO ficam equivalentes.
+alter default privileges for role postgres in schema public
+    grant execute on functions to service_role;
+
+
+-- ============================================================================
 -- 2. PRIVILÉGIOS DO app_owner NO SCHEMA public
 -- ============================================================================
 -- O `app_owner` é o owner das funções e views privilegiadas (SECURITY
 -- DEFINER, com BYPASSRLS). Ele precisa de CREATE no schema public para
 -- poder RECEBER a propriedade dos objetos, e precisa ser membro do
 -- `postgres` para que o `postgres` possa fazer o `alter ... owner to`.
-grant usage, create on schema public to app_owner;
+--
+-- ⚠️ ASSIMETRIA CONSCIENTE (Fase 1.2, 13/11/2026)
+-- ------------------------------------------------
+-- O bootstrap LOCAL concede escrita (INSERT/UPDATE) ao `app_owner` em 8
+-- tabelas de negócio (competencias, fontes_importacao, fundos, importacoes,
+-- membros, perfis, rubricas, serie_historica_resumo) — por causa dos
+-- helpers de teste, que só existem lá. Este bootstrap NÃO replica esses
+-- grants, de propósito: nenhuma função de produção escreve nessas tabelas.
+-- Quando uma função de produção precisar, o mínimo será concedido NA MESMA
+-- migration da RPC que exija, com a validação de tenant dela — nunca um
+-- grant global antecipado aqui ou lá.
+--
+-- ⚠️ `CREATE` NÃO é concedido permanentemente (Fase 1.3, F-01).
+--
+-- Quem exige CREATE é o `ALTER ... OWNER TO app_owner` — e ele exige o CREATE
+-- do NOVO owner no schema. Quem concede, transfere e REVOGA é a própria
+-- migration, dentro da mesma transação (padrão D5):
+--
+--   grant create on schema public to app_owner;   -- 20261113002550 / 02700
+--   alter function ... owner to app_owner;
+--   revoke create on schema public from app_owner;
+--
+-- Conceder aqui deixaria o `app_owner` com poder de CRIAR OBJETOS em
+-- `public` para sempre — e o bootstrap roda ANTES do push, então um grant
+-- permanente aqui voltaria a valer mesmo depois de a `02550` revogar.
+-- Como as migrations da Fase 0 (01200/01300/01400) já estão registradas no
+-- histórico hospedado e não reexecutam, nenhuma delas precisa do CREATE
+-- durante o push.
+--
+-- O que o bootstrap DEVE manter de permanente: `usage` no schema (para as
+-- funções SECURITY DEFINER do app_owner resolverem objetos) e a adesão
+-- `app_owner to postgres` (sem ela o `postgres` não pode executar o
+-- `ALTER ... OWNER`).
+grant usage on schema public to app_owner;
 grant app_owner to postgres;
 
 

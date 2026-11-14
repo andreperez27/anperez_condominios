@@ -1,0 +1,95 @@
+/* ============================================================================
+   TOKENS — Identidade visual ANPEREZ Condominios
+   ----------------------------------------------------------------------------
+   A paleta NAO e um tema de template: ela foi derivada da logo do repositorio
+   (front/public/logo.png), que e um azul-marinho profundo com um unico
+   acento quente (dourado). O dourado e ACENTO (foco, ativo, destaque de
+   valor) — nunca cor dominante de superficie.
+
+   Regra de leitura de dinheiro: TUDO que mostra valor usa `tabular-nums`,
+   e o alinhamento a direita. Numero sem espaco tabular nao alinha em coluna
+   e o olho perde a comparacao vertical.
+   ========================================================================== */
+
+:root {
+  /* --- Azuis ANPEREZ (base e profundidade) --- */
+  --azul-marinho: #001030;
+  --azul-marinho-2: #001a46;
+  --azul-profundo: #002460;
+  --azul-medio: #003c84;
+  --azul-claro: #0b57a4;
+  --azul-luz: #dbe7f6;
+  --azul-luz-2: #eef4fb;
+
+  /* --- Dourado: acento de valor e foco --- */
+  --dourado: #f0cc54;
+  --dourado-forte: #d9ad2b;
+  --dourado-luz: #fdf3d0;
+
+  /* --- Superficies e texto --- */
+  --branco: #ffffff;
+  --cinza-50: #f7f9fc;
+  --cinza-100: #eef1f6;
+  --cinza-200: #e1e6ef;
+  --cinza-300: #cbd3e1;
+  --cinza-400: #98a2b3;
+  --cinza-600: #5b6675;
+  --cinza-800: #2b3444;
+  --texto: #131b2b;
+  --texto-suave: var(--cinza-600);
+  --texto-invertido: #ffffff;
+
+  /* --- Semanticos --- */
+  --sucesso: #1f8a5b;
+  --sucesso-luz: #e4f5ec;
+  --alerta: #b7791f;
+  --alerta-luz: #fdf1dc;
+  --erro: #c0392b;
+  --erro-luz: #fbe6e3;
+  --info: #2f6fb5;
+  --info-luz: #e4eefb;
+
+  /* --- Tipografia --- */
+  --fonte: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fonte-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  --t-11: 11px;
+  --t-12: 12px;
+  --t-13: 13px;
+  --t-14: 14px;
+  --t-16: 16px;
+  --t-20: 20px;
+  --t-24: 24px;
+  --t-32: 32px;
+
+  /* --- Espacamento (modulo de 4px) --- */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 20px;
+  --e-6: 24px;
+  --e-8: 32px;
+  --e-10: 40px;
+  --e-12: 48px;
+
+  /* --- Raio e sombra --- */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-full: 999px;
+  --sombra-1: 0 1px 2px rgba(0, 16, 48, 0.06), 0 1px 3px rgba(0, 16, 48, 0.08);
+  --sombra-2: 0 4px 12px rgba(0, 16, 48, 0.10);
+  --sombra-3: 0 12px 32px rgba(0, 16, 48, 0.16);
+
+  /* --- Estrutura --- */
+  --barra-altura: 60px;
+  --menu-largura: 286px;
+  --menu-largura-recolhido: 68px;
+  --largura-conteudo: 1440px;
+  --transicao: 160ms cubic-bezier(0.4, 0, 0.2, 1);
+  --z-menu: 40;
+  --z-cabecalho: 50;
+  --z-modal: 60;
+  --z-aviso: 70;
+}

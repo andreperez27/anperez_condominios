@@ -165,6 +165,13 @@ insert into cobertura_casos values
  'select public.fn_gerar_url_anexo((select a.id from public.anexos a where a.condominio_id = ''11111111-1111-1111-1111-111111111111'' and a.liberado_para_leitor = false order by a.id limit 1))',
  'erro', '42501', 'leitor'),
 
+-- Fase 1.3: resolucao humana da pendencia (auditor). A transicao NAO
+-- promove competencia — so a proxima reconciliacao reavalia.
+('fn_transicionar_pendencia',
+ 'select public.fn_transicionar_pendencia((select p.id from public.pendencias p where p.condominio_id = ''11111111-1111-1111-1111-111111111111'' and p.tipo = ''divergencia'' order by p.id limit 1), ''em_analise''::public.status_pendencia, ''COBERTURA'')', 'sem_erro',
+ 'select public.fn_transicionar_pendencia((select p.id from public.pendencias p where p.condominio_id = ''11111111-1111-1111-1111-111111111111'' and p.tipo = ''divergencia'' order by p.id limit 1), ''em_analise''::public.status_pendencia, ''COBERTURA'')',
+ 'erro', '42501', 'leitor'),
+
 -- Política de visibilidade
 ('fn_atualizar_visibilidade',
  'select public.fn_atualizar_visibilidade(''11111111-1111-1111-1111-111111111111'', ''auditor''::public.papel_membro, ''unidade'', 0)', 'sem_erro',
@@ -201,7 +208,18 @@ begin
                              'fn_revogar_tabelas_publicas',
                              'fn_revogar_objetos_futuros',
                              'fn_log_escrita',
-                             'fn_purgar_acesso_log')
+                             'fn_purgar_acesso_log',
+                             -- funcoes de MANUTENCAO (executam so como
+                             -- postgres): o caminho feliz e a negacao
+                             -- estao na bateria 14 (purga);
+                             'fn_purgar_acesso_log_global',
+                             -- funcao TRIGGER (nao e chamavel): o caminho
+                             -- feliz e a prova de EXECUCAO pelo gatilho
+                             -- (a bateria 20 verifica o efeito)
+                             'fn_auditoria_tecnica',
+                             -- funcao TRIGGER do gatilho de inicializacao
+                             -- (Fase 1.4): a prova de EXECUCAO e' a bateria 20
+                             'fn_inicializar_visibilidade_do_condominio')
        and not exists (
             select 1 from cobertura_casos c where c.fnome = p.proname
        );
@@ -214,6 +232,32 @@ begin
         insert into cobertura_resultado (verificacao, resultado)
         values ('todas as funcoes de producao tem caso', 'ok');
         raise notice 'OK: todas as funcoes de producao tem caso de cobertura';
+    end if;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- Bloco B2 — a funcao TRIGGER da auditoria híbrida tem de ter sido EXECUTADA
+--             (a prova de execucao e o contador de pg_stat_user_functions:
+--             ela nao e chamavel, e disparada pelos triggers das 12 tabelas)
+-- ----------------------------------------------------------------------------
+do $$
+declare
+    v_calls bigint;
+begin
+    select f.calls into v_calls
+      from pg_stat_user_functions f
+     where f.funcname = 'fn_auditoria_tecnica';
+
+    if coalesce(v_calls, 0) = 0 then
+        insert into cobertura_resultado (verificacao, resultado, detalhe)
+        values ('fn_auditoria_tecnica executada', 'FALHA',
+                'nenhuma execucao registrada em pg_stat_user_functions');
+    else
+        insert into cobertura_resultado (verificacao, resultado, detalhe)
+        values ('fn_auditoria_tecnica executada', 'ok',
+                format('%s execucao(oes) pela trilha tecnica', v_calls));
+        raise notice 'OK: fn_auditoria_tecnica executada %s vez(es)', v_calls;
     end if;
 end;
 $$;

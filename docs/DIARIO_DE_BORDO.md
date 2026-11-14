@@ -242,7 +242,14 @@ Cenários cobertos: SELECT direto em tabela de detalhe (leitor, importador), con
 ### Estado atual
 
 - **Passos 1, 2 e 3 concluídos e reproduzíveis.** O ciclo `db reset` → `bootstrap` → `run_tests` roda do zero com 53/53 verdes.
-- **Nada foi aplicado no projeto Supabase remoto** (`aejuoiwxzzsxmhhizwau`). O `supabase link` exige `SUPABASE_ACCESS_TOKEN` ou a senha do banco remoto — **não foi executado**.
+- **Nada foi aplicado no projeto Supabase remoto** (`aejuoiwxzzsxmhhizwau`). O `supabase link` exige `SUPABASE_ACCESS_TOKEN` ou a senha do banco remoto — **não foi executado**.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 - **O Anperez Money não foi tocado.** Nenhuma migration, tabela, credencial ou lógica de negócio foi copiada de lá. Só migrations, helpers e convenção de RPC foram lidos.
 - **Nenhum dado do condomínio foi lido ou gravado.** O seed é 100% fictício; o importador (Fase 1) ainda não existe.
 
@@ -372,7 +379,14 @@ O e2e mostrou que o `auditoria_log` era inacessível a **todos** por SELECT dire
 - **86 testes verdes** (53 pgTAP + 33 e2e com token real).
 - **Dois bugs de segurança corrigidos** (ordem papel/existência em 9 RPCs; leitura de log por função).
 - **2 documentos novos**: `DEPLOY_REMOTO.md` e `PLANO_FASE1.md`.
-- **Nada foi aplicado no remoto.** O `supabase link` **não** foi executado (não tenho token, e você vai executá-lo).
+- **Nada foi aplicado no remoto.** O `supabase link` **não** foi executado (não tenho token, e você vai executá-lo).  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 - **Nenhum dado real** foi lido, copiado ou gravado. A pasta antiga segue com 586 arquivos e 0 modificados.
 - **O Anperez Money segue intocado** (0 arquivos modificados).
 
@@ -586,7 +600,14 @@ O teste de drift, ao ser reescrito como autocontido, **pagou o custo**:
     / SELECT (SOBRA o privilegio)`.
   Ou seja: o teste **não** é vacuoso — detecta o drift nos dois sentidos.
 - **Nada foi aplicado no remoto.** O `supabase link` continua não executado; o
-  roteiro continua sendo executado por você, no seu terminal.
+  roteiro continua sendo executado por você, no seu terminal.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 
 ### Pendências
 
@@ -673,7 +694,14 @@ imprime certo; `raise notice 'X %s', v` imprime valor + `s`.
 - 18 migrations, EOL conferido (repo CRLF; LF solto e CR orfao da insercao
   no 01400 corrigidos);
 - Nada aplicado no remoto alem do `app_owner` (feito manualmente, coberto
-  pela migration idempotente 00200).
+  pela migration idempotente 00200).  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 
 **Pendencias:**
 
@@ -801,7 +829,14 @@ no remoto; varredura de dado real nos docs; pgaudit no painel.
 usuario). Antes de usar o remoto, montaram-se as matrizes view x papel e
 funcao x papel no LOCAL com dados ficticios completos, automatiza-las na
 bateria, avaliar o revoke do SELECT de config_grants_permitidos, documentar —
-e parar para revisao. Nada foi aplicado no remoto.
+e parar para revisao. Nada foi aplicado no remoto.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 
 ### 1. Fixture da matriz (00_preparacao)
 
@@ -944,14 +979,28 @@ psql como alternativa.
 
 220 verdes, BUILD OK. Remoto: nada aplicado nesta etapa. As 3 novas
 migrations (01700, 01800, 01900) ficam locais ate a revisao do usuario —
-a opcao de aplicar depois e o push do usuario, pelo runbook do §4.
+a opcao de aplicar depois e o push do usuario, pelo runbook do §4.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 ---
 ## 2026-11-13 - Etapa 8: decisoes dos 4 pontos em aberto + protecao ESTRUTURAL contra funcao quebrada; auditoria das migrations 01700/01800/01900; bateria a 267
 
 **Gatilho:** o usuario decidiu os 4 pontos em aberto da Etapa 7 e pediu duas
 coisas novas: (5) uma protecao estrutural para que funcao com caminho feliz
 quebrado nao passe mais na bateria; (6) revisao com auditor estatico das 3
-migrations novas, com prova de idempotencia. Nada foi aplicado no remoto.
+migrations novas, com prova de idempotencia. Nada foi aplicado no remoto.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 
 ### 1. As 4 decisoes, aplicadas no documento
 
@@ -1038,7 +1087,14 @@ ASCII. Os regexes do runner tambem foram ajustados para o prefixo
   §12 (gate de granularidade/limiar nas views, observacao so para papel
   nominal, caso de cobertura obrigatorio).
 - Remoto: nada aplicado. As 3 migrations da Etapa 7 continuam locais ate a
-  revisao do usuario.
+  revisao do usuario.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
 
 ### 6. Pendencias
 
@@ -1232,3 +1288,1062 @@ copia em disco externo.
   aguardando revisao para irem ao remoto.
 - E10 (trilha de auditoria do acesso a anexos) e as decisoes de papel do
   §3.5.4 seguem em aberto.
+---
+
+## 2026-11-13 - Etapa 10: FASE 1 do Plano de Correcoes Pos-Auditoria V2.2 (A1, A5, A2, A7) + bootstrap; bateria a 294
+
+O usuario autorizou explicitamente a **Fase 1** do Plano V2.2
+(`C:\Users\andre\.opencode\plan\PLANO_CORRECOES_POS_AUDITORIA_V2_2.md`):
+A1 (RLS de `pendencias`), A5 (agregacoes que devolviam NULL), A2 (policy de
+UPDATE dos anexos), A7 (privilegios de `anon` no Storage) e o bootstrap
+correspondente. **Nada** de A3, A4, A6, B1, D5, D7 ou front-end.
+
+Relatorio completo (12 itens, com todas as evidencias):
+`docs/RELATORIO_FASE1_POS_AUDITORIA.md`.
+
+### 1. Estado inicial e protecao do ambiente
+
+- HEAD `ad2881c` (`ad2881cd0e0af1b157f9d059298cac356301a209`), `git status` limpo.
+- 21 migrations existentes; as 4 novas usam o prefixo novo `2026111300` (sem colisao).
+- Banco local `supabase_db_anperez_condominios` up (healthy). **Nenhuma** migration foi
+  aplicada no remoto; **nenhum** commit, push ou deploy foi feito.
+
+### 2. As 4 migrations da Fase 1
+
+- `20261113002000_fase0_rls_pendencias.sql` (A1): em `20261111001000`, o comando
+  `alter table public.pendencias enable row level security;` ficou colado ao comentario
+  e virou texto — o RLS nunca foi ativado e as 2 policies ficaram **inertes**. A
+  migration ativa o RLS (o FORCE ja estava). Nao ha GRANT em `pendencias`, entao o
+  comportamento observavel nao muda hoje: o que muda e que a policy **passa a valer**.
+- `20261113002100_fase0_agregados_coalesce.sql` (A5): as 5 views financeiras somavam
+  `sum(l.valor) filter (...)` sem `coalesce`; filtro que nao casa nenhuma linha devolve
+  NULL, e `credito - NULL = NULL`. As definicoes foram **geradas programaticamente** a
+  partir da 01800 (so o `coalesce` muda; a lista de colunas e identica, exigencia do
+  `create or replace view`), com `revoke`/`grant` explicitos das 5 views.
+- `20261113002200_fase0_storage_policy_update.sql` (A2): `UPDATE` no bucket passa a
+  exigir papel de auditor (espelhando `INSERT` e `DELETE`), com `WITH CHECK` explicito.
+  **Reclassificacao de ALTO para MEDIO**: sem `WITH CHECK`, o proprio `USING` vira
+  `WITH CHECK` implicito no Postgres — o cruzamento entre condominios ja era
+  impossivel; o defeito real era integridade de evidencia e incoerencia de regras.
+- `20261113002300_fase0_storage_privilegios_anon.sql` (A7): mede o ACL, tenta revogar,
+  **verifica o catalogo depois** e registra o resultado real — `NOTICE` se saiu,
+  `WARNING` com o ACL remanescente se NAO saiu. Nunca simula sucesso.
+
+### 3. Decisoes tecnicas que mudaram o plano
+
+- **A7: a origem do privilegio do `anon` e um GRANT EXPLICITO do template do Storage**
+  (grantor = `supabase_storage_admin`), e nao um default privilege. O `postgres` nao
+  tem CREATE no schema `storage` e nao e o owner → **nao pode revogar**. Quem pode, no
+  local, e o `supabase_admin` (superuser) — por isso a revogacao esta no **bootstrap**.
+- **A7: a protecao efetiva e o RLS**, nao o privilegio de tabela: as 4 policies do
+  bucket sao `to authenticated` e nao ha policy nenhuma para `anon`/`public` no schema
+  `storage` → o `anon` nao le nem escreve nada no bucket, mesmo com o privilegio.
+  Distincao registrada: **privilegio residual** (pode sobrar) x **exposicao efetiva**
+  (zero, medida).
+- **B11 e falso positivo**: `membros_leitura_proprio` ja e `(perfil_id =
+  fn_usuario_atual())` → o menor privilegio ja era aplicado. Virou teste de regressao.
+- **A4**: `v_resultado_liquido` consolidada esta correta (o giro se cancela); a errada e
+  `v_resultado_liquido_por_fundo` (elimina uma ponta, nao o par) → Fase 2.
+
+### 4. Bootstrap
+
+- `00-zerar_privilegios_padrao.sql`: nova secao `storage` — revoga
+  `insert/update/delete` do `anon` em `storage.objects` e `storage.buckets`, revoga os
+  default privileges de `anon` para `supabase_storage_admin` e `supabase_admin` (os
+  papeis que realmente criam objeto no schema) e **verifica o catalogo** depois.
+- `01-zerar_privilegios_remoto.sql`: a mesma tentacao no hospedado, com `WARNING`
+  explicito sobre a limitacao de propriedade do `postgres` e a consulta das policies
+  expostas.
+- `reset_local.ps1`: passou a enviar os SQL por `docker cp` + `psql -f` (o pipe do
+  PS 5.1 escrevia o texto na codificacao do console e todo acento chegava corrompido).
+- **Comprovado**: depois de `supabase stop`/`start`, a plataforma reaplica o GRANT do
+  `anon` e o bootstrap refaz a revogacao (o bootstrap e idempotente e precisa rodar
+  depois que o ambiente esta de pe).
+
+### 5. Achado NOVO (nao estava no plano): o UPSERT do storage-api exige registro previo
+
+Medido e explicado (fonte: `src/backend/rewrite/rowsecurity.c` do Postgres 17):
+
+- `INSERT ... ON CONFLICT DO UPDATE` exige `SELECT` no alvo e o Postgres **reutiliza as
+  policies de SELECT como verificacao de INSERT**, avaliadas contra a **linha nova**;
+- a policy de leitura do bucket exige `fn_anexo_acessivel(name)`, que so e verdadeiro
+  quando o caminho **ja tem registro** na tabela `anexos`;
+- logo: subir um objeto **novo** pelo storage-api (que envia `x-upsert: true`) e
+  **recusado (403) mesmo pelo auditor**; objeto com registro passa normalmente.
+
+Consequencia pratica (restricao de uso, nao falha de seguranca — o objeto sem registro
+fica invisivel para todos de qualquer jeito): o fluxo do front tem de ser
+**registrar o anexo -> subir o arquivo**. O e2e de storage cobre os dois casos.
+
+### 6. Como a visibilidade do storage funciona (medido)
+
+Um objeto so e visivel se tiver **registro** em `anexos`. Sem registro, o `UPDATE` do
+leitor afeta **0 linhas, sem erro** — o que muda a forma de testar a policy A2: o
+teste mede **linhas afetadas** (funcoes `pg_temp`) em vez de esperar excecao.
+
+### 7. Testes
+
+- `supabase/tests/09_cobertura_fase1.test.sql` (novo, pgTAP, 14 asserts):
+  T-RLS-TODAS, T-MEMBROS-1/2/3, T-SEM-DEB, T-SEM-CRE, T-SOMA-FUNDOS, T-SOMA-ZERO,
+  T-BRUTO-LIQ, T-ANX-LEI, T-ANX-DEL, T-ANX-AUD, T-ANX-XC, T-ANON-POL.
+- `supabase/tests/e2e_storage_fase1.py` (novo, API HTTP real, 13 verificacoes):
+  upload com e sem registro, PUT/DELETE do leitor, substituicao do auditor, escrita em
+  outro condominio, download do anexo liberado, `anon` (download e listagem) e cleanup.
+- Bateria completa: **294 verificacoes, BUILD OK** (baseline 267 → +27).
+
+Correcoes de build feitas no caminho (todas dentro do escopo): `run_tests.ps1`
+normalizado para ASCII puro (o PS 5.1 le `.ps1` sem BOM como ANSI); lista de
+idempotencia completada com as 7 migrations em ordem cronologica (a 01800 recria as
+views **sem** o `coalesce` e a 02100 recria **com** — sem a 02100 na lista, a
+reaplicacao tirava o `coalesce` e a verificacao acusava "reaplicacao mudou o estado");
+`revoke`/`grant` explicitos acrescentados na 02100 (exigencia do auditor estatico).
+
+### 8. Resultado em numeros (A5)
+
+```text
+      fundo       | sem_coalesce | com_coalesce | creditos
+------------------+--------------+--------------+----------
+ BENFEITORIAS     |              |            0 |    50.00   <- antes: NULL
+ CONTA CONDOMINIO |        50.00 |        50.00 |  1030.00
+```
+
+Soma dos saldos por fundo = **1030** = consolidado **1030** (antes: 980 contra 1030 —
+uma divergencia silenciosa de R$ 50, sem erro em lugar nenhum).
+
+### 9. Estado do Git (fim da etapa)
+
+HEAD `ad2881c` **inalterado**; working tree com 4 arquivos modificados e 7 novos
+(4 migrations, 2 testes, este relatorio). **Sem commit, push ou deploy.** O diario e
+o relatorio nao contem dado do condominio (varredura de encoding: 0 problemas).
+
+### 10. Pendencias
+
+- Aguardando **avaliacao do usuario** do relatorio da Fase 1 antes de qualquer Fase 2.
+- As 3 migrations da Etapa 7 (01700, 01800, 01900) e as 4 da Fase 1 continuam
+  **locais**, aguardando revisao para irem ao remoto.
+- `anon` mantem `SELECT` em `storage.objects` (concessao da plataforma, mantida de
+  proposito — revogar quebraria o mecanismo de bucket publico); sem policy para
+  `anon`, a exposicao efetiva e zero.
+- E10 (trilha de auditoria do acesso a anexos) e as decisoes de papel do 3.5.4 seguem
+  em aberto.
+---
+
+## 2026-11-13 - Etapa 11: FASE 1.1 - complemento de seguranca e cobertura do Storage (M-1, M-2, B-2, B-3, B-4); bateria a 302
+
+O usuario autorizou a **Fase 1.1** do plano
+(`C:\Users\andre\.opencode\plan\PLANO_FASE1_1_POS_AUDITORIA.md`), que
+implementa os achados da auditoria complementar: M-1 (`storage.buckets` fora da
+revogacao), M-2 (sem teste de ACL do `anon`), B-2 (verificacao incompleta na
+`02300`), B-3 (default privilege latente do `postgres`) e B-4 (variavel morta).
+**B-1, M-3 e P-1 foram adiados** com os criterios registrados no plano.
+
+Relatorio completo: `docs/RELATORIO_FASE1_1_POS_AUDITORIA.md`.
+
+### 1. Decisoes implementadas
+
+| Decisao | O que foi feito |
+|---|---|
+| D-1 | migration complementar `20261113002400`; a `02300` **nao** foi reescrita (so a remocao de `v_mudou`, B-4) |
+| D-2 | novo escopo `escopo_storage` (`estrito` no local, `plataforma` no remoto): T47/T48 estritos no local e informativos no remoto; T49, T50 e a medicao do acesso efetivo **estritos nos dois** |
+| D-3 | T42 ampliado ao schema `storage`, com `DISTINCT` na agregacao (sem ele, `storage.objects`/`authenticated` agregaria `DELETE,DELETE,INSERT,...` - duas entradas de ACL - e acusaria drift inexistente) |
+| D-4 | revogacao do default privilege do **proprio** `postgres` no schema `storage` (aplicavel no local e no hospedado, reversivel de forma identica) |
+| D-6 | `fn_anexo_acessivel` **nao** foi alterada |
+
+### 2. Migration 02400 (`fase0_storage_privilegios_anon_buckets.sql`)
+
+Tres blocos, uma finalidade: (1) revogacao do `anon` **por privilegio e por
+tabela** em `storage.objects` **e** `storage.buckets`, com 4 estados
+(`REVOGADO`, `JA_NAO_EXISTIA`, `AINDA_PRESENTE`, `NAO_APLICAVEL`) e o ACL
+antes/depois na evidencia; (2) revogacao do default privilege do `postgres` no
+schema `storage`, com verificacao do `current_user` e do estado anterior e
+posterior; (3) carga das 4 entradas do schema `storage` na lista de grants
+permitidos (`config_grants_permitidos`, que ja era multi-schema desde a
+migration 01600).
+
+Nenhuma mensagem declara remocao sem comprovacao: o `NOTICE` de sucesso so
+aparece quando o privilegio foi medido como ausente depois da operacao.
+
+### 3. Bootstrap
+
+- **local** (`00-zerar_privilegios_padrao.sql`): revoga o default do proprio
+  `postgres` no schema `storage` e **amplia a verificacao** para 2 tabelas x 3
+  privilegios + default privilege + policies (antes: 1 tabela, 1 privilegio).
+- **remoto** (`01-zerar_privilegios_remoto.sql`): **paridade** - passa a tentar
+  tambem `storage.buckets` (com o mesmo `WARNING` honesto quando o papel nao
+  tem autoridade) e inclui a revogacao do default do `postgres` (que **e**
+  aplicavel no hospedado, porque um papel sempre altera os proprios defaults).
+
+### 4. Testes
+
+- `05_drift_grants.test.sql` (local): T47, T48, T49, T50 + a medicao do
+  **acesso efetivo** (a sessao troca o papel para `anon` e conta as linhas:
+  zero). O escopo storage e passado por variavel de psql (`escopo_storage`).
+- `05_drift_grants_remoto.sql`: o mesmo escopo, com T47/T48 **informativos** e
+  T49/T50 estritos; o resumo passa a 11 verificacoes.
+- `09_cobertura_fase1.test.sql`: +3 asserts (T-ANON-OBJ, T-ANON-BCK,
+  T-DEFAULT-ANON) - `plan(17)`.
+- `run_tests.ps1`: a `02400` entrou na lista de idempotencia e o snapshot
+  ganhou um ramo para o schema `storage` - com as **policies** e os flags de
+  RLS, e **nao** com o `relacl` cru (a plataforma reescreve os ACLs do storage
+  a cada boot; compara-los geraria falso positivo de idempotencia).
+
+### 5. Resultado
+
+Bateria completa do zero (`db reset` com 26 migrations + bootstrap): **302
+verificacoes, BUILD OK**. Baseline da Fase 1: 294 → **+8** (3 no `09` + 5 no
+drift). **Nenhum teste removido, mascarado ou flexibilizado.**
+
+Correcao durante a execucao: o primeiro uso do snapshot de idempotencia
+falhou com `operator is not unique: "char" || unknown` (o `pg_policy.polcmd` e
+do tipo `"char"` e exige cast explicito). Corrigido para `p.polcmd::text`; a
+bateria passou na sequencia seguinte.
+
+### 6. Evidencias (estado final do ambiente local)
+
+- `anon` sem INSERT/UPDATE/DELETE em `storage.objects` **e** em
+  `storage.buckets` (mantem SELECT, por decisao consciente: revogar o SELECT
+  quebraria o bucket publico da plataforma; sem policy, o RLS nega tudo).
+- `authenticated` e `service_role` **preservados** nas duas tabelas.
+- 0 policies de storage para `anon`/`public`; o `anon` nao le **nenhuma** linha
+  de `storage.objects` (exposicao efetiva = 0, medida).
+- default privilege `postgres|storage|tabelas` **sem `anon=`** (antes:
+  `anon=arwdDxtm`).
+- lista permitida com as 4 entradas de `schema_nome='storage'`.
+
+### 7. Limitacoes registradas
+
+- `storage.buckets_analytics`: a plataforma concede `ALL` a `anon` (migration
+  da plataforma `0038`); a tabela **nao tem policy** (RLS nega) e o ACL nao e
+  reversivel pelo `postgres` (owner = `supabase_storage_admin`). Fora do
+  escopo aprovado.
+- O default privilege do `postgres` no schema `storage` continua concedendo
+  acesso ao `anon` para **funcoes** e **sequencias** (o escopo aprovado cobre
+  tabelas). Inerte: o `postgres` nao tem CREATE no schema `storage`.
+- **Nao se deve afirmar que o remoto esta protegido por uma migration ainda nao
+  aplicada**: no hospedado a revogacao da escrita do `anon` nao e aplicavel
+  pelo `postgres`; a protecao efetiva la e o RLS.
+
+### 8. Estado
+
+HEAD `ad2881c` **inalterado**; 7 arquivos modificados e 9 nao rastreados (4
+migrations da Fase 1 + a `02400` + 2 testes da Fase 1 + 2 relatorios). **Sem
+commit, push ou deploy**; nenhuma migration aplicada no remoto; `.env` e
+credenciais intactas.  
+  **[Correcao de 14/11/2026]** O schema da Fase 0 **foi** aplicado no ambiente
+  hospedado em **12/11/2026 as 22:17**, **fora do Supabase CLI** (aplicacao
+  manual); o historico `supabase_migrations.schema_migrations` **contem 21 versoes**
+  (20261111000100 a 20261112001900) [correcao de 14/11/2026, Gate A]; e
+  **nenhuma** aplicacao via `supabase db push` ocorreu ate 13/11/2026. A frase
+  acima descreve o estado **na epoca da etapa** e fica registrada como esta.
+  Detalhe: `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 19).
+
+### 9. Pendencias
+
+- Revisar as **26** migrations antes de qualquer `db push` (nenhuma foi
+  aplicada fora do ambiente local).
+- Rodar o bootstrap remoto **depois** do `db push` e entao o drift remoto
+  (esperado: 11 verificacoes, 0 falhas, 2 informativas).
+- **D-5** (arquivar a auditoria complementar em `docs/`) continua **nao
+  autorizado** - pendente de decisao.
+- Proxima fase candidata: **modulo de anexos** (M-3 + P-1 + B-1) - e o
+  bloqueador real do front-end: hoje nao ha caminho de API para registrar o
+  anexo, e o upload em modo `upsert` exige registro previo.
+
+---
+
+## Etapa 12 — Fase 1.2 (saneamento pre-DB-Push): implementacao local
+
+**Data:** 14/11/2026 · **Escopo desta etapa:** implementacao local, testes
+locais e documentacao. **Nenhuma operacao no ambiente hospedado.**
+
+### 1. O que foi feito
+
+Cinco migrations novas (`02450`, `02500`, `02550`, `02600`, `02650`), dois
+bootstraps atualizados, seis baterias de teste novas (71 asserções), o drift
+corrigido (T49, T50, T43b, T44b), o runner com exit code dos e2e, a auditoria
+estatica ampliada (`PUBLIC` proibido; allow-list da lista de grants) e a
+documentacao (este relatorio + este diario).
+
+- Integridade de tenant nas RPCs: `fn_aprovar_staging` passou a operar
+  **apenas** sobre os `p_staging_ids` aprovados, com o tenant da **fonte**;
+  ids alheios recusam a chamada inteira; `fn_registrar_pendencia`,
+  `fn_classificar_lancamento` e `fn_decidir_duplicata` validam cada
+  referencia contra o condominio.
+- Duplicatas: comparacao pela **tupla** (nunca pela chave) e par **canonico**
+  (`CHECK duplicatas_par_canonico`).
+- Conciliacao: 4 estados reais (`sem_fonte`, `nao_aplicavel`, `divergente`,
+  `conciliado`), tolerancia **por condominio** (`config_conciliacao`),
+  historico **append-only** (`conciliacoes_historico`, com `txid`) e regra
+  contra erro compensado (diferenca por item).
+- Auditoria hibrida: camada 1 por **trigger** nas 12 tabelas de negocio, com
+  **lista positiva** de campos (sem `valor`, `historico`, `documento`); camada
+  2 (log semantico) com `txid`; correlacao por transacao. **Nao** e protecao
+  contra administrador privilegiado — e integridade de aplicacao e
+  auditabilidade.
+- Privilegios: `app_owner` **sem** `CREATE` permanente (D5), `granularidade_ordem`
+  sem grant inoperante (D4), `app_importador` **sem** nenhum privilegio de
+  tabela (D8), 9 funcoes com owner `app_owner` (N9), purga do log de acesso
+  com condominio obrigatorio e retencao individual (I).
+
+### 2. Achado tecnico que corrige a premissa do plano (D6)
+
+O `ALTER DEFAULT PRIVILEGES ... REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`
+**nao** remove o `EXECUTE` de `PUBLIC`: o default ACL e **mesclado** com o
+default embutido do Postgres (que, para funcoes, e `owner + PUBLIC`), e um
+item ausente significa "sem mudanca", nao "revogado". Medido no banco local:
+a funcao nova nasce com `proacl = {=X/postgres, postgres=X/postgres, ...}`
+e o `anon` a executa.
+
+**Consequencia:** a janela e fechada pelo **revoke explicito por funcao**
+(convencao do projeto, ja exigida pelo auditor estatico) e pela transacao
+unica de cada migration no CLI — nao pelo default. O `T-WINDOW-1` foi
+reescrito para medir a garantia que existe (0 funcoes de producao
+executaveis por `PUBLIC`; 0 sem ACL explicita). Registrado em
+`docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (item 14).
+
+### 3. Decisoes desta etapa
+
+- **Cinco migrations, nao tres**: o `AGENTS.md` exige "uma migration, uma
+  finalidade" e o escopo autorizado inclui conciliacao e auditoria hibrida;
+  coube-las em `02500`/`02550` violaria a convencao. Ordem: 02450 -> 02500 ->
+  02550 -> 02600 -> 02650.
+- **Tolerancia de conciliacao por condominio** (default R$ 0,50), com
+  fallback — decisao D3 do V3.
+- **A lista de grants nao recebe linhas de `app_owner`**: ela documenta o que
+  `anon`/`authenticated` podem ter (fonte do drift T42); os privilegios do
+  `app_owner` diferem entre LOCAL e HOSPEDADO por decisao (D7) e compara-los
+  tornaria o drift inconferivel.
+- **`app_importador` ficou sem privilegio de tabela** (D8): os grants que ele
+  tinha eram ineficais (FORCE RLS, sem policy) — prometiam acesso e nao
+  entregavam nada.
+- **Assimetria do `app_owner` documentada** nos dois bootstraps: os grants de
+  escrita em 8 tabelas existem no local por causa dos helpers de teste; o
+  hospedado nao os recebe; o minimo futuro sera concedido na mesma migration
+  da RPC que exigir.
+
+### 4. Resultado
+
+- `supabase db reset`: **31 migrations** aplicadas do zero, sem erro;
+  bootstrap local sem erro.
+- Bateria completa: **373 verificacoes, BUILD OK** (os 302 checks anteriores
+  preservados + 71 novos).
+- Drift local: 14 verificacoes, 0 falhas (T49 corrigido, T50 com objeto de
+  teste, T43b/T44b novos).
+- Auditoria estatica e varredura de encoding: verdes.
+- Idempotencia: 13 migrations reaplicadas sem alterar o estado.
+- HEAD inalterado (`ad2881c`); 10 modificados, 21 nao rastreados; **sem
+  commit, push ou deploy**.
+
+### 5. Estado do ambiente hospedado (verificado em 13/11/2026 por leitura de
+catalogo, sem escrita)
+
+1. **Aplicacao manual do schema:** as 21 migrations da Fase 0 (`00100`–`01900`)
+   foram aplicadas ao banco hospedado **fora do Supabase CLI**, em 12/11/2026
+   as 22:17 (bucket `anexos` criado as 22:17:03; 16 linhas da lista de grants
+   as 22:17:04).
+2. **Ausencia de historico no CLI:** `supabase_migrations.schema_migrations`
+   existe e esta **vazia**.
+3. **Ausencia de `db push`:** nenhuma aplicacao via `supabase db push` ate
+   13/11/2026.
+4. **Migrations da Fase 1 ainda nao aplicadas:** `02000`, `02100`, `02200`,
+   `02300`, `02400` e as da Fase 1.2 **nao** estao no remoto — assinaturas:
+   `pendencias` sem `enable row level security`, as 5 views financeiras sem
+   `coalesce` e a policy `anexos_atualizacao` sem exigir `auditor`.
+
+   **[Correcao de 14/11/2026 - Gate A] SUPERADO:** os itens 1, 2 e 3 acima estao
+   ERRADOS. A exportacao **data-only** do historico comprova **21 versoes**
+   registradas (`20261111000100`...`20261112001900`), com as *statements* completas:
+   o schema foi aplicado **via `supabase db push`** (corroborado pela Etapa 7
+   deste diario: "o db push no remoto foi aplicado (18 migrations, conferido pelo
+   usuario)"; 18 + `01700`/`01800`/`01900` = 21). **Consequencias:** o
+   **`migration repair` das 21 versoes e DISPENSAVEL** e o proximo
+   `db push --dry-run` deve listar **10** pendentes (nao 8). O item 4 continua
+   VALIDO (as migrations da Fase 1 e 1.2 nao estao no remoto). Evidencia:
+   `docs/RELATORIO_GATE_A_BACKUP_RESTAURACAO.md`; estado atual:
+   `docs/DEPLOY_REMOTO.md` §0.2.
+5. **Fase 1.2 tambem nao aplicada remotamente** (esta etapa e local).
+
+As 9 entradas historicas deste diario que afirmavam "nada foi aplicado no
+remoto" receberam **nota de correcao** (14/11/2026) — o texto original (que
+descreve o estado na epoca) foi preservado, sem alterar fatos nem datas.
+
+### 6. Pendencias
+
+- **Proximas etapas, com autorizacao propria:** backup do remoto + ensaio de
+  restauracao; bootstrap remoto; conferencia do estado remoto;
+  `migration repair` das 21 versoes; `db push --dry-run`; `db push`.
+- **Nao implementados nesta etapa** (fora da enumeracao 4.1–4.5 da
+  autorizacao): script de inicio do condominio
+  (`02_iniciar_condominio.sql`), FK composta cross-condominio e RPC de
+  transicao de pendencias (D10).
+- **D5** (arquivar as auditorias complementares em `docs/`) continua **nao
+  autorizado**.
+- Risco residual registrado: um fundo com pendencia de divergencia **aberta**
+  nao volta a `conciliado` (promocao exige resolucao humana — RPC de P1/D10).
+
+---
+
+## Etapa 13 — Gate A: backup do ambiente hospedado e ensaio de restauracao
+
+**Data/hora:** 14/11/2026, 14:17:44 -> 14:32 (-03:00) · **Fase 1.2**
+**Escopo desta etapa:** backup verificavel do Supabase hospedado + ensaio de
+restauracao em ambiente descartavel. **Nenhuma escrita no ambiente hospedado.**
+
+### 1. Objetivo
+
+Proteger o estado atual do ANPEREZ Condominios antes de qualquer alteracao no
+ambiente hospedado: exportar estrutura e dados, provar por checksum que os
+artefatos estao integros e **comprovar** que sao restauraveis em um banco
+descartavel, isolado.
+
+### 2. Artefatos gerados
+
+Pasta (fora do repositorio — o `.gitignore` nao bloqueia `*.sql` de forma geral e
+um dump do banco hospedado nao pode entrar no historico Git):
+
+`G:\Anperez_Backups\gate_a_20261114_141744\`
+
+| Arquivo | Bytes | SHA-256 |
+|---|---|---|
+| `01_public_schema.sql` | 182.707 | `A78C987E356A02B2997A00AA53D61332B1F218F48BC43E24FE319A9656B395CA` |
+| `02_public_data.sql` | 7.243 | `E228E10E9194E10CD4751A318AF9CF141D3136BBEDB5BF048AE520A7639BB2AD` |
+| `03_storage_schema.sql` | 118.422 | `60C70185E77D6800A48E8EBEDB72FEFE0562D9AEF526BA533C7F882761BE5DFD` |
+| `04_storage_data.sql` | 2.218 | `AA5FF870EC9E3FB57490D6B3FE7F2E764D173E9BA37DF5CD95D8682EDB0CF525` |
+| `05_migrations_history.sql` | 887 | `18B99FBBB3EC9FBB964BB255A56171329ACD99B6977ECE2ADDD89FDF5AA5105B` |
+| `06_roles.sql` | 591 | `C79A577A2ABE071A3FB4ED4FCD3AE65F44A17A72B7660B4355F443C81A528AA4` |
+| `07_migrations_history_data.sql` | 266.001 | `EBF0F8DAA423749B9447909199A71CB640A8028260701CEB5596C379E3B2FE7C` |
+| `08_migrations_history_data_releitura.sql` | 266.001 | `56193B4A88691FBF3D92F34F614482CB0BA41BDB9BC01AF31075590FCB1D10AF` |
+| `MANIFESTO_SHA256.csv` | 754 | — |
+
+Total: **845.098 B** (8 artefatos + manifesto). Checksums conferidos **duas vezes**
+(na geracao e apos o ensaio): **8/8 conferem, 0 divergencias**; nenhum arquivo vazio
+ou truncado. `07` e `08` diferem apenas pelo token aleatorio `\restrict` do
+`pg_dump` — normalizados, sao identicos.
+
+### 3. Resultado do backup
+
+Projeto: `aejuoiwxzzsxmhhizwau` (`anperez_condominios`), PostgreSQL hospedado
+**17.11.0.018**, Supabase CLI **2.107.0**. Todos os 8 `supabase db dump --linked`
+com **codigo de saida 0**.
+
+O dump confirma o estado remoto ja registrado: **36 tabelas, 14 views, 27 funcoes,
+26 enums, 53 policies, 35 `enable` + 36 `force` RLS, 45 indices, 171 constraints**;
+bucket `anexos` criado em **12/11/2026 22:17:03** (25.624.800 B, privado); **16
+linhas** em `config_grants_permitidos` e **zero** dado de negocio.
+
+**CORRECAO DE PREMISSA (descoberta do Gate A):** o historico remoto
+`supabase_migrations.schema_migrations` **NAO esta vazio** — contem **21 versoes**
+(`20261111000100`…`20261112001900`) com as statements completas. A premissa
+"historico vazio / aplicacao fora do CLI" (V4 D-10, V4.1 §5.1, relatorio da Fase 1.2
+item 19, auditoria pos-implementacao e Etapa 12) vinha de um dump **estrutural**
+(sem `--data-only`), que nao traz dados. **Consequencia:** o **Gate B
+(`migration repair` das 21 versoes) e desnecessario** — elas ja estao registradas — e o
+`db push --dry-run` deve listar **10** pendentes (`02000`…`02400`, `02450`, `02500`,
+`02550`, `02600`, `02650`), nao 8. A correcao textual dos documentos que carregam a
+premissa superada fica para a proxima etapa autorizada.
+
+### 4. Resultado da restauracao (ensaio)
+
+Ambiente: container descartavel `anperez_restore_gatea_20261114_142041`, imagem
+`public.ecr.aws/supabase/postgres:17.11.0.018` (**mesma versao do hospedado**),
+rede `none`, volume proprio, sem porta exposta — **nem o projeto remoto nem o banco
+local do projeto foram usados como destino**.
+
+- `psql -v ON_ERROR_STOP=1 --single-transaction` na estrutura: **exit 0, 0 erros**
+- `psql -v ON_ERROR_STOP=1 --single-transaction` nos dados: **exit 0, 0 erros**
+- Historico de migrations restaurado (`05` + `07`): **exit 0**, **21/21 versoes**
+  identicas a origem;
+- Re-dump da base restaurada comparado com o dump de origem:
+  - objetos **36/14/27/26/53/45/171** — todos identicos, mesmos nomes;
+  - RLS **35/35** e **36/36**; owners **36/27/14**; `GRANT` **171**; `REVOKE` **27**;
+    `ALTER DEFAULT PRIVILEGES` **6**;
+  - **SHA-256 dos corpos das funcoes identico** (`6a040034...2d821`);
+  - **SHA-256 das definicoes das views identico** (`a2d6f520...303f25`);
+  - dados: **16 linhas**, **ids identicos** e **tuplas (objeto, papel, privilegios)
+    identicas**; integridade referencial sem violacoes;
+  - lista de grants x ACL real (T42): **0 divergencias**.
+
+**Dois pre-requisitos discovered no ensaio** (documentados no relatorio): a base de
+destino precisa ter owner com `CREATE` (no hospedado a base e do `postgres`) e o
+`app_owner` precisa de `CREATE` no schema `public` — e e exatamente o que o
+bootstrap remoto concede (achado F-01 da auditoria). A FK `perfis.id -> auth.users.id`
+exige um stub do schema `auth`, porque **Auth nao e exportavel**.
+
+### 5. Limitacoes
+
+- **Nao e backup completo da plataforma**: Auth (usuarios), arquivos fisicos do
+  Storage, Vault/secrets, chaves de API e configuracoes do projeto **nao** estao
+  cobertos — exigem PITR/backup nativo da Supabase e reemissao de chaves.
+- O schema `storage` foi exportado como **referencia** (owner da plataforma), nao
+  restauravel isoladamente.
+- O `pg_dump` nao e atomico: a restauracao usa `--single-transaction` para evitar
+  estado parcial.
+- O `docs/DEPLOY_REMOTO.md` **nao documenta** este procedimento (lacuna a corrigir
+  antes da fase de implantacao).
+
+### 6. Estado do repositorio
+
+HEAD `ad2881cd0e0af1b157f9d059298cac356301a209` (inalterado), branch `main`,
+**10 modificados** e **23 nao rastreados** (o +1 e o relatorio deste Gate A),
+**31 migrations**. Nenhum arquivo descartado, sobrescrito ou reorganizado; nenhum
+commit, push ou deploy.
+
+### 7. Confirmacoes
+
+**Nenhuma escrita no Supabase hospedado.** Nenhum `supabase db push`, nenhum
+`supabase migration repair`, nenhuma migration remota, nenhum bootstrap remoto,
+nenhuma alteracao de usuario/papel/configuracao remota, nenhum commit ou push.
+O unico ambiente alterado foi o **descartavel** (container e volume proprios),
+criado e destruido sob demanda, e o unico banco do projeto tocado foi o **local**,
+em leitura.
+
+Relatorio completo: `docs/RELATORIO_GATE_A_BACKUP_RESTAURACAO.md`.
+
+---
+
+## Etapa 14 — Fase 1.3: saneamento tecnico + fundacao do frontend (14/11/2026)
+
+### 1. Escopo
+
+Tres frentes, na ordem do plano aprovado (`PLANO_EXECUTIVO_FASE1_3.md`):
+
+- **1.3B** — correcoes documentais das premissas superadas pelo Gate A;
+- **1.3A** — saneamento tecnico do backend (F-01, F-02, F-03, F-06);
+- **1.3C** — fundacao visual do frontend (React + Vite, preparado para
+  GitHub Pages, **sem deploy**).
+
+### 2. 1.3B — documentacao
+
+As premissas superadas foram corrigidas **sem apagar o registro original**:
+cada documento afetado recebeu uma nota datada com *o que era conhecido na
+epoca*, *a descoberta posterior*, *a evidencia* e *a situacao atual*.
+
+- `docs/DEPLOY_REMOTO.md`: nova §0.2 (estado real do hospedado), §4.2
+  (dry-run), §4.3 (sem `migration repair` as cegas), §4.4.1 (tabela das
+  migrations pendentes) e **nova §4.9 (backup e recuperacao + limitacoes da
+  plataforma)**;
+- `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md` (nota no item 19),
+  `docs/AUDITORIA_POS_IMPLEMENTACAO_FASE1_2.md` (F-02 corrigido — T43b/T44b
+  **ja existiam** — e nota do Gate A),
+  `docs/RELATORIO_GATE_A_BACKUP_RESTAURACAO.md` (linha do inventario) e
+  `docs/QUALIDADE_DADOS.md` (metrica local x hospedado);
+- os planos `PLANO_EXECUTIVO_FASE1_2_V4.md` e `_V4_1.md` (em
+  `C:\Users\andre\.opencode\plan`) receberam a marcacao da premissa
+  superada, com o texto original preservado.
+
+**Consequencia operacional:** com as migrations `02700` e `02800` desta fase,
+o proximo `db push --dry-run` deve listar **12** pendentes (e nao 10). O
+`DEPLOY_REMOTO.md` foi atualizado para isso.
+
+### 3. 1.3A — backend
+
+**F-01** — o bootstrap remoto (`supabase/bootstrap/01-zerar_privilegios_remoto.sql`)
+passou a conceder **apenas `usage`** no schema `public` ao `app_owner`: o
+`CREATE` permanente saiu. Quem concede e revoga o `CREATE` sao as migrations que
+fazem `ALTER ... OWNER` (padrao D5), dentro da mesma transacao. A migration
+`01200` (ja aplicada no hospedado) **nao foi alterada**.
+
+**F-02 / F-06** — os verificadores **T51–T59** foram implementados **nos dois
+drifts** (local e remoto), com as classes CRITICA / AUSENTE / ADICIONAL /
+PRIVILEGIO / ESPERADA. `T43b`/`T44b` **nao** foram duplicados (ja existiam —
+a auditoria da Fase 1.2 errou nesse ponto, e a correcao esta registrada). O
+`service_role` (F-06) foi **mantido** (privilegio herdado do default da
+plataforma) e verificado de forma **informativa** pelo T59.
+
+**F-03** — migration `20261114002700_fase0_estado_competencia.sql`:
+
+- maquina de estados da competencia na fonte `balancete`
+  (`sem_fonte` / `importado` / `conciliado`) — uma divergencia **rebaixa** a
+  competencia de `conciliado`;
+- RPC `fn_transicionar_pendencia` (somente auditor do condominio da propria
+  pendencia, com trilha em `auditoria_log`, **sem** promover competencia);
+- view **nova** `v_conciliacao_detalhe` (fontes comparadas, tolerancia
+  aplicada, situacao da competencia, pendencias relacionadas). A
+  `v_conciliacao` **nao** foi alterada: a `01800`, ja aplicada, a recria com
+  `create or replace` e uma view nao pode perder colunas.
+
+**Migration de apoio a interface** — `20261114002800_fase0_v_meus_condominios.sql`:
+a view `v_meus_condominios` (id + nome dos condominios do usuario, com filtro
+de tenant dentro da view). Sem ela o seletor de condominio do frontend so
+teria o *uuid* — a tabela `condominios` nao e legivel pelo papel
+`authenticated`.
+
+**Testes novos:** `16_estado_competencia.test.sql` (17 asercoes) e
+`17_meus_condominios.test.sql` (8 asercoes). A `08_cobertura_funcoes.test.sql`
+recebeu o caso da RPC nova (caminho feliz + negacao `42501`).
+
+### 4. 1.3C — frontend
+
+App estatico em `front/` (React 19 + Vite 8, JavaScript, sem TypeScript):
+identidade ANPEREZ derivada da logo (azul-marinho `#001030`, azul profundo
+`#002460`, dourado `#F0CC54` como **acento**), navegacao em **5 grupos** com
+**16 modulos** (15 marcados como *em desenvolvimento* — a interface **nao**
+simula o que nao existe), painel inicial com indicadores, evolucao mensal,
+composicao de despesas, conciliacoes, alertas e pendencias/cobertura, e os
+estados de carregando, sem dados, erro, sem vinculo e com dados.
+
+Graficos em **SVG proprio** (sem biblioteca de grifo); `base` e `basename`
+preparados para publicacao em subdiretorio (`/Anperez_condominios`),
+manifesto PWA com caminhos relativos, separacao local/producao e um script
+`front/scripts/verifica-front.mjs` que roda **no prebuild** conferindo
+base/basename/rotas/segredos.
+
+**Seis defeitos reais** foram encontrados na verificacao local (rodando o app
+contra o Supabase local) e corrigidos: hook nao injetado no painel;
+`setState` de outro componente durante o render; `fn_resumo` exige
+`competencia_id` *uuid* (a interface trabalha com `AAAA-MM`);
+`fn_papeis_do_usuario` devolve `{ papel }` (o menu mostrava zero modulos);
+corrida entre sessao e lista (a interface mandava o usuario para "sem vinculo"
+antes da lista carregar); "Sair" na tela "sem vinculo" nao encerrava a sessao,
+o menu nao abria no celular e dois icones tinham *path* SVG invalido.
+
+### 5. Resultados reais
+
+**Backend:** `supabase db reset` OK com **33 migrations**;
+`run_tests.ps1` => **Total de testes: 408 / BUILD OK** (era 373 no fim da
+Fase 1.2: +17 do F-03, +8 da `v_meus_condominios`, +8 do drift T51–T59, +2 de
+cobertura). **Nenhum teste reprovado.**
+
+**Frontend:** `npm run build` OK; `npm run lint` com **0 erros** (1 aviso
+cosmetico de `react-refresh`); `npm test` **18/18**; `npm run check:ambiente` e
+`npm run check:segredos` OK; **nenhum segredo no bundle**.
+
+**Funcionamento local:** login real contra o Supabase local, painel do
+condominio A com os valores do banco (saldo R$ 1.030,00 / receitas R$ 1.080,00
+/ despesas R$ 50,00 / 14 lancamentos), estado "sem dados" no condominio B,
+estado "sem vinculo" e layout verificado em 1440x900 (desktop, menu lateral) e
+390x844 (celular, menu sobreposto).
+
+**Incidente:** o Docker Desktop caiu varias vezes durante a execucao (a
+primeira queda derrubou o `db reset` com `error running container: exit 1`).
+Cada queda foi tratada com re-start do servico e repeticao do comando; nenhuma
+falha foi mascarada e o resultado final e de uma execucao completa.
+
+### 6. Estado do repositorio
+
+HEAD `ad2881cd0e0af1b157f9d059298cac356301a209` (inalterado), branch `main`,
+**12 modificados** e **40 nao rastreados**, **33 migrations**. Nenhum arquivo
+descartado, nenhum commit, nenhum push, nenhum deploy.
+
+### 7. Confirmacoes
+
+**Nenhuma escrita no Supabase hospedado.** Nenhum `db push`, nenhum
+`migration repair`, nenhum bootstrap remoto, nenhuma alteracao remota de
+usuario/papel/configuracao, nenhum commit ou push, nenhum deploy no GitHub
+Pages. O unico ambiente alterado foi o **local** (Supabase em Docker) e a
+**arvore de trabalho** do repositorio.
+
+Relatorio completo: `docs/RELATORIO_FASE1_3_IMPLEMENTACAO.md`
+(classificacao: **APROVADO COM RESSALVAS**). A **Fase 1.3D nao foi iniciada**.
+
+---
+
+## Etapa 15 — Fase 1.3D: integracao do painel e modulo de Conciliacao (14/11/2026)
+
+### 1. Escopo
+
+Primeira integracao funcional: o painel passou a ler **dados reais** do
+Supabase local respeitando o papel do usuario, e o **modulo de Conciliacao**
+(primeiro modulo operacional) foi implementado de ponta a ponta.
+
+**Ordem executada:** Etapa A (diagnostico) -> Etapa B (seletor) -> Etapa C
+(painel real) -> Etapa D (modulo de conciliacao) -> Etapa E (testes de
+isolamento) -> Etapa F (experiencia/responsividade) -> Etapa G (qualidade).
+
+### 2. Etapa A — diagnostico (antes de qualquer alteracao)
+
+O diagnostico esta em `docs/DIAGNOSTICO_FASE1_3D.md`. Nada foi codificado
+antes dele.
+
+O que foi medido no banco local (assinatura, retorno, `GRANT` efetivo,
+policy e retorno funcional com o JWT de cada persona): as 8 superficies
+necessarias, a origem correta do `uuid` da competencia
+(`v_cobertura_competencias.competencia_id`) e **12 incompatibilidades**
+(D1–D12).
+
+Três delas eram bloqueantes:
+
+- **D3** — `conciliacoes_historico` **sem `GRANT`**: o historico nao podia ser
+  consultado;
+- **D4** — `pendencias` **sem `GRANT`** e a view de resumo **sem `id`**: a
+  pendencia nao podia ser TRANSICIONADA (a RPC exige o id);
+- **D2** — o painel usava `v_resumo_competencia_fundo`, que aplica o limiar
+  mas **nao** a granularidade por papel (o leitor veria mais do que o backend
+  permite).
+
+### 3. Decisoes
+
+- **Nenhuma reimplementacao de regra de negocio no front**: status,
+  tolerancia, divergencia, promocao e permissao sao do backend.
+- **Nenhum `GRANT` em tabela de detalhe**: as duas superficies que faltavam
+  viraram **views** com filtro de tenant (padrao do projeto).
+- **A `02700` foi emendada** (D5: owner `app_owner` da RPC nova) — ela NAO foi
+  aplicada remotamente, e emendar evita uma migration nova.
+- **O painel passaria a usar `fn_resumo`** (granularidade e limiar do papel).
+- **Transferencias internas em indicador separado** — nunca somadas a
+  receitas/despesas.
+- **Sucesso so depois da releitura**: a RPC de conciliacao devolve o estado
+  por fundo (comparado com o que estava na tela); a de pendencia devolve
+  `void` e e conferida pela releitura.
+
+### 4. Backend
+
+- **Migration nova**: `20261114002900_fase0_v_conciliacao_leitura.sql` —
+  `v_conciliacao_historico` (append-only, com `txid`, tolerancia e
+  responsavel) e `v_pendencias` (detalhe com `id`, **sem** as colunas de
+  identificacao; o leitor nao ve nada, espelhando a policy da tabela).
+- **Emenda**: `20261114002700` — `fn_transicionar_pendencia` passa a ter owner
+  `app_owner` (padrao D5: `grant create` -> `alter owner` -> `revoke create`
+  na mesma transacao).
+- **Teste novo**: `18_conciliacao_leitura.test.sql` — 11 asercoes
+  (visibilidade, `txid`, papel do leitor, `observacao`/`responsavel` ocultos,
+  **isolamento A x B**, ausencia de coluna de identificacao, `anon` sem
+  acesso).
+- **Helper novo**: `test_contar_pendencias` (a tabela `pendencias` nao tem
+  `GRANT` para `authenticated`).
+
+### 5. Frontend
+
+- Painel reescrito (`usePainel` + `Dashboard`): saldo acumulado, receitas,
+  despesas, resultado do mes, lancamentos, transferencias internas (indicador
+  proprio), evolucao mensal, composicao de despesas, situacao das conciliacoes,
+  alertas, pendencias e cobertura.
+- **Modulo de Conciliacao** (`features/conciliacao/` + `hooks/useConciliacao.js`):
+  fontes da competencia, resumo da comparacao, comparacao por fundo (os dois
+  lados + diferencas + tolerancia), pendencias relacionadas (com acao de
+  resolver), historico append-only e o botao de reconciliar (so auditor).
+- `lib/situacoes.js` (nomenclatura dos estados, tomada dos enums do backend),
+  `lib/painel.js` (transformacoes puras, testaveis), `lib/api.js` (traducao
+  das recusas por papel, sem vazar o erro cru).
+- Seletor de competencia no layout (o valor e' o uuid; o rotulo e' `AAAA-MM`).
+- **Divisao de codigo** (Etapa G): `manualChunks` (`supabase`, `react`) +
+  `React.lazy` por rota → o chunk principal caiu de **508 kB para 27 kB**.
+
+### 6. Resultados reais
+
+**Backend:** `supabase db reset` OK com **34 migrations**;
+`run_tests.ps1` => **Total de testes: 419 / BUILD OK** (era 408: +11 do teste
+18). **Nenhum teste reprovado.**
+
+**Frontend:** `npm test` **43/43** (era 18); `npm run lint` **0 erros** (1
+aviso cosmético); `npm run build` **OK**; `check:ambiente` e `check:segredos`
+**OK**; **nenhum segredo no bundle**.
+
+**Execucao local** (Chrome headless via DevTools Protocol, contra o Supabase
+local, com as personas reais):
+
+- **Painel do auditor do A**: saldo acumulado R$ 2.803,00; receitas
+  R$ 1.080,00; despesas R$ 50,00; resultado do mes R$ 1.030,00; 14
+  lancamentos; evolucao, composicao, conciliacoes, alertas e pendencias.
+  **Zero erros de console.**
+- **Conciliacao**: a reconciliacao executou e devolveu o estado por fundo
+  ("0 conciliado(s), 0 divergente(s), 7 sem fonte" — o fixture local nao tem
+  fonte `balancete` da competencia, e a tela mostra isso explicitamente); o
+  historico passou a mostrar as 7 linhas com `txid` e a tolerancia.
+- **Resolucao de pendencia**: justificativa obrigatoria, "Pendencia
+  atualizada", e no banco `status=resolvida` + `resolvida_em`/`resolvida_por`
+  + a trilha semantica (`antes`/`depois` em `auditoria_log`). A competencia
+  **nao** foi promovida.
+- **Isolamento**: o leitor do B ve so o condominio B, so os modulos do seu
+  papel, **nenhuma** pendencia, **nenhum** historico e **nenhum** botao de
+  reconciliar.
+
+**Backend (evidencia direta, por persona):** leitor e sindico recebem
+`42501` (`somente auditor reconcilia`); leitor recebe `42501` na transicao;
+o auditor do A recebe `42501` ao tentar tocar pendencia do B — **a mesma
+mensagem** de uma pendencia inexistente (anti-enumeracao); o `anon` nao le
+nenhuma das views novas.
+
+### 7. Defeitos encontrados na execucao local (e corrigidos)
+
+1. O eixo da evolucao mostrava o **uuid** da competencia ("undefined/2b9dfb23").
+2. A mensagem da conciliacao nao contava os fundos "sem fonte".
+3. O Vitest precisa do runtime JSX automatico (esbuild) enquanto o build usa
+   oxc — o bloco ficou restrito ao Vitest.
+
+### 8. Documentacao
+
+- `docs/DIAGNOSTICO_FASE1_3D.md` (novo): o diagnostico de integracao.
+- `docs/RELATORIO_FASE1_3D_IMPLEMENTACAO.md` (novo): o relatorio da fase.
+- `docs/DEPLOY_REMOTO.md`: as migrations pendentes do `db push` passam de
+  **12 para 13** (a `02900` entra na fila) — nas tres ocorrencias.
+
+### 9. Estado do repositorio
+
+HEAD `ad2881cd0e0af1b157f9d059298cac356301a209` (inalterado), branch `main`,
+**34 migrations**. Nenhum arquivo descartado, nenhum commit, nenhum push,
+nenhum deploy.
+
+### 10. Confirmacoes
+
+**Nenhuma escrita no Supabase hospedado.** Nenhum SQL remoto, nenhum bootstrap
+remoto, nenhum `db push` (nem `--dry-run`), nenhum `migration repair`, nenhuma
+alteracao de dado/secret/configuracao remota, nenhum deploy no GitHub Pages,
+nenhum commit nem push. O unico ambiente alterado foi o **local** (Supabase em
+Docker) e a arvore de trabalho.
+
+O **Gate C permanece pendente e independente** desta fase.
+
+Relatorio completo: `docs/RELATORIO_FASE1_3D_IMPLEMENTACAO.md`
+(classificacao: **APROVADO COM RESSALVAS**).
+
+---
+
+## Etapa 16 — Auditoria de prontidao do Gate C (14/11/2026)
+
+### 1. Natureza
+
+Auditoria **exclusivamente diagnostica**, executada depois da Fase 1.3D e
+**antes** de qualquer operacao remota. Nenhuma correcao foi implementada; a
+unica escrita foi o relatorio da auditoria e esta entrada do diario.
+
+### 2. O que foi verificado (e como)
+
+- **Git**: branch `main`, HEAD `ad2881cd0e0af1b157f9d059298cac356301a209`
+  (inalterado desde 13/11), 12 modificados + 44 nao rastreados, 34 migrations.
+- **Migrations**: ordem e dependencias das 13 pendentes extraidas do proprio
+  DDL; owners, grants e revokes medidos no banco local; idempotencia
+  confirmada pela bateria ("migrations reaplicadas sem mudar o estado").
+- **Compatibilidade com o hospedado**: o historico REAL foi lido no export
+  data-only do Gate A (`07_migrations_history_data.sql`) e comparado statement a
+  statement com os arquivos locais: **15 identicos**, **5 diferem so em
+  comentario**, **1 difere no DDL** (`01600`, a lista de grants). O `db push`
+  compara versao, nao conteudo — as 21 nao serao reaplicadas.
+- **Seguranca**: RLS/FORCE em **todas** as tabelas (0 sem); **30/30** funcoes
+  privileged com owner `app_owner`, `search_path` fixo e **sem** `EXECUTE` para
+  `PUBLIC`/`anon`; **18/18** views com `security_barrier`; **1** tabela legivel
+  pelo autenticado (`perfis`, o proprio perfil); schema `public` **sem CREATE**
+  para ninguem (F-01 efetivo).
+- **Isolamento**: medido com o JWT de cada persona — `42501` para condominio
+  alheio, 0 linhas para o outro condominio, e **a mesma mensagem** para
+  pendencia inexistente e pendencia alheia (anti-enumeracao preservada).
+- **Contrato financeiro**: tolerancia (unidade real vs. "centavos"), transferencia
+  interna (as duas pontas entram no agregado, o liquido nao e distorcido) e
+  conciliacao (comparacao por item, estados, bloqueio de promocao, rebaixamento).
+- **Config_visibilidade**: estrutura, consultas, existencia (ou nao) de rotina de
+  inicializacao, e o comportamento da ausencia (falha **fechada**).
+- **Desempenho**: plano de execucao do corpo de `fn_resumo`, indices
+  disponiveis, volume transferido e projecao de crescimento.
+- **Frontend**: `base`/`basename`, rotas, fallback 404, service worker, PWA,
+  sessao, segredos no bundle, divisao de codigo e comportamento movel.
+- **Documentacao do Gate C**: backup (checksums reconferidos: **8/8 integros**),
+  limitacoes, restauracao, historico, bootstrap, privilegios temporarios,
+  drift, validacao posterior, criterios de interrupcao e plano de recuperacao.
+
+### 3. Resultado
+
+**Nenhum achado P0 e nenhum achado de seguranca.** O parecer e
+**APROVADO COM RESSALVAS**.
+
+Achados: **3 P1**, **5 P2**, **5 P3**.
+
+- **G-01 (P1)** — o checklist de aceite (§5.4) e a tabela do drift (§5.1) do
+  `DEPLOY_REMOTO.md` estao desatualizados: dizem "21 migrations" e "6
+  verificacoes (T41-T46)", quando sao **13 pendentes (34 no total)** e **22
+  verificacoes (T41-T59)**. Quem seguir o documento ao pe da letra pode
+  "aceitar" o Gate C **sem** o T51 (a regressao do F-01). *Nao bloqueia a
+  execucao tecnica; bloqueia a completude do procedimento.*
+- **C-01 (P1)** — `tolerancia_centavos` e usada pelo backend como **reais**
+  (fator 100). Nenhum dado gravado; o fallback 0,50 = R$ 0,50 (o valor
+  pretendido). O risco e no primeiro condominio que configurar `50` pensando em
+  centavos. *Decidir antes de expor a configuracao.*
+- **D-01 (P1)** — nao ha rotina que crie a `config_visibilidade` junto com o
+  condominio: um condominio novo fica sem painel ate o auditor configurar 4
+  papeis (a falha e **fechada**: sem politica, sem acesso — mas o produto nao
+  funciona). Recomendacao: trigger de `INSERT` em `condominios`.
+- **C-02 (P2)** — os totais brutos de receitas/despesas incluem as duas pontas
+  da transferencia interna (o liquido nao e afetado).
+- **E-01 (P2)** — `fn_resumo` nao tem filtro de periodo (1 chamada por painel,
+  sem N+1, mas o volume cresce linearmente com o historico).
+- **A-05 (P2)** — local e hospedado divergem em 1 grant (`granularidade_ordem`):
+  o hospedado tem o grant **e** a linha na lista; o local nao tem nenhum dos
+  dois. Cada ambiente e internamente consistente (o T42 passa nos dois), mas a
+  divergencia nao e vista pelo drift.
+- **A-06 (P2)** — 6 dos 21 arquivos locais de migrations ja aplicadas
+  divergem do texto hospedado (5 so em comentario, 1 no DDL do `01600`).
+- **F-01 (P1 para a publicacao do front)** — nao ha `404.html`: link profundo
+  recarregado da 404 no GitHub Pages.
+- **A-03, A-07, F-02, F-03, F-04, G-02 (P3)** — owner das views novas,
+  bloco duplicado na `02450`, ausencia de service worker, `logo.png` de 1,6 MB
+  publicado, `RealtimeClient` sem uso no bundle, e o criterio explicito de
+  "restaurar o backup" no documento.
+
+### 4. Decisoes
+
+- A auditoria **nao implementou** nenhuma correcao (a fase e diagnostica).
+- A contagem de pendentes **nao** foi dada como garantida: o procedimento
+  mantem a exigencia de reconferir no dry-run e **parar** se a contagem
+  divergir.
+- O Gate C **nao** foi iniciado.
+
+### 5. Estado do repositorio
+
+HEAD `ad2881cd0e0af1b157f9d059298cac356301a209` (inalterado), branch `main`,
+**34 migrations**, 13 modificados + 45 nao rastreados (o +1 e o relatorio desta
+auditoria). Nenhum arquivo de codigo alterado, nenhum commit, nenhum push,
+nenhuma operacao remota.
+
+### 6. Confirmacoes
+
+**Nenhuma operacao no Supabase hospedado.** Nenhum SQL remoto, nenhum bootstrap
+remoto, nenhum `db push` (nem `--dry-run`), nenhum `migration repair`, nenhuma
+alteracao de dado/grant/policy/configuracao remota, nenhuma alteracao de
+secret, nenhum deploy, nenhum commit nem push. O unico ambiente consultado foi
+o **local**; o estado do hospedado foi lido **do backup do Gate A** (ja
+existente), reconferido por SHA-256 (8/8 integros).
+
+Relatorio completo: `docs/AUDITORIA_PRONTIDAO_GATE_C.md`
+(parecer: **APROVADO COM RESSALVAS**).
+
+---
+
+## Etapa 17 — Fase 1.4: implementacao das correcoes de prontidao (14/11/2026)
+
+### Abertura (estado inicial conferido, antes de qualquer alteracao)
+
+**Autorizacao**: implementacao local da Fase 1.4 conforme
+`C:\Users\andre\.opencode\plan\PLANO_EXECUTIVO_FASE1_4.md`.
+
+| Item | Conferido | Confere com o plano? |
+|---|---|---|
+| Plano | existe, integro, 13 secoes | sim |
+| branch | `main` | sim |
+| HEAD | `ad2881cd0e0af1b157f9d059298cac356301a209` (2026-11-13 13:31:14 -0300) | sim |
+| commits | 3 | sim |
+| modificados / nao rastreados | 12 / 46 | sim |
+| migrations | **34** (21 aplicadas + **13 pendentes**) | sim |
+| `02600` / `02700` no historico do hospedado | **NAO** (export do Gate A) | sim — as emendas sao seguras |
+| `03000` (F3) ja existia | nao | sim |
+| Arquivos alterados desde o plano | **nenhum** (o mais recente e' o `front/README.md`, 18:07, anterior ao plano das 18:22) | — |
+
+**Sem divergencia relevante**: a Fase 1.4 pode comecar conforme o plano.
+### 2. Resultado da implementação
+
+**Backend:** `supabase db reset` OK com **36 migrations**; a bateria
+completa => **Total de testes: 448 / BUILD OK** (era 419). **Nenhum teste
+reprovado.** Os testes novos passaram: tolerancia (12 asserts) e
+inicializacao da politica de visibilidade (17 asserts).
+
+**Frontend:** `npm test` **48/48** (era 43); `npm run lint` **0 erros**;
+`npm run build` **OK** com o `404.html` gerado no build; `check:ambiente`
+**OK**; **nenhum segredo no bundle**.
+
+**Migrations novas:** `03000` (catalogo de granularidade) e `03010`
+(gatilho de inicializacao) — esta ultima exigiu ajustes D5 de owner em
+`fn_inicializar_visibilidade_do_condominio`.
+
+**Achado critico:** o catalogo `granularidade_ordem` estava **vazio no
+hospedado** (so o seed o popula; o seed nao vai para o remoto). Sem ele a
+politica de visibilidade de qualquer condominio do hospedado seria
+IMPOSSIVEL de configurar. A `03000` resolve isso ao ser aplicada no push —
+o push DEVE confirmar 3 linhas.
+
+**Outros:** `tolerance_centavos` foi renomeada para `tolerancia_reais` em
+todas as referencias (atras de um achado de compatibilidade documentado);
+ o front passou a ler `tolerancia_reais`.
+
+**Drift entre ambientes:** ferramenta nova (`drift_entre_ambientes.sql` +
+`compara_ambientes.py`). Local x local = 0 diferencas; o caso negativo e
+**acusado** (5 diferencas inesperadas, exit 1). A comparacao real local x
+hospedado e pendente do Gate C.
+
+**404.html:** gerado no build (copia do index.html). Deep links
+validados com servidor que imita o Pages (404 + app renderizando a rota
+correta).
+
+**Divergencia historica da `01600`:** documentada em
+`docs/DIVERGENCIA_HISTORICA_01600.md`; classificada como **documental**;
+nenhum `migration repair`.
+
+### 3. Estado do repositorio
+
+HEAD `ad2881cd0e0af1b157f9d059298cac356301a209` (inalterado), branch `main`,
+**36 migrations**, **13 modificados + 53 nao rastreados**. Nenhum commit,
+nenhum push, nenhuma operacao remota.
+
+### 4. Confirmacao
+
+**Nenhuma operacao no Supabase hospedado.** Nenhum SQL remoto, nenhum
+bootstrap remoto, nenhum `db push`, nenhum `migration repair`, nenhuma
+alteracao de dado/grant/policy/configuracao remota, nenhum deploy, nenhum
+commit nem push.
+
+Relatorio completo: `docs/RELATORIO_FASE1_4_IMPLEMENTACAO.md`
+(classificacao: **APROVADO COM RESSALVAS**).
+---
+
+## Etapa 18 — ENCERRAMENTO DO DIA (14/11/2026)
+
+### 1. O que foi concluído hoje
+
+| Fase | Status | Numeros |
+|---|---|---|
+| **1.3B** — documentacao (premissa superada) | concluida | DEPLOY_REMOTO corrigido |
+| **1.3A** — saneamento backend (F-01, F-02, F-03, F-06) | concluida | 408 → **448** verificacoes, BUILD OK |
+| **1.3C** — fundacao visual (React+Vite) | concluida | build OK, lint 0 erros, 18/18 testes |
+| **1.3D** — integracao do painel e modulo de conciliacao | concluida | 419 ver. antes da 1.4; e2e validado |
+| **Auditoria de prontidao do Gate C** | concluida | APROVADO COM RESSALVAS (3 P1, 5 P2, 5 P3) |
+| **1.4** — correcoes de prontidao | **concluida** | 448 ver. BUILD OK; 48/48 testes frontend; 0 erros lint; 404.html gerado |
+
+### 2. Achados criticos corrigidos hoje
+
+1. `tolerancia_centavos` era comparada com valores em REAIS — renomeada para
+   `tolerancia_reais` (Fase 1.4, F2). Unha comum (R$ 0,25) agora e clara.
+2. O catalogo tecnico `granularidade_ordem` estava **vazio no hospedado**
+   (so o seed o preenche, e o seed nao vai para o remoto). Corrigido com a
+   migration `03000`. Sem ele a politica de visibilidade seria IMPOSSIVEL
+   de configurar — o painel de qualquer condominio do hospedado ficaria
+   recusado para sempre.
+3. Todo condominio passa a nascer com a politica de visibilidade (gatilho
+   `AFTER INSERT` em `condominios`; migration `03010`). O condominio B
+   (fixture local) antes nao tinha painel — agora tem.
+4. `tolerancia_reais` exercitada com testes dedicados (dentro, no limite,
+   fora, 10x fora, zero, grande, pendencia aberta mantém divergente).
+
+### 3. Validações locais
+
+| | Resultado |
+|---|---|
+| `supabase db reset` | OK — **36 migrations** do zero |
+| Bateria pgTAP | **448 verificações — BUILD OK** (era 419) |
+| Front (`npm test`) | **48/48** |
+| Front (`npm run lint`) | **0 erros** (1 aviso cosmético) |
+| Front (`npm run build`) | OK, com `404.html` gerado |
+| Segredos no bundle | **nenhum** (1 JWT `role=anon`) |
+| Isolamento de condomínios, permissões, conciliação | verde |
+| Divergência histórica da `01600` | documentada; nenhuma `migration repair` |
+| Divergência local × hospedado (`granularidade_ordem`) | identificada; ferramenta de comparação criada (F4) |
+| Comparação real local × hospedado | **pendente** (Gate C) |
+
+### 4. Estado do repositorio
+
+HEAD `ad2881cd0e0af1b157f9d059298cac356301a209` (13/11/2026), branch `main`,
+**13 modificados + 54 nao rastreados**, **36 migrations**. Nenhum arquivo de
+dado (xls/xlsx/csv/pdf), nenhum `.env`, nenhum segredo — verificado por
+varredura (114 arquivos lidos, 0 achados reais; apenas placeholders e a
+senha publica padrao do ambiente local `postgres:postgres@127.0.0.1`).
+
+**NENHUMA OPERACAO REMOTA** — nenhum SQL remoto, nenhum bootstrap remoto,
+nenhum `db push`, nenhum `migration repair`, nenhum deploy. O Gate C esta
+**bloqueado** ate autorizacao independente.
+
+### 5. Pendencias conscientes e conhecidas
+
+1. **Contagem de migrations:** 36 no repositorio; 21 no hospedado; **14
+   pendentes** (`02000`…`02900`, `03000`, `03010`). O dry-run deve confirmar
+   exatamente **14** — se listar outra contagem, **parar**.
+2. **Condominios preexistentes:** condominio B (fixture local) agora nasce
+   com politica. Qualquer condominio ja criado ANTES da aplicacao da
+   `03000/03010` no hospedado precisaria de `fn_atualizar_visibilidade`
+   manual (ou ser recriado). Verificar se o ambiente de producao ja tem
+   condominio antes do push.
+3. **Auditoria independente pos-Fase 1.4** — nao executada neste ciclo
+   (a autorizacao foi para a implementacao + commit/push; a auditoria e
+   uma etapa separada).
+4. **Gate C bloqueado** — ate aprovacao explicita. Ordem: bootstrap remoto
+   -> dry-run (14 pendentes) -> push -> drift T41-T59 -> confirmacao de
+   regras e dados minimos -> e2e -> limpeza.
+
+
+
+

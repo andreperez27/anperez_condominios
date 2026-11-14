@@ -43,8 +43,12 @@ if (-not $pronto) { throw "banco nao ficou pronto: $Container" }
 Write-Host 'banco pronto'
 
 Write-Host '=== 2/4 - zerando os privilegios padrao (como supabase_admin) ==='
-Get-Content 'supabase\bootstrap\00-zerar_privilegios_padrao.sql' -Raw |
-    docker exec -i $Container psql -U supabase_admin -d postgres
+# O arquivo vai por `docker cp` + `psql -f`, e NAO pelo pipe do PowerShell:
+# o PS 5.1 escreve texto no pipe na codificacao do console (ANSI) e todo
+# acento do arquivo chegaria corrompido ao banco. Com `docker cp`, os bytes
+# chegam intactos.
+docker cp 'supabase\bootstrap\00-zerar_privilegios_padrao.sql' ($Container + ':/tmp/00-zerar_privilegios_padrao.sql') | Out-Null
+docker exec $Container psql -U supabase_admin -d postgres -q -v ON_ERROR_STOP=1 -f /tmp/00-zerar_privilegios_padrao.sql
 if ($LASTEXITCODE -ne 0) { throw 'falha ao zerar privilegios padrao' }
 
 Write-Host '=== 3/4 - instalando pgtap e ajustando o search_path ==='
@@ -56,8 +60,8 @@ alter database postgres set search_path = public, extensions, pg_temp;
 if ($LASTEXITCODE -ne 0) { throw 'falha ao instalar extensoes' }
 
 Write-Host '=== 4/4 - carga de seed (configuracao ficticia) ==='
-Get-Content 'supabase\seed.sql' -Raw |
-    docker exec -i $Container psql -U postgres -d postgres -v ON_ERROR_STOP=1
+docker cp 'supabase\seed.sql' ($Container + ':/tmp/seed.sql') | Out-Null
+docker exec $Container psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 -f /tmp/seed.sql
 if ($LASTEXITCODE -ne 0) { throw 'falha na carga do seed' }
 
 Write-Host '=== bootstrap concluido ==='

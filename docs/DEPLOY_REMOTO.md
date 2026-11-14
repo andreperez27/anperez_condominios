@@ -15,7 +15,7 @@
 
 | Item | Estado |
 |---|---|
-| 21 migrations aplicam do zero, sem erro | ✅ validado localmente (`supabase db reset`) — **21 migrations** desde 12/11/2026 (a `01600_lista_grants_permitidos` entrou em 11/2026; a 19–21 em 12/11/2026, junto com a matriz view x papel; ver §4.4) |
+| 35 migrations aplicam do zero, sem erro | ✅ validado localmente (`supabase db reset`) — **35 migrations** desde 12/11/2026 (21 no hospedado + **14 pendentes**; ver §4.4.1) (a `01600_lista_grants_permitidos` entrou em 11/2026; a 19–21 em 12/11/2026, junto com a matriz view x papel; ver §4.4) |
 | Bateria pgTAP | ✅ 47/47 verdes |
 | Teste e2e com token real (API REST) | ✅ 33/33 verdes |
 | Teste de drift de grants (7 verificações autocontidas) | ✅ verde |
@@ -39,6 +39,31 @@ O teste do §3.1 rodou no SQL Editor do projeto `aejuoiwxzzsxmhhizwau`, com este
 - ❌ **Plano B NÃO é necessário** — a seção do plano B no §3.1 fica como registro histórico apenas.
 - ✅ A migration `20261111000200` é **idempotente** (`if not exists` + garantia de BYPASSRLS): com o `app_owner` já criado no remoto, ela é no-op — pode ser aplicada pelo `db push` sem ajuste.
 - ✅ O `pg_default_acl` do remoto foi inspecionado: **não há defaults globais** (todos por schema). Defaults que concedem acesso a `anon`/`authenticated` existem para `postgres` em `public` (tabelas/funções/sequences) e para `supabase_admin` em `public`, `graphql`, `graphql_public`. Os defaults de `storage`, `graphql`, `graphql_public` são **internos da plataforma** (não alterar). O do `postgres` em `public` é limpo pelo bootstrap (§3.2). O do `supabase_admin` é **risco residual aceito** — ver §5.1.
+
+### 0.2 Estado do ambiente hospedado - verificado em 14/11/2026 (Gate A)
+
+O Gate A (backup + ensaio de restauracao).exportou o banco hospedado e o
+restaurou em um ambiente descartavel. O que a exportacao **data-only** do historico
+de migrations provou:
+
+| Item | Situacao comprovada (14/11/2026) |
+|---|---|
+| Schema da Fase 0 | **Aplicado no hospedado** (as 21 migrations da Fase 0 estao no lugar) |
+| `supabase_migrations.schema_migrations` | **POE 21 versoes** registradas (`20261111000100` ... `20261112001900`), com as *statements* completas de cada migration |
+| Aplicacao via `supabase db push` | **OCORREU** - corroborado pelo diario da Etapa 7 (12/11/2026): "o db push no remoto foi aplicado (18 migrations, conferido pelo usuario)"; 18 + as 3 posteriores (`01700`, `01800`, `01900`) = 21 |
+| `migration repair` das 21 versoes | **DISPENSAVEL** - as versoes ja estao registradas |
+| Migrations pendentes no `db push` | **13**: `02000`, `02100`, `02200`, `02300`, `02400` (Fase 1 + 1.1), `02450`, `02500`, `02550`, `02600`, `02650` (Fase 1.2), `02700`, `02800` (Fase 1.3) e `02900` (Fase 1.3D) |
+| Dado de negocio no remoto | **zero** (a unica tabela com dados e `config_grants_permitidos`, 16 linhas) |
+
+> **O que era conhecido na epoca (registro preservado):** ate 13/11/2026 a documentacao
+> afirmava que o historico remoto estava **vazio** e que o schema fora aplicado
+> **fora do CLI**. Isso se baseia no dump **estrutural** do schema
+> `supabase_migrations` (que traz a *definicao* da tabela e **nenhum dado**).
+> **Descoberta posterior (Gate A):** a exportacao **data-only** revelou as 21 versoes.
+> **Evidencia:** dois dumps data-only identicos (exceto o token `
+estrict` do
+> `pg_dump`) e a restauracao no ambiente descartavel, que reproduziu as **21/21**
+> versoes. **Situacao atual:** a tabela acima.
 
 ---
 
@@ -305,6 +330,33 @@ Comparação extra (opcional, mostra o diff de schema):
 supabase db diff --linked
 ```
 
+**O que o dry-run DEVE mostrar:** exatamente **14 migrations pendentes**,
+porque as 21 da Fase 0 ja estao registradas no historico remoto:
+
+```
+02000  02100  02200  02300  02400   (Fase 1 e 1.1)
+02450  02500  02550  02600  02650   (Fase 1.2)
+02700  02800  02900  03000  03010   (Fase 1.3, 1.3D e 1.4)
+```
+
+> **Contagem de 14/11/2026:** eram 10 pendentes; a Fase 1.3 acrescentou a
+> `02700` (estado da competencia + `fn_transicionar_pendencia` +
+> `v_conciliacao_detalhe`) e a `02800` (`v_meus_condominios`); a Fase 1.3D
+> acrescentou a `02900` (`v_conciliacao_historico` + `v_pendencias`); a
+> Fase 1.4 acrescentou a `03000` (catalogo de granularidade) e a `03010`
+> (inicializacao automatica da politica de visibilidade).
+> **A contagem NUNCA e garantida** — ela e o que o dry-run mostrar no
+> momento do push. **Reconfirme SEMPRE**: se o dry-run listar **10**,
+> **12**, **13**, **21** ou qualquer outra contagem, **pare** e reavalie o
+> historico antes de aplicar.
+> **Reconfirme no momento do push** — se o dry-run listar qualquer outra
+> contagem, **pare** e reavalie o historico antes de aplicar.
+
+> A contagem deve ser **reconfirmada** no momento do push (o estado pode mudar
+> entre a data desta verificacao e a implantacao). Se o dry-run listar **21**,
+> **10**, **12** ou qualquer outra contagem, **pare** e reavalie o historico antes de
+> aplicar.
+
 Se o dry-run mostrar algo inesperado (uma migration fora de ordem, uma tabela a mais), **pare**.
 
 ### 4.3 Aplicar
@@ -315,7 +367,10 @@ supabase db push --linked
 
 Sem `--include-all`: o CLI aplica **exatamente** as migrations que faltam no remoto, na ordem cronológica do nome do arquivo. É a primeira aplicação — não há histórico remoto, então a lista é a migrada inteira.
 
-⚠️ Se o `db push` reclamar que uma migration já foi aplicada (por causa de uma tentativa anterior interrompida), rode `supabase migration repair` — e me passe a saída antes de usar.
+⚠️ O `db push` **nao** deve reclamar de migration ja aplicada: as 21 da Fase 0
+estao registradas (ver §0.2). Se reclamar, **pare** e envie a saida - **nao** rode
+`supabase migration repair` as cegas: registrar de novo uma versao existente
+falha, e forcar a inclusao pode mascarar a ordem real de aplicacao.
 
 ### 4.4 Ordem de aplicação e por que ela importa
 
@@ -347,6 +402,33 @@ A ordem das migrations não é decorativa — há dependências de criação:
 
 ⚠️ **Se o `db push` falhar no meio**, o banco fica parcial. O CLI mostra a migration que falhou; corrija-a e rode `db push` de novo (o CLI retoma da próxima).
 
+### 4.4.1 As 14 migrations pendentes (Fase 1, 1.1, 1.2, 1.3, 1.3D e 1.4)
+
+| # | Migration | Finalidade | Depende de |
+|---|---|---|---|
+| 22 | `20261113002000_fase0_rls_pendencias` | `enable row level security` em `pendencias` (achado A1) | 00900 |
+| 23 | `20261113002100_fase0_agregados_coalesce` | `coalesce` nas 5 views financeiras (achado A5) | 01800 |
+| 24 | `20261113002200_fase0_storage_policy_update` | policy de UPDATE do bucket exige `auditor` (achado A2) | 01500 |
+| 25 | `20261113002300_fase0_storage_privilegios_anon` | revoga escrita do `anon` no storage | 01500 |
+| 26 | `20261113002400_fase0_storage_privilegios_anon_buckets` | idem para `storage.buckets` + lista de grants | 01500, 01600 |
+| 27 | `20261113002450_fase0_default_privileges_public` | fecha `EXECUTE` de `PUBLIC` nas funcoes | 01400 |
+| 28 | `20261113002500_fase0_integridade_tenant_rpcs` | integridade de tenant nas RPCs | 01700 |
+| 29 | `20261113002550_fase0_privilegios_app_owner` | D4/D5/D8/N9 + purga por condominio | 01200, 01400 |
+| 30 | `20261113002600_fase0_conciliacao_criterios` | conciliacao com 4 estados + historico | 00900, 01000 |
+| 31 | `20261113002650_fase0_auditoria_hibrida` | trilha tecnica (trigger) + correlacao por `txid` | 01000 |
+| 32 | `20261114002700_fase0_estado_competencia` | maquina de estados da competencia + `fn_transicionar_pendencia` + `v_conciliacao_detalhe` (Fase 1.3, F-03) | 02600 |
+| 33 | `20261114002800_fase0_v_meus_condominios` | `v_meus_condominios` — condominios do usuario com nome (Fase 1.3) | 01400 |
+| 34 | `20261114002900_fase0_v_conciliacao_leitura` | `v_conciliacao_historico` + `v_pendencias` — superficies de leitura da conciliacao (Fase 1.3D) | 02600 |
+| 35 | `20261114003000_fase0_catalogo_granularidade` | popula a tabela TECNICA `granularidade_ordem` (o hospedado nao recebe o seed, e ela estava vazia) | 00500 |
+| 36 | `20261114003010_fase0_inicializa_visibilidade` | gatilho que semeia as 4 politicas de visibilidade de todo condominio novo | 00500 |
+
+⚠️ **Duas delas transferem propriedade** (`02550` e `02650`) e por isso **concedem
+`CREATE` no schema `public` ao `app_owner` temporariamente** e **revogam em seguida**
+(mesma transacao). O bootstrap remoto **nao** concede `CREATE` permanente -
+ver §3.2. A migration `02700` tambem recria `fn_reconciliar_competencia`
+(`create or replace function`) e por isso traz **revoke explicito** de
+`public`/`anon`/`authenticated` na propria migration.
+
 ### 4.5 O seed NÃO é carregado no remoto (decisão de 12/11/2026)
 
 ⚠️ **Decisão: o `seed.sql` não será aplicado no banco hospedado.** O seed existe para o ambiente local abrir com dados fictícios e a bateria de testes passar nele. No remoto, ele traria um condomínio fictício inteiro para a produção.
@@ -361,6 +443,110 @@ O que isso significa, na prática:
 
 ---
 
+### 4.9 Backup e recuperacao (Gate A - comprovado em 14/11/2026)
+
+**Antes** de qualquer `db push`, o estado do hospedado foi exportado, conferido
+por SHA-256 e **restaurado** em um banco descartavel, onde estrutura, funcoes,
+views, policies, RLS, ownerships, ACLs e dados foram reconferidos objeto a
+objeto contra a origem.
+
+**Procedimento (reproduzivel):**
+
+```powershell
+# 1. Exportacao (somente leitura) - 6 artefatos + manifesto
+supabase db dump --linked --schema public             --file <dir>\01_public_schema.sql
+supabase db dump --linked --schema public --data-only  --file <dir>\02_public_data.sql
+supabase db dump --linked --schema storage            --file <dir>\03_storage_schema.sql
+supabase db dump --linked --schema storage --data-only --file <dir>\04_storage_data.sql
+supabase db dump --linked --schema supabase_migrations           --file <dir>\05_migrations_history.sql
+supabase db dump --linked --role-only                  --file <dir>\06_roles.sql
+supabase db dump --linked --schema supabase_migrations --data-only --file <dir>\07_migrations_history_data.sql
+
+# 2. Checksums (recalcular e conferir duas vezes)
+Get-ChildItem <dir>\*.sql | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name }
+
+# 3. Ensaio de restauracao em container descartavel ISOLADO
+#    (imagem com a MESMA versao do hospedado; rede none; volume proprio)
+docker run -d --name anperez_restore_<ts> -e POSTGRES_PASSWORD=<local> \
+  -e POSTGRES_DB=anperez_restore -e POSTGRES_HOST_AUTH_METHOD=trust \
+  --network none -v anperez_restore_<ts>_data:/var/lib/postgresql/data \
+  public.ecr.aws/supabase/postgres:17.11.0.018
+```
+
+⚠️ **Pre-requisitos da restauracao (descobertos no ensaio):** a base de destino
+precisa ter um owner com `CREATE` (no hospedado a base e do `postgres`) e o
+`app_owner` precisa de `CREATE` no schema `public` (para as transferencias de
+propriedade) - e a FK `public.perfis.id -> auth.users.id` exige o schema `auth`
+com a tabela `users`.
+
+**O que o backup NAO cobre** (componentes de plataforma, exigem procedimento
+proprio - PITR/backup nativo do Supabase e reemissao de chaves):
+
+| Componente | Coberto? | Observacao |
+|---|---|---|
+| Schema do projeto (`public`), dados, ACLs, RLS, owners | ✅ | restaurado e validado |
+| Historico de migrations | ✅ | 21/21 versoes restauradas |
+| Papéis do projeto (`app_owner`, `app_importador`) | ✅ | exportados e recriados |
+| **Auth (usuarios, `auth.users`, sessoes, identidades)** | ❌ | nao exportavel com seguranca |
+| **Arquivos fisicos dos buckets do Storage** | ❌ | vivem no provedor de objetos, nao no PostgreSQL |
+| **Vault, secrets e variaveis de ambiente** | ❌ | fora do PostgreSQL do projeto |
+| **Chaves de API (`anon`, `service_role`)** | ❌ | geradas pela plataforma; reemissao e procedimento separado |
+| **Configuracoes do projeto (Auth/Storage/Realtime/GraphQL)** | ❌ | exigem export/recriacao pela API de management |
+| Schema interno do Storage | ⚠️ referencia | exportado, mas **nao restauravel** isoladamente (owner da plataforma) |
+
+Relatorio completo: `docs/RELATORIO_GATE_A_BACKUP_RESTAURACAO.md`.
+
+---
+
+### 4.10 — Verificação ANTES, DURANTE e DEPOIS de uma operação remota
+
+Cada passo tem um **critério de parada**. Se o critério falhar: **PARE**, não
+tente corrigir no improvisation, e volte ao Gate C com o diagnóstico.
+
+| Momento | Verificação | Critério de PARADA |
+|---|---|---|
+| **ANTES** | `supabase status` / `supabase migration list --linked` | o projeto não é `aejuoiwxzzsxmhhizwau` → **pare** |
+| **ANTES** | **Backup novo** (o do Gate A é de 14/11/2026 14:18; se o hospedado mudou desde então, ele **não** representa o estado atual) | o checksum não bate com o esperado → **pare** |
+| **ANTES** | `supabase db push --linked --dry-run` | listar ≠ **14** pendentes → **pare** e reavalie o histórico (§4.2) |
+| **ANTES** | **Bootstrap remoto** (`supabase/bootstrap/01-zerar_privilegios_remoto.sql`) — o F-01 | `app_owner` ainda com `CREATE` no schema `public` → **pare** |
+| **ANTES** | `granularidade_ordem` com conteúdo (a `03000` popula; o hospedado **não** recebe o seed) | a tabela vazia → **pare** (a política de visibilidade não pode ser configurada) |
+| **DURANTE** | cada migration aplicada sem erro | erro em qualquer migration → **pare**; o CLI retoma da próxima (§4.4) |
+| **DEPOIS** | drift de grants **T41–T59** (22 verificações) | qualquer falha → **pare** e reavalie |
+| **DEPOIS** | `select count(*) from public.lancamentos` | ≠ 0 → **pare** (nenhum dado real subiu) |
+| **DEPOIS** | `config_grants_permitidos` com as **24** linhas esperadas (§4.4.1) | ≠ 24 → **pare** |
+| **DEPOIS** | comparação local × hospedado (§5.5) | diferença **inesperada** → **pare** |
+| **DEPOIS** | e2e com usuários reais (§5.3) + limpeza (§5.3.5) | qualquer falha → **pare** |
+
+> **Quando restaurar o backup?** A regra do Gate C: **corrigir e retomar** é
+> o caminho NORMAL (o `db push` aplica uma migration por vez; uma falha deixa
+> o banco parcial e o CLI retoma da próxima). **Restaurar** o backup é o
+> caminho de **último recurso** — quando a correção exigiria mexer em objeto
+> já aplicado (o que o CLI não faz) ou quando o estado parcial for
+> incerto. Antes de restaurar: **exporte** o estado atual (para não perder o
+> que foi feito depois do backup) e confira os checksums (§4.9).
+
+### 4.11 — A divergência histórica da migration `01600`
+
+O arquivo local da `20261111001600` **difere** do `statements` que o
+hospedado registrou (o arquivo foi revisado depois do push). A classificação,
+a prova de que a divergência é **documental** (não funcional) e a
+simulação do estado final estão em
+**`docs/DIVERGENCIA_HISTORICA_01600.md`**.
+
+Em resumo: **nenhuma migration aplicada remotamente foi alterada** e
+**nenhum `migration repair` é necessário** — o histórico remoto está
+correto; o que divergiu foi o arquivo local.
+
+### 4.12 — A tolerância de conciliação é expressa em REAIS
+
+A coluna `config_conciliacao.tolerancia_reais` (Fase 1.4) é o **único**
+lugar onde a tolerância por condomínio é gravada, e o valor é **R$** (o
+*fallback* é `0.50` = R$ 0,50). O nome antigo (`tolerancia_centavos`) era
+enganoso — o backend sempre comparou o valor com diferenças **monetárias em
+reais**, o que induzia um erro por fator 100 (cadastrar `50` achando que
+eram 50 centavos tornaria a tolerância R$ 50,00). Registrado aqui para quem
+for configurar a política: **`50` = R$ 50,00**.
+
 ## 5. Validação depois do push
 
 ### 5.1 O teste de drift de grants, contra o remoto
@@ -374,7 +560,7 @@ O que isso significa, na prática:
    - usa uma **tabela temporária de sessão** para montar a resposta (some ao fechar a aba);
    - tem o escopo do **T46 FIXO** em `postgres` + `app_owner` (quem cria os nossos objetos no hospedado);
    - **não usa** meta-comandos do psql nem variáveis (`\set`, `\if`) — é SQL puro.
-4. O resultado aparece como **duas tabelas**: a primeira lista as 6 verificações (uma linha por teste) e a segunda traz o resumo. Esperado:
+4. O resultado aparece como **duas tabelas**: a primeira lista as **22** verificacoes (uma linha por teste) e a segunda traz o resumo. Esperado:
 
    | resumo | falhas | verificacoes |
    |---|---|---|
@@ -407,7 +593,7 @@ $env:DATABASE_URL = "postgresql://postgres.<ref>:<senha>@aws-0-<regiao>.pooler.s
 psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -v escopo_t46=postgres -f supabase\tests\05_drift_grants.test.sql
 ```
 
-**O que ele verifica (T41–T46):**
+**O que ele verifica (T41–T59 — 22 verificacoes; a tabela completa esta no §5.1.3):**
 
 | Teste | Verifica |
 |---|---|
@@ -417,6 +603,40 @@ psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -v escopo_t46=postgres -f supabase\tes
 | T44 | Nenhuma função pública (fora as de teste) é executável por `anon` |
 | T45 | Nenhuma função `SECURITY DEFINER` é executável por `anon` |
 | T46 | Nenhum *default privilege* do **escopo** concede acesso a `anon`/`authenticated` |
+
+#### 5.1.3 As 22 verificações (T41–T59)
+
+O arquivo `supabase/tests/05_drift_grants_remoto.sql` verifica **22** pontos.
+A lista completa (o que cada uma mede e o que acontece quando falha):
+
+| Teste | Verifica | Classe |
+|---|---|---|
+| T41 | Nenhuma tabela de **detalhe** tem privilégio para `anon`/`authenticated` | crítica |
+| T42 | A lista real de grants bate **exatamente** com a lista permitida | crítica |
+| T43 | `anon` não tem nenhum privilégio no schema `public` | crítica |
+| T44 | Nenhuma função pública (fora as de teste) é executável por `anon` | crítica |
+| T45 | Nenhuma função `SECURITY DEFINER` é executável por `anon` | crítica |
+| T46 | Nenhum *default privilege* do **escopo** concede acesso a `anon`/`authenticated` | crítica |
+| T47 | ACL de escrita do `anon` em `storage.objects` | informativa no remoto |
+| T48 | ACL de escrita do `anon` em `storage.buckets` | informativa no remoto |
+| T49 | **Nenhuma** policy de storage expõe o bucket a `anon`/`public` | crítica (estrita) |
+| T50 | O `anon` não lê **nenhuma** linha de `storage.objects` | crítica (estrita) |
+| **T51** | `app_owner` **sem** `CREATE` permanente no schema `public` (o F-01) | **crítica** |
+| **T52** | As 3 tabelas da Fase 1.2 existem, com RLS e o privilégio do `app_owner` | ausente / privilégio |
+| **T53** | As 2 funções novas: owner `app_owner`, `SECURITY DEFINER`, `search_path` fixo, sem `EXECUTE` para `anon`/`PUBLIC` | ausente / crítica |
+| **T54** | Os 12 *triggers* da trilha técnica, um por tabela de negócio | adicional / ausente |
+| **T55** | `auditoria_log.txid` (coluna + default `txid_current()`) | ausente / privilégio |
+| **T56** | `conciliacoes.fonte_extrato_id` / `fonte_balancete_id` + as 2 FKs | ausente |
+| **T57** | A constraint `duplicatas_par_canonico` | ausente |
+| **T58** | `app_owner` lê `config_grants_permitidos` | privilégio |
+| **T59** | A matriz de `service_role` (o F-06) | **informativa** (nunca reprova) |
+
+> ⚠️ **O T51 é o que fecha o F-01**: se o bootstrap remoto voltar a conceder
+> `create` ao `app_owner`, o T51 reprova. Não aceite o Gate C sem ele.
+>
+> As verificações T51–T59 já estão no arquivo que se copia para o SQL Editor
+> (§5.1.1) — a lista acima é a **documentação** do que ele faz (a versão
+> anterior do documento dizia "T41–T46", o que descrevia apenas 6 das 22).
 
 #### O escopo do T46: `estrito` (local) × `postgres` (remoto)
 
@@ -464,7 +684,7 @@ Get-ChildItem 'supabase\tests\0*.test.sql' |
 - `00_preparacao.test.sql` cria usuários em `auth.users` com senha `teste12345` — **não rode no remoto sem querer**. No remoto, os usuários são reais (criados pela interface).
 - Os helpers `test_*` são criados pela própria `00_preparacao` e **não fazem parte das migrations** — eles não vão para o remoto.
 
-**Recomendação:** no remoto, rode **apenas o T41–T46 (drift de grants)** e o **teste e2e com usuários reais**. O restante da bateria já foi validado no local, e o código é o mesmo.
+**Recomendação:** no remoto, rode **apenas o T41–T59 (drift de grants)** e o **teste e2e com usuários reais**. O restante da bateria já foi validado no local, e o código é o mesmo.
 
 ### 5.3 O teste e2e contra o remoto (com usuários reais)
 
@@ -659,16 +879,58 @@ select count(*) as acesso_log    from public.acesso_log;      -- deve ser 0
 
 ### 5.4 Checklist de aceite do remoto
 
-- [ ] `supabase db push` aplicou as **21** migrations sem erro (a ordem está no §4.4)
+- [ ] `supabase db push` aplicou as **14** migrations pendentes sem erro (o total e **35**; a ordem esta no §4.4)
 - [ ] **Nenhuma** configuração fictícia no remoto: o seed NÃO foi aplicado (§4.5) e não há condomínio de teste
 - [ ] `select count(*) from public.lancamentos` → **0** (nenhum dado real subiu)
-- [ ] As 6 verificações de drift de grants verdes contra o remoto (T41–T46) — pelo SQL Editor (§5.1.1) ou por psql (§5.1.2)
+- [ ] `select count(*) from public.granularidade_ordem` → **3** (o catalogo tecnico; sem ele a politica de visibilidade nao pode ser configurada — §4.4.1 e §4.10)
+- [ ] `select count(*) from public.config_grants_permitidos` → **24** (§4.4.1)
+- [ ] Comparacao local x hospedado (§5.5) → **sem diferenca inesperada**
+- [ ] As **22** verificações de drift de grants verdes contra o remoto (**T41-T59**) — pelo SQL Editor (§5.1.1) ou por psql (§5.1.2). A lista completa esta no §5.1.3
 - [ ] e2e 33/33 contra o remoto, com usuários reais — **somente após o script de início** (§4.5/§5.3)
 - [ ] (Se o e2e tiver rodado) Limpeza do §5.3.5 executada: conferência final **tudo 0** — inclusive `auditoria_log` e `acesso_log`
 - [ ] Nenhum arquivo de dado no Git (`git ls-files | Select-String -Pattern '\.(xls|xlsx|csv|pdf)$'` → vazio)
 - [ ] O repositório GitHub está **privado**
 
 ---
+
+### 5.5 Comparação de privilégios ENTRE o ambiente local e o hospedado
+
+O drift (T41–T59) é **autocontido**: ele compara a lista permitida com as
+ACLs reais **dentro** de cada ambiente. Cada ambiente é, portanto,
+internamente consistente — e uma divergência **entre** eles (o
+`granularidade_ordem`, que o hospedado tem e o local não tem — achado A-05 da
+auditoria de prontidão) **não é vista** por ele.
+
+A Fase 1.4 acrescentou a comparação entre ambientes:
+
+```powershell
+# 1) a assinatura do LOCAL
+docker exec supabase_db_anperez_condominios psql -U postgres -d postgres `
+    -X -A -t -q -v ON_ERROR_STOP=1 `
+    -f /tmp/drift_entre_ambientes.sql > assinatura-local.txt
+
+# 2) a assinatura do HOSPEDADO
+psql $env:DATABASE_URL -X -A -t -q -v ON_ERROR_STOP=1 `
+    -f supabase/tests/drift_entre_ambientes.sql > assinatura-hospedado.txt
+
+# 3) a comparação (saida 1 = divergencia inesperada)
+python supabase/tests/compara_ambientes.py assinatura-local.txt assinatura-hospedado.txt
+```
+
+A assinatura tem 6 seções (privilégios efetivos por objeto e por papel,
+*default privileges*, lista permitida, funções privilegiadas, papéis, e RLS
+com as policies) e é **determinística** (sem `now()`, sem `random()`).
+
+**Diferenças conhecidas** (aceitas, com justificativa e evidência no código do
+comparador): o schema `storage` (ACL da plataforma — o `postgres` hospedado
+não tem autoridade para revogar), o papel `supabase_admin` (só existe no
+local) e o atributo *superuser* do `postgres` (é superuser no local, não no
+hospedado — mas tem `BYPASSRLS`).
+
+> ⚠️ **A comparação real local × hospedado é um passo do Gate C.** A Fase 1.4
+> entregou a ferramenta e o teste local (local × local = 0 diferenças; um caso
+> negativo é **acusado** com saída 1) — mas **não** executou contra o
+> hospedado (acesso remoto proibido nesta fase).
 
 ## 6. O `git push`
 

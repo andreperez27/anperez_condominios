@@ -151,13 +151,19 @@ select extensions.lives_ok(
     'F12 conselho (unidade, limiar 1) obtem granularidade unidade');
 
 reset role;
+-- Fase 1.4 (gatilho de inicializacao): todo condominio nasce com as 4
+-- politicas. Para testar o fail-closed, APAGAMOS as politicas do B
+-- temporariamente (a transacao do teste e revertida ao final).
+delete from public.config_visibilidade
+ where condominio_id = public.test_cond_b();
+
 set local role authenticated;
 select public.test_set_usuario('leitor@condB.test');
 
 select extensions.throws_ok(
     'select public.fn_resumo(public.test_cond_b(), null, ''fundo'')',
     '42501', null,
-    'F13 leitor do B: cond B sem politica de visibilidade recusada');
+    'F13 leitor do B: sem politica de visibilidade, acesso recusado');
 
 reset role;
 set local role authenticated;

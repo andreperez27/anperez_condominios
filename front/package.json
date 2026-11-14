@@ -1,0 +1,39 @@
+{
+  "name": "anperez-condominios",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Interface do ANPEREZ Condominios (Fase 1.3 - Entrega 1)",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run check:ambiente && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:ambiente": "node scripts/verifica-front.mjs",
+    "check:segredos": "node scripts/verifica-front.mjs --segredos"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.47.10",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.1.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.16",
+    "globals": "^15.14.0",
+    "jsdom": "^25.0.1",
+    "vite": "^8.0.0",
+    "vitest": "^3.0.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -74,10 +74,32 @@ RE_REVOKE = re.compile(
     r"(?:public\.)?\"?(?P<obj>\w+)\"?\s*(?:\([^;]*?\))?\s*from\s+(?P<roles>[^;]+);",
     re.IGNORECASE | re.MULTILINE)
 
-# Qualquer GRANT para `anon` é proibido em qualquer migration.
+# Qualquer GRANT para `anon` ou para `PUBLIC` é proibido em qualquer migration.
 RE_GRANT_ANON = re.compile(
     r"^\s*grant\s+[^;]*?\s+to\s+[^;]*?\banon\b[^;]*?;",
     re.IGNORECASE | re.MULTILINE)
+RE_GRANT_PUBLIC = re.compile(
+    r"^\s*grant\s+[^;]*?\s+to\s+[^;]*?\bpublic\b[^;]*?;",
+    re.IGNORECASE | re.MULTILINE)
+
+# Escrita em config_grants_permitidos apenas por migrations de configuração
+# da lista (a lista é a fonte única de verdade do drift).
+ALLOW_LISTA_GRANTS = {
+    "20261111001600_fase0_lista_grants_permitidos.sql",
+    "20261112001900_fase0_revoga_grants_permitidos.sql",
+    "20261113002400_fase0_storage_privilegios_anon_buckets.sql",
+    "20261113002550_fase0_privilegios_app_owner.sql",
+    "20261113002600_fase0_conciliacao_criterios.sql",
+    "20261113002650_fase0_auditoria_hibrida.sql",
+    "20261114002700_fase0_estado_competencia.sql",
+    "20261114002800_fase0_v_meus_condominios.sql",
+    "20261114002900_fase0_v_conciliacao_leitura.sql",
+    "20261114003000_fase0_catalogo_granularidade.sql",
+    "20261114003010_fase0_inicializa_visibilidade.sql",
+}
+RE_ESCRITA_LISTA = re.compile(
+    r"\b(insert\s+into|update|delete\s+from)\s+public\.config_grants_permitidos\b",
+    re.IGNORECASE)
 
 
 def revokes_de(texto: str) -> dict[str, set[str]]:
@@ -103,11 +125,23 @@ def main() -> int:
         texto = arq.read_text(encoding="utf-8")
         revokes = revokes_de(texto)
 
-        # 3. Nenhum GRANT para `anon`
+        # 3. Nenhum GRANT para `anon` nem para `PUBLIC`
         for m in RE_GRANT_ANON.finditer(texto):
             linha = texto[:m.start()].count("\n") + 1
             falhas.append(
                 f"{arq.name}:{linha}: GRANT para `anon` é proibido -> {m.group(0).strip()}")
+
+        for m in RE_GRANT_PUBLIC.finditer(texto):
+            linha = texto[:m.start()].count("\n") + 1
+            falhas.append(
+                f"{arq.name}:{linha}: GRANT para `PUBLIC` é proibido -> {m.group(0).strip()}")
+
+        # 3b. Escrita em config_grants_permitidos só na allow-list de config da lista
+        for m in RE_ESCRITA_LISTA.finditer(texto):
+            if arq.name not in ALLOW_LISTA_GRANTS:
+                linha = texto[:m.start()].count("\n") + 1
+                falhas.append(
+                    f"{arq.name}:{linha}: escrita em config_grants_permitidos fora da allow-list de migrations de configuracao")
 
         for tipo, rx in RE_CREATE.items():
             for m in rx.finditer(texto):

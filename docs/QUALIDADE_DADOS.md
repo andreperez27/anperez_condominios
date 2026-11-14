@@ -285,7 +285,7 @@ As planilhas de apoio têm cabecalhos que mudam de nome entre versões (`Descric
 
 | Situação | Quantidade (consolidado, 11.439 linhas) |
 |---|---|
-| Histórico vazio | **0** |
+| Histórico de migrations (local) | **0** — o **local** não tem histórico (o `db reset` recria do zero). No **hospedado** há **21 versões** registradas (`20261111000100`…`20261112001900`) — ver `docs/DEPLOY_REMOTO.md` §0.2 |
 | Código de conta vazio | 0 |
 | Descrição de conta vazia | 0 |
 | Sem `categoria` (rubrica) | 602 (5,3%) |

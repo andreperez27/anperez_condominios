@@ -1,0 +1,89 @@
+@import './tokens.css';
+@import './componentes.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fonte);
+  font-size: var(--t-14);
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--cinza-50);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--azul-marinho);
+}
+
+h1 { font-size: var(--t-24); }
+h2 { font-size: var(--t-20); }
+h3 { font-size: var(--t-16); }
+
+p { margin: 0 0 var(--e-3); }
+
+a {
+  color: var(--azul-claro);
+  text-decoration: none;
+}
+
+a:hover { text-decoration: underline; }
+
+/* Foco visivel em toda a interface (o dourado tem contraste 3:1 sobre
+   o azul-marinho e sobre o branco). */
+:focus-visible {
+  outline: 2px solid var(--dourado);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* Numero: sempre tabular, sempre alinhado a direita. */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rotulo {
+  font-size: var(--t-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.apenas-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
