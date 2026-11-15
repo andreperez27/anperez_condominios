@@ -96,6 +96,10 @@ ALLOW_LISTA_GRANTS = {
     "20261114002900_fase0_v_conciliacao_leitura.sql",
     "20261114003000_fase0_catalogo_granularidade.sql",
     "20261114003010_fase0_inicializa_visibilidade.sql",
+    # Etapa B (15/11/2026)
+    "20261115003100_fase0_saldos_fundos_competencia.sql",
+    "20261115003200_fase0_caixa_local.sql",
+    "20261115003300_fase0_composicao_balancete.sql",
 }
 RE_ESCRITA_LISTA = re.compile(
     r"\b(insert\s+into|update|delete\s+from)\s+public\.config_grants_permitidos\b",

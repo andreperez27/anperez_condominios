@@ -2481,3 +2481,161 @@ O Gate C continua **bloqueado**.
 >
 > Esta pendencia e' do **Gate C** e nao bloqueia a ETAPA B (que roda no
 > ambiente local), mas precisa de decisao antes de qualquer operacao remota.
+
+---
+
+## Etapa 20 — ETAPA B: SALDO POR FUNDO, COMPOSICAO DO BALANCETE E CAIXA LOCAL (15/11/2026)
+
+### 1. O que foi feito
+
+| Arquivo | O que e' |
+|---|---|
+| `supabase/migrations/20261115003100_fase0_saldos_fundos_competencia.sql` | View `v_saldos_fundos_competencia`: saldo por fundo e competencia (balancete) + a linha de TOTAL (soma dos 5 fundos). |
+| `supabase/migrations/20261115003200_fase0_caixa_local.sql` | Tabela `caixa_local_competencia` (espelho do PDF) + view `v_caixa_local` (a comprovar + idade do adiantamento). |
+| `supabase/migrations/20261115003300_fase0_composicao_balancete.sql` | Tabela `balancete_composicao` + view `v_balancete_composicao` (gate de granularidade: so o auditor). |
+| `supabase/fixtures/ambiente_teste.sql` | Fixture 100% ficticia de 3 competencias (ago a out/2026). NAO e' migration. |
+| `supabase/tests/21_saldos_caixa_local.test.sql` | 41 assercoes (40 + 1 teste MARCADO). |
+| `front/src/lib/painel.js`, `front/src/hooks/usePainel.js`, `front/tests/painel.test.js` | Correcao do risco de dupla contagem da `v_serie_historica` (ver o achado 3). |
+
+### 2. A avaliacao que o plano pedia
+
+- `v_conciliacao`: tem creditos/debitos/diferencas, mas **NAO expoe** o saldo
+  anterior nem o final -> nao serve.
+- `v_conciliacao_historico`: expoe os saldos, mas e' o HISTORICO append-only
+  (varias linhas por fund/competencia) -> nao serve como "saldo atual".
+- `v_serie_historica`: expoe os saldos, mas tem GATE DE GRANULARIDADE
+  'rubrica' -> o **leitor** recebe ZERO linhas -> nao serve para o painel do
+  leitor.
+- O balancete ja tinha casa propria: `serie_historica_resumo` (e' de la que a
+  RPC `fn_reconciliar_competencia` le o lado balancete). A view nova le a MESMA
+  fonte (nenhum dado novo).
+
+### 3. ACHADO CRITICO — a `v_serie_historica` soma o total duas vezes
+
+A `v_serie_historica` expoe **todas** as linhas de `serie_historica_resumo`,
+**incluindo a linha 'SALDO FINAL'** do RESUMO FINANCEIRO (que ja e' a soma
+dos fundos). O front somava `saldo` de **todas** as linhas do ultimo mes
+(`saldoAcumulado`, em `front/src/lib/painel.js`): o saldo acumulado do
+condominio apareceria **dobrado**. O bug estava "adormecido" (a serie estava
+vazia); com a fixture da Etapa B ele sairia do sono.
+
+**Correcao**: `saldoAcumulado` passa a somar so as linhas **de fundo**
+(`fundo_id` presente, bloco 'conta') — a linha 'SALDO FINAL', a linha 'SALDO
+CAIXA LOCAL' e o bloco 'aplicacao_btg' ficam de fora. A comparacao com a
+linha 'SALDO FINAL' e' feita **a parte**, no banco
+(`v_saldos_fundos_competencia`), nunca somando as duas coisas.
+**2 testes novos** no front cobrem isso.
+
+### 4. A REGRA DO SALDO TOTAL (decisao do usuario, 15/11/2026)
+
+> *"Nenhuma view pode somar a linha SALDO FINAL do resumo junto com os fundos.
+> O saldo total e' a soma dos 5 fundos e e' COMPARADO com a linha SALDO
+> FINAL, nunca somado a ela."*
+
+Como ficou:
+- a view de saldos so le linhas **com** `fundo_id` (a linha 'SALDO FINAL' do
+  resumo, a linha 'SALDO CAIXA LOCAL' e a linha 'SALDO EM CONTAS BANCARIAS'
+  do balancete nao tem fundo) e **nunca** soma a linha 'SALDO FINAL';
+- o "saldo total" e' uma LINHA propria (`escopo = 'total'`), calculada como a
+  soma das linhas `escopo = 'fundo'`;
+- o teste `S9` prova que o total nao esta dobrado, e o `S8` que a soma dos 5
+  fundos bate com a linha 'SALDO FINAL' da fixture (a COMPARACAO).
+
+### 5. O CAIXA LOCAL (decisoes do usuario, 15/11/2026)
+
+- A tabela **espelha o PDF "Conta Despesas Locais"**: `saldo_anterior`,
+  `creditos_remessas` (BRUTO), `debitos_despesas` (ja baixadas com NF) e
+  `saldo_final` **como dado de origem** — com CHECK de que as tres colunas
+  fecham com o saldo do PDF.
+- `saldo_balancete` guarda a linha "SALDO CAIXA LOCAL EM DD/MM/YYYY".
+- **O sinal do saldo NAO e' assumido**: a convencao
+  `saldo_final = saldo_anterior + creditos_remessas - debitos_despesas` esta
+  documentada (na migration e no doc), e a sua confirmacao depende do
+  primeiro mes REAL com adiantamento -> existe um **teste MARCADO**
+  (`T-PENDENTE-01`, `extensions.skip`): fica registrado como pendente sem
+  reprovar o build.
+- A idade do adiantamento: campo de resumo em portugues
+  `data_adiantamento_aberto_mais_antigo`, **DERIVADO** pelo futuro
+  importador (a remessa datada mais antiga nao coberta por despesas, em ordem
+  cronologica). **NUNCA digitado a mao**; enquanto o importador nao existir,
+  fica NULL e a idade nao e' mostrada. A tabela de adiantamentos fica para
+  quando o importador existir.
+- Identificadores em ingles corrigidos (`advance` -> portugues).
+
+### 6. A COMPOSICAO DO BALANCETE
+
+`serie_historica_resumo` **nao comporta** a composicao: e' uma serie de SALDOS
+por rubrica/alias (a forma do RESUMO FINANCEIRO, por fundo), enquanto a
+composicao e' por **secao** (receitas/despesas ordinarias e extraordinarias) e
+por **categoria**, sem saldo anterior nem final — e a chave unica da serie
+colidiria entre secoes. Por isso: **tabela minima nova**
+(`balancete_composicao`), com `secao`, `categoria`, `rubrica_id`,
+`natureza`, `valor` e `fundo_id`.
+
+- A composicao por categoria e' lida **so pelo auditor** (o mesmo gate de
+  granularidade 'rubrica' da `v_serie_historica`: com a politica atual, quem
+  tem granularidade 'rubrica' ou 'unidade' ve; o leitor, granularidade
+  'fundo', recebe ZERO linhas).
+- O **leitor** ve apenas os **totais**, derivados da view por fundo (creditos
+  e debitos da Conta Condominio).
+
+### 7. A FIXTURE (100% ficticia) e as relacoes verificadas
+
+3 competencias (2026-08, 2026-09, 2026-10) com as 5 linhas de fundo do
+RESUMO FINANCEIRO + a linha 'SALDO FINAL', a composicao do balancete (4
+secoes) e a conta de despesas locais (agosto: a comprovar R$ 500,00 ·
+setembro: R$ 300,00 · outubro: R$ 0,00 — "tudo comprovado").
+
+Relacoes verificadas pela bateria:
+- soma dos 5 saldos finais = `SALDO FINAL` do resumo (nos 3 meses);
+- a linha 'SALDO FINAL' NAO entra na soma;
+- o caixa local fica fora do saldo total;
+- creditos da Conta Condominio = total de receitas ordinarias;
+- debitos da Conta Condominio = total de despesas ordinarias;
+- total de receitas extraordinarias = creditos dos 4 fundos que nao sao a CC;
+- total de despesas extraordinarias = debitos dos 4 fundos que nao sao a CC;
+- a categoria 'CAIXA LOCAL' das despesas ordinarias = os debitos do caixa
+  local do mes;
+- a cadeia de saldos atravessa as competencias (saldo final = saldo
+  anterior seguinte);
+- leitor ve os totais e **nao** ve a composicao; o auditor ve;
+- o condominio alheio ve **ZERO** linhas; grants e RLS conferidos.
+
+### 8. Validacoes
+
+| Verificacao | Resultado |
+|---|---|
+| `supabase db reset` (39 migrations) | OK |
+| Bateria pgTAP | **489 verificacoes — BUILD OK** (era 448; **+41** do teste 21) |
+| Idempotencia das 3 migrations | OK (reaplicadas sem mudar o estado) |
+| Front `npm test` | **50/50** (era 48; +2 do risco de dupla contagem) |
+| Front `npm run lint` | **0 erros** (1 aviso cosmético) |
+| Front `npm run build` | OK (com `404.html`) |
+| Codificacao | UTF-8 valido, sem BOM; `.ps1` em ASCII puro |
+| Ambiente local | bootstrap + fixture carregados; login do auditor OK, sem erro JS |
+
+### 9. Estado do repositorio e confirmacoes
+
+HEAD `4b4ade03417824d8c381b54a8a56732005e0027c` (Etapa A, commit local,
+**sem push**); `origin/main` continua em `ddaf8ef`. **39 migrations**
+(36 + 3).
+
+**NENHUMA OPERACAO REMOTA** — nenhum SQL remoto, nenhum bootstrap remoto,
+nenhum `db push`, nenhum `migration repair`, nenhum deploy. O Gate C continua
+**bloqueado**.
+
+### 10. Pendencias
+
+1. **ETAPA C (telas iniciais)** — o Dashboard passa a ler
+   `v_saldos_fundos_competencia` (card por fundo + "Saldo total") e
+   `v_caixa_local` (card "A comprovar", com a idade do mais antigo); a
+   composicao por categoria entra so para o auditor.
+2. **O grafico por rubrica** precisa de dados por rubrica: a fixture da
+   Etapa B e' do lado balancete (por fundo e por categoria). A decisao (se
+   usa `lancamentos` classificados ou a serie da planilha-resumo) e' da
+   Etapa C.
+3. **O caminho versionado do catalogo** (rubricas, aliases, contas de
+   origem) — pendencia do Gate C, registrada na Etapa 19: o seed nao roda no
+   hospedado.
+4. **`T-PENDENTE-01`** — validar a convencao de sinal do caixa local com o
+   primeiro mes real que tenha adiantamento.

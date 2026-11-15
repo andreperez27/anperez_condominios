@@ -43,7 +43,10 @@ $Testes = @(
     '17_meus_condominios.test.sql',
     '18_conciliacao_leitura.test.sql',
     '19_tolerancia.test.sql',
-    '20_inicializacao_visibilidade.test.sql'
+    '20_inicializacao_visibilidade.test.sql',
+    # Etapa B (15/11/2026): saldo por fundo, composicao do balancete e
+    # caixa local (a fixture ficticia entra na transacao do teste)
+    '21_saldos_caixa_local.test.sql'
 )
 
 # Verificacoes AUTOCONTIDAS (SQL puro, sem pgtap, sem usuario, sem dado).
@@ -129,7 +132,11 @@ $MigrationsIdempotentes = @(
     '20261114002800_fase0_v_meus_condominios.sql',
     '20261114002900_fase0_v_conciliacao_leitura.sql',
     '20261114003000_fase0_catalogo_granularidade.sql',
-    '20261114003010_fase0_inicializa_visibilidade.sql'
+    '20261114003010_fase0_inicializa_visibilidade.sql',
+    # Etapa B (15/11/2026)
+    '20261115003100_fase0_saldos_fundos_competencia.sql',
+    '20261115003200_fase0_caixa_local.sql',
+    '20261115003300_fase0_composicao_balancete.sql'
 )
 
 # Snapshot textual de TUDO que vive no schema public (definicoes + grants).
@@ -222,6 +229,25 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host 'FALHOU: instrumentacao (track_functions)' -ForegroundColor Red
 } else {
     Write-Host 'OK: instrumentacao (track_functions = all)' -ForegroundColor Green
+}
+
+# ----------------------------------------------------------------------------
+# FIXTURES (Etapa B) - copiadas para dentro do container
+# ----------------------------------------------------------------------------
+# O teste 21 carrega a fixture ficticia com `\i /tmp/fixtures/...` DENTRO da
+# transacao do teste (que termina em rollback): nada sobra no banco.
+# A fixture e' 100% ficticia e fica em `supabase\fixtures\` - fora de
+# `migrations\` (dado de negocio nunca vai em migration).
+Write-Host ''
+Write-Host '=== fixtures: copiando para o container ===' -ForegroundColor Cyan
+
+docker exec $Container mkdir -p /tmp/fixtures | Out-Null
+$pastaFixtures = Join-Path (Split-Path -Parent $PSScriptRoot) 'fixtures'
+if (Test-Path $pastaFixtures) {
+    Get-ChildItem (Join-Path $pastaFixtures '*.sql') | ForEach-Object {
+        docker cp $_.FullName ($Container + ':/tmp/fixtures/' + $_.Name) | Out-Null
+        Write-Host "   $($_.Name)"
+    }
 }
 
 foreach ($t in $Testes) {

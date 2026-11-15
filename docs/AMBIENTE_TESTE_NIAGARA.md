@@ -147,3 +147,75 @@ supabase db reset      # volta tudo ao seed (o condomínio volta ao nome de conf
 
 O bootstrap nunca é migration: ele **não** entra no `supabase db push` e
 **não** vai para o ambiente hospedado.
+
+---
+
+## 7. Etapa B — dados de apoio ao painel (saldos, composição e caixa local)
+
+### 7.1 O que existe agora no banco
+
+| Objeto | O que é |
+|---|---|
+| `v_saldos_fundos_competencia` | Saldo por fundo e competência (lado balancete): saldo anterior, créditos, débitos e saldo final. Uma linha por fundo ativo (`escopo='fundo'`) e uma linha de total (`escopo='total'`) que é a **soma dos 5 fundos**. |
+| `caixa_local_competencia` | Espelho do PDF "Conta Despesas Locais" por competência: `saldo_anterior`, `creditos_remessas`, `debitos_despesas`, `saldo_final` (dado de origem, com CHECK de fechamento), `saldo_balancete` e `data_adiantamento_aberto_mais_antigo` (derivado pelo importador). |
+| `v_caixa_local` | Números do caixa local + **"a comprovar"** + a idade do adiantamento em aberto mais antigo. |
+| `balancete_composicao` + `v_balancete_composicao` | Composição do balancete (receitas/despesas ordinárias e extraordinárias, por categoria). **Só o auditor lê** (mesmo gate de granularidade da `v_serie_historica`); o leitor vê só os totais, derivados da view por fundo. |
+
+**A regra do saldo total:** o saldo total é a **soma dos 5 fundos**. A linha
+`SALDO FINAL` do RESUMO FINANCEIRO do balancete serve de **comparação** e
+**nunca** é somada junto com os fundos (o teste `S9` prova isso: somar
+duplicaria o total).
+
+**O caixa local não entra no saldo total** — ele é o rastreio do
+adiantamento/reembolso do síndico, não uma conta. Aparece no painel apenas no
+cartão "A comprovar".
+
+### 7.2 A fixture fictícia
+
+`supabase/fixtures/ambiente_teste.sql` (100% fictícia, **fora** de
+`migrations/`) monta 3 competências (2026-08, 2026-09 e 2026-10) com:
+
+- as 5 linhas de fundo do RESUMO FINANCEIRO + a linha `SALDO FINAL`;
+- a composição do balancete (4 seções, por categoria);
+- a conta de despesas locais, com **dois meses de adiantamento em aberto**
+  (agosto: R$ 500,00 · setembro: R$ 300,00 · outubro: R$ 0,00 — "tudo
+  comprovado");
+- o status de cada competência por fonte (o **extrato** fica `sem_fonte` de
+  propósito: a Etapa B traz só o lado balancete).
+
+Para carregar no ambiente de uso:
+
+```powershell
+docker cp supabase\fixtures\ambiente_teste.sql <container>:/tmp/f.sql
+docker exec <container> psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/f.sql
+```
+
+É **idempotente** (ids fixos + `on conflict do nothing`): pode recarregar
+sem duplicar nada. Na bateria de testes, a fixture é carregada dentro da
+transação do teste 21 e revertida no fim (nada sobra no banco).
+
+### 7.3 O que a fixture garante (e a bateria verifica)
+
+| Relação | Teste |
+|---|---|
+| Soma dos 5 saldos finais = `SALDO FINAL` do resumo (nos 3 meses) | `S8` |
+| A linha `SALDO FINAL` não entra na soma | `S9` |
+| O caixa local não entra no saldo total | `S11`, `S12` |
+| Créditos da Conta Condomínio = total de receitas ordinárias | `C1` |
+| Débitos da Conta Condomínio = total de despesas ordinárias | `C2` |
+| Receitas extraordinárias = créditos dos 4 fundos ≠ Conta Condomínio | `C3` |
+| Despesas extraordinárias = débitos dos 4 fundos ≠ Conta Condomínio | `C4` |
+| Categoria "CAIXA LOCAL" = débitos do caixa local do mês | `C5` |
+| O leitor lê os totais mas **não** a composição por categoria | `A1`, `A3` |
+| O condomínio alheio vê **0** linhas | `A8`, `A9`, `A10` |
+| Grants e RLS das tabelas e views novas | `G1`…`G4` |
+
+### 7.4 A convenção de sinal do caixa local (pendente de validação)
+
+A convenção adotada é a do PDF: `saldo_final = saldo_anterior +
+creditos_remessas - debitos_despesas`. O sinal **não** é assumido pelo código
+(um saldo negativo é aceito). A leitura de "quanto falta comprovar" usa a
+convenção documentada, mas ela só pode ser **confirmada com um mês real que
+tenha adiantamento** — por isso há um teste **marcado** (`T-PENDENTE-01`) na
+bateria: ele fica registrado como pendente, sem reprovar o build.
+

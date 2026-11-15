@@ -72,9 +72,12 @@ export function usePainel(condominioId, competenciaId) {
             { condominioId, limite: 200 },
           ),
           // Gate de granularidade: o leitor recebe 0 linhas.
+          // `fundo_id` e `bloco` vem junto porque a serie inclui a linha
+          // 'SALDO FINAL' do resumo (que ja e' a soma dos fundos): sem
+          // filtrar, o saldo acumulado contaria o total duas vezes.
           lerView(
             'v_serie_historica',
-            'ano, mes, saldo, creditos, debitos',
+            'ano, mes, saldo, creditos, debitos, fundo_id, bloco',
             { condominioId, limite: 5000 },
           ),
           lerView(

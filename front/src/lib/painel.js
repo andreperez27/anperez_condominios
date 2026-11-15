@@ -58,16 +58,35 @@ export function composicaoDespesas(resumo, competenciaId, limite = 8) {
 }
 
 /**
+ * Uma linha da serie e' de FUNDO?
+ *
+ * A `v_serie_historica` expoe TODAS as linhas de `serie_historica_resumo`,
+ * e o RESUMO FINANCEIRO do balancete tem uma linha 'SALDO FINAL' que ja e' a
+ * SOMA dos fundos. Somar todas as linhas contaria o total duas vezes (o
+ * dobro do saldo). Por isso, aqui so entram:
+ *   • as linhas COM fundo (os fundos de negocio); e
+ *   • do bloco 'conta' (o bloco 'aplicacao_btg' e' a aplicacao financeira,
+ *     que nao faz parte do saldo dos fundos).
+ *
+ * A comparacao com a linha 'SALDO FINAL' e' FEITA A PARTE (no banco, na
+ * view `v_saldos_fundos_competencia`) — nunca somando as duas coisas.
+ */
+export function ehLinhaDeFundo(l) {
+  if (!l || !l.fundo_id) return false
+  return !l.bloco || l.bloco === 'conta'
+}
+
+/**
  * Saldo acumulado na competencia mais recente da serie historica.
  * A serie vem da `v_serie_historica`, que tem um GATE de granularidade: o
  * leitor ( granularidade 'fundo') recebe ZERO linhas — nesse caso o saldo
  * e `null` (e a interface mostra "—"), nunca 0.
  *
- * @param {Array<{ano: number, mes: number, saldo: number|null}>} serie
+ * @param {Array<{ano: number, mes: number, saldo: number|null, fundo_id?: string, bloco?: string}>} serie
  * @returns {{ saldo: number|null, disponivel: boolean }}
  */
 export function saldoAcumulado(serie) {
-  const linhas = serie || []
+  const linhas = (serie || []).filter(ehLinhaDeFundo)
   if (linhas.length === 0) return { saldo: null, disponivel: false }
 
   let ano = 0

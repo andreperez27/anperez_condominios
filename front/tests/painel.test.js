@@ -56,12 +56,33 @@ describe('painel — agrupacao (funcoes puras)', () => {
 describe('painel — saldo acumulado', () => {
   it('soma o saldo da competencia mais recente', () => {
     const serie = [
-      { ano: 2026, mes: 9, saldo: 100 },
-      { ano: 2026, mes: 10, saldo: 40 },
-      { ano: 2026, mes: 10, saldo: 60 },
+      { ano: 2026, mes: 9, saldo: 100, fundo_id: 'f1', bloco: 'conta' },
+      { ano: 2026, mes: 10, saldo: 40, fundo_id: 'f1', bloco: 'conta' },
+      { ano: 2026, mes: 10, saldo: 60, fundo_id: 'f2', bloco: 'conta' },
     ]
     const { saldo, disponivel } = saldoAcumulado(serie)
     expect(disponivel).toBe(true)
+    expect(saldo).toBe(100)
+  })
+
+  it('NAO soma a linha SALDO FINAL do resumo (contaria o total duas vezes)', () => {
+    const serie = [
+      { ano: 2026, mes: 10, saldo: 40, fundo_id: 'f1', bloco: 'conta' },
+      { ano: 2026, mes: 10, saldo: 60, fundo_id: 'f2', bloco: 'conta' },
+      // a linha de total do RESUMO FINANCEIRO do balancete (sem fundo):
+      { ano: 2026, mes: 10, saldo: 100, fundo_id: null, bloco: 'conta' },
+    ]
+    const { saldo } = saldoAcumulado(serie)
+    expect(saldo).toBe(100)
+  })
+
+  it('NAO soma o bloco da aplicacao financeira (nao e um fundo de negocio)', () => {
+    const serie = [
+      { ano: 2026, mes: 10, saldo: 40, fundo_id: 'f1', bloco: 'conta' },
+      { ano: 2026, mes: 10, saldo: 60, fundo_id: 'f2', bloco: 'conta' },
+      { ano: 2026, mes: 10, saldo: 999, fundo_id: 'fapl', bloco: 'aplicacao_btg' },
+    ]
+    const { saldo } = saldoAcumulado(serie)
     expect(saldo).toBe(100)
   })
 
