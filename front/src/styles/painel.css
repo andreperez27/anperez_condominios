@@ -12,13 +12,119 @@
   gap: var(--e-4);
   margin-bottom: var(--e-5);
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: stretch;
 }
-.linha--saldo { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.linha--saldo { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .linha--mes { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 
-/* --------------------------------------------------------- cartao de fundo */
-.indicador--fundo { border-left-color: var(--info); }
+/* ------------------------------------------- a faixa superior (Etapa F1) */
+/* A esquerda: o seletor de competencia (e, na F2, o botao de envio). A
+   direita: o "Saldo total" com o valor em destaque. Em tela estreita a
+   faixa empilha (o seletor em cima, o saldo logo abaixo, em largura total). */
+.painel__faixa {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-4);
+  margin-bottom: var(--e-5);
+  flex-wrap: wrap;
+}
+.painel__faixa-esquerda {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-3);
+  flex-wrap: wrap;
+}
 
+/* O card do saldo total: mesmo molde dos indicadores, na faixa (nao na
+   grade). Abaixo do valor, a composicao resumida em linhas — e NAO repete
+   a competencia (ela ja esta no seletor, ao lado). */
+.indicador--saldo {
+  min-width: 300px;
+  border-left-color: var(--azul-profundo);
+  cursor: pointer;
+}
+.saldo__composicao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.saldo__linha {
+  font-size: var(--t-12);
+  color: var(--texto-suave);
+}
+
+/* --------------------------------------------------------- cartao de fundo */
+.indicador--fundo {
+  border-left-color: var(--info);
+  display: flex;
+  flex-direction: column;
+}
+
+/* A grade FIXA de 3 colunas (Saldo anterior, Creditos, Debitos): rotulo
+   pequeno acima, valor abaixo, mesma fonte, NUMEROS TABULARES — as colunas
+   ficam alinhadas de forma identica em todos os cards. A grade ancorada no
+   pe do card (margin-top: auto) mantem o alinhamento mesmo quando um card
+   da linha tem bloco extra (a aplicacao do Fundo de Reserva). */
+.fundo__detalhe {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--e-2);
+  margin: auto 0 0;
+  padding-top: var(--e-3);
+  border-top: 1px solid var(--cinza-100);
+  font-variant-numeric: tabular-nums;
+}
+.fundo__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fundo__campo dt {
+  font-size: var(--t-11);
+  color: var(--texto-suave);
+  text-transform: lowercase;
+}
+.fundo__campo dd {
+  margin: 0;
+  font-size: var(--t-12);
+  font-weight: 650;
+  color: var(--azul-marinho);
+  white-space: nowrap;
+}
+
+/* O espaco RESERVADO sob o detalhe (Etapa F1): todos os cards de fundo tem
+   a mesma area livre abaixo da grade de 3 colunas, para que as colunas
+   fiquem alinhadas entre os cards da linha mesmo quando o card do Fundo de
+   Reserva preenche o espaco com o bloco da aplicacao (o bloco tem ~34 px:
+   margem + borda tracejada + padding + linha de texto). */
+.fundo__rodape { min-height: 34px; margin-top: var(--e-2); }
+
+/* O bloco EXTRA do card com duas contas (a aplicacao do Fundo de Reserva),
+   dentro do espaco reservado. */
+.fundo__aplicacao {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--e-2);
+  margin: 0;
+  padding-top: var(--e-2);
+  border-top: 1px dashed var(--cinza-200);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+}
+.fundo__aplicacao-rotulo { color: var(--texto-suave); }
+.fundo__aplicacao-valor { font-weight: 650; color: var(--azul-marinho); }
+.fundo__aplicacao-valor--pendente {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--texto-suave);
+}
+
+/* Os demais cards (a variacao, o "a comprovar"): o detalhe continua na
+   classe antiga, com os numeros tabulares para combinar com os de fundo. */
 .indicador__detalhe {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
@@ -26,6 +132,7 @@
   margin: var(--e-2) 0 0;
   padding: var(--e-2) 0 0;
   border-top: 1px solid var(--cinza-100);
+  font-variant-numeric: tabular-nums;
 }
 .indicador__detalhe dt {
   font-size: var(--t-11);
@@ -117,7 +224,29 @@
     grid-template-columns: 1fr;
     gap: var(--e-3);
   }
-  .indicador__detalhe { grid-template-columns: repeat(2, 1fr); }
+  /* A faixa empilha: seletor (e envio) em cima, o saldo total logo abaixo,
+     em largura total. */
+  .painel__faixa {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--e-3);
+  }
+  .painel__faixa-esquerda {
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .indicador--saldo { min-width: 0; }
+  /* A grade do card de fundo vira 3 LINHAS: rotulo a esquerda, valor a
+     direita (baseline alinhada, como os rótulos e valores do desktop).
+     O espaco reservado some: no celular cada card ocupa a linha inteira,
+     e o alinhamento entre cards nao se aplica. */
+  .fundo__detalhe { grid-template-columns: 1fr; gap: var(--e-1); }
+  .fundo__campo {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .fundo__rodape { min-height: 0; margin-top: 0; }
   .painel__grade { grid-template-columns: 1fr; }
   .indicador { padding: var(--e-3) var(--e-4); }
   .indicador__valor { font-size: var(--t-22); }

@@ -3,6 +3,7 @@ import Card from '../../components/ui/Card.jsx'
 import Badge from '../../components/ui/Badge.jsx'
 import Icone from '../../components/ui/Icone.jsx'
 import Tabela from '../../components/ui/Tabela.jsx'
+import SeletorCompetencia from '../../components/layout/SeletorCompetencia.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio } from '../../components/ui/Estados.jsx'
 import { lerView, mensagemDeErro } from '../../lib/api.js'
 import { competenciaCurta, data as dataBr, numero } from '../../lib/formato.js'
@@ -30,7 +31,13 @@ const STATUS_DOCUMENTO = {
   nao_recebido: { variante: 'erro', rotulo: 'não recebido' },
 }
 
-export default function PendenciasCobertura({ condominioId, condominio }) {
+export default function PendenciasCobertura({
+  condominioId,
+  condominio,
+  competencias = [],
+  competenciaAtiva,
+  aoMudarCompetencia,
+}) {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState(null)
   const [documentos, setDocumentos] = useState([])
@@ -115,6 +122,16 @@ export default function PendenciasCobertura({ condominioId, condominio }) {
 
   return (
     <div className="painel">
+      {/* A faixa de topo da tela: o seletor de competencia (ele saiu da barra
+          comum do app na Etapa F1); a cobertura mostra todos os meses, mas o
+          seletor muda o mes do painel e da conciliacao (o contexto e o mesmo). */}
+      <div className="app__filtros">
+        <SeletorCompetencia
+          competencias={competencias}
+          ativo={competenciaAtiva}
+          aoMudar={aoMudarCompetencia}
+        />
+      </div>
       <header className="painel__cabecalho">
         <div>
           <h1>Pendências e cobertura</h1>

@@ -3094,3 +3094,42 @@ nenhum `db push`, nenhum deploy. O Gate C continua **bloqueado**.
 5. (mantida) A ETAPA E: parser do extrato `.xls`, conciliacao, classificacao
    das transferencias, comprovantes e OCR (inclui verificar a causa do saldo
    negativo da PA nos extratos de abril e maio).
+
+---
+
+# Etapa 25 (F1) — Layout do Dashboard
+
+Data: 15/11/2026. Escopo: APENAS o layout do Dashboard (a parte F2, de envio de documentos pelo app, fica para depois da confirmação da proposta de back-end). Nenhuma migration nova; nenhuma operação remota.
+
+## O que mudou
+
+### 1. A FAIXA SUPERIOR (o seletor de competência saiu do `Layout`)
+
+- O seletor de competência vivia na barra comum do app (`app__filtros`) e valia para todas as telas. Agora cada tela renderiza o próprio seletor:
+  - **Dashboard** — faixa superior (`.painel__faixa`): seletor à ESQUERDA e o **Saldo total à DIREITA**, no mesmo nível, com o valor em destaque (`.indicador--saldo`). O card do saldo total SAIU da grade de cards (não duplica). Abaixo do valor: a composição resumida (`.saldo__composicao` / `.saldo__linha`) — "R$ X nas contas da administradora" e, quando há posição do mês, "+ R$ Y em aplicações"; clicar mantém o modal de composição. O rótulo da competência NÃO se repete dentro do card. Em tela estreita (<= 640 px) a faixa empilha: seletor (e o futuro botão de envio, F2) em cima, saldo total logo abaixo em largura total.
+  - **Conciliação** — a faixa (`.app__filtros`) com o seletor fica acima do conteúdo, incluída tanto no fluxo normal quanto no estado vazio "Selecione uma competencia" (para o usuário trocar o mês mesmo sem dados).
+  - **Pendências e cobertura** — idem (a cobertura mostra TODOS os meses; o seletor muda o mês do painel/conciliação, que compartilham o contexto).
+  - **Layout** — sobrou apenas o seletor de condomínio (quando há mais de um) e o `<Outlet>`.
+
+### 2. Cards de fundo refeitos
+
+- Valor principal em destaque (mesmo estilo dos demais indicadores), abaixo uma grade FIXA de 3 colunas (`.fundo__detalhe`): **Saldo anterior | Créditos | Débitos** — rótulo pequeno acima (`lowercase`, 11 px), valor abaixo (12 px, `tabular-nums`), as mesmas colunas idênticas em todos os cards. Créditos com prefixo "+" e débitos com "−" (sinal e texto, nunca só cor); valor ausente (célula suprimida) continua "—", sem sinal.
+- Em 390 px a grade vira 3 LINHAS: rótulo à esquerda, valor à direita (`justify-content: space-between`).
+- Alturas uniformes por linha: `.linha` com `align-items: stretch` e `minmax(280px, 1fr)`; a grade do detalhe fica ancorada ao pé do card (`margin: auto 0 0`). O bloco extra da aplicação do Fundo de Reserva quebrava o alinhamento — agora há um ESPAÇO RESERVADO (`.fundo__rodape`, min-height 34 px) abaixo do detalhe em TODOS os cards; no FR ele é preenchido com o bloco da aplicação (`.fundo__aplicacao`); nos demais fica vazio. Resultado medido: os 3 cards de fundo de uma linha com detalhes com MESMO top/bottom e alturas iguais da linha (202 px). No celular o espaço reservado some (`min-height: 0`), pois cada card ocupa a linha inteira.
+- Grade responsiva: `minmax(280px, 1fr)` (auto-fit). O restante do painel (variação do mês, gráficos, a comprovar) foi preservado.
+
+## O que foi validado
+
+| Verificação | Resultado |
+|---|---|
+| Front (vitest) | **93/93** (eram 86; +7: faixa do saldo total, sinais "+"/"−", "—" sem sinal, composição sem repetir competência, FR com aplicação, sem posição) |
+| Front (lint) | 0 erros (o warning antigo do `SessaoContexto.jsx` permanece) |
+| App em 1440 px (iframe 1440×1875) | faixa: seletor à esquerda, saldo total à direita; detalhes dos fundos no MESMO top/bottom; linhas de cards com alturas iguais (202/202/202); sinais "+"/"−" |
+| App em 390 px (iframe 390×844) | faixa empilha (seletor em cima, saldo total em largura total); detalhe do fundo vira 3 linhas (rótulo à esquerda, valor à direita); bloco Aplicação do FR com rótulo à esquerda e valor à direita; espaço reservado some |
+| Dados | set/2026: saldo total R$ 195.855,03 ("nas contas da administradora"); FR com "Aplicação — sem posição"; estado vazio sobrescreve também o saldoTotal (card vazio na faixa, nunca valor inventado) |
+
+Nota: o browser do sandbox trabalha em ~687 px de largura; as larguras 390 e 1440 foram verificadas em iframes de largura fixa carregando o MESMO app (as media queries avaliam a largura do iframe). As capturas ficaram no temp do sistema, FORA do repositório.
+
+## Pendências
+
+1. (nova) A F2 depende da confirmação da proposta de back-end (bucket `documentos`, RPC de registro de envio, `--pendentes` no importador). A F1 foi para commit local; **a F2 ficou na proposta**, como combinado.

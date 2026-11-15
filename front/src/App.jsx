@@ -97,8 +97,14 @@ export default function App() {
 }
 
 function Painel() {
-  const { condominios, condominioAtivo, setCondominioAtivo, competencias, competenciaAtiva } =
-    useSessao()
+  const {
+    condominios,
+    condominioAtivo,
+    setCondominioAtivo,
+    competencias,
+    competenciaAtiva,
+    setCompetenciaAtiva,
+  } = useSessao()
 
   // Primeiro acesso: escolhe o primeiro condominio (o banco e a autoridade
   // sobre a lista; o front apenas escolhe o inicial). A escolha acontece
@@ -117,6 +123,8 @@ function Painel() {
       condominioId={condominioAtivo}
       condominio={condominio}
       competencia={competencia}
+      competencias={competencias}
+      aoMudarCompetencia={setCompetenciaAtiva}
     />
   )
 }
@@ -125,7 +133,13 @@ function Painel() {
    painel (o contexto e' a unica fonte) — trocar de tela nao perde a
    selecao. */
 function TelaConciliacao() {
-  const { condominios, condominioAtivo, competencias, competenciaAtiva } = useSessao()
+  const {
+    condominios,
+    condominioAtivo,
+    competencias,
+    competenciaAtiva,
+    setCompetenciaAtiva,
+  } = useSessao()
   const condominio = condominios.find((c) => c.id === condominioAtivo) || null
   const competencia = competencias.find((c) => c.id === competenciaAtiva) || null
   return (
@@ -133,6 +147,8 @@ function TelaConciliacao() {
       condominioId={condominioAtivo}
       condominio={condominio}
       competencia={competencia}
+      competencias={competencias}
+      aoMudarCompetencia={setCompetenciaAtiva}
     />
   )
 }
@@ -141,7 +157,21 @@ function TelaConciliacao() {
    contexto e' a unica fonte). A competencia e' a do contexto: a cobertura
    mostra TODOS os meses que tem documento. */
 function TelaPendencias() {
-  const { condominios, condominioAtivo } = useSessao()
+  const {
+    condominios,
+    condominioAtivo,
+    competencias,
+    competenciaAtiva,
+    setCompetenciaAtiva,
+  } = useSessao()
   const condominio = condominios.find((c) => c.id === condominioAtivo) || null
-  return <PendenciasCobertura condominioId={condominioAtivo} condominio={condominio} />
+  return (
+    <PendenciasCobertura
+      condominioId={condominioAtivo}
+      condominio={condominio}
+      competencias={competencias}
+      competenciaAtiva={competenciaAtiva}
+      aoMudarCompetencia={setCompetenciaAtiva}
+    />
+  )
 }

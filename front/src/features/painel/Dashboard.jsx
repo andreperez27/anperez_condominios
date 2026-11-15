@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import Card from '../../components/ui/Card.jsx'
 import CardIndicador from '../../components/ui/CardIndicador.jsx'
 import CartaoFundo from '../../components/ui/CartaoFundo.jsx'
+import CartaoSaldoTotal from '../../components/ui/CartaoSaldoTotal.jsx'
+import SeletorCompetencia from '../../components/layout/SeletorCompetencia.jsx'
 import Badge from '../../components/ui/Badge.jsx'
 import Icone from '../../components/ui/Icone.jsx'
 import Modal from '../../components/ui/Modal.jsx'
@@ -25,7 +27,11 @@ import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.
 
    O PAINEL EM 3 LINHAS
    --------------------
-   1. SALDO: o "Saldo total" (as contas na administradora + as aplicações), um card por
+   0. A FAIXA SUPERIOR (Etapa F1): o seletor de competência à esquerda e o
+      "Saldo total" à direita, no mesmo nível, com o valor em destaque e a
+      composição resumida embaixo (o detalhe abre ao clicar). O card do
+      saldo total NÃO se repete na grade de cards.
+   1. SALDO: um card por
       fundo (saldo final em destaque; saldo anterior, créditos e débitos no
       detalhe) e o "A comprovar (caixa local)" — neutro em zero ("tudo
       comprovado"), alerta acima de zero (com ÍCONE e texto, nunca só cor).
@@ -40,7 +46,13 @@ import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.
 
 /* O componente de dados recebe o painel ja carregado (props), para que o
    teste possa renderiza-lo sem depender do Supabase. */
-export default function Dashboard({ condominioId, condominio, competencia }) {
+export default function Dashboard({
+  condominioId,
+  condominio,
+  competencia,
+  competencias = [],
+  aoMudarCompetencia,
+}) {
   const painel = usePainel(condominioId, competencia?.id)
   return (
     <ConteudoDashboard
@@ -48,6 +60,8 @@ export default function Dashboard({ condominioId, condominio, competencia }) {
       condominioId={condominioId}
       condominio={condominio}
       competencia={competencia}
+      competencias={competencias}
+      aoMudarCompetencia={aoMudarCompetencia}
     />
   )
 }
@@ -56,6 +70,8 @@ function ConteudoDashboard({
   condominioId,
   condominio,
   competencia,
+  competencias = [],
+  aoMudarCompetencia,
   totais = {},
   suprimidoNoMes = false,
   cobertura = [],
@@ -172,6 +188,26 @@ function ConteudoDashboard({
         )}
       </header>
 
+      {/* ======== A FAIXA SUPERIOR (Etapa F1) ========
+          A esquerda: o seletor de competencia (e, na Etapa F2, o botao de
+          envio de documentos). A direita: o "Saldo total" com o valor em
+          destaque — o card SAIU da grade de cards (nao duplica). Em tela
+          estreita a faixa empilha: seletor em cima, saldo total logo abaixo,
+          em largura total. */}
+      <div className="painel__faixa">
+        <div className="painel__faixa-esquerda">
+          <SeletorCompetencia
+            competencias={competencias}
+            ativo={competencia?.id}
+            aoMudar={aoMudarCompetencia}
+          />
+        </div>
+        <CartaoSaldoTotal
+          saldoTotal={saldoTotal}
+          aoClicar={() => setComposicaoAberta(true)}
+        />
+      </div>
+
       {semDados ? (
         <EstadoVazio
           titulo="Sem movimento no periodo"
@@ -179,24 +215,9 @@ function ConteudoDashboard({
         />
       ) : (
         <>
-          {/* ============ LINHA 1 — SALDO ============ */}
+          {/* ============ LINHA 1 — SALDO (o "Saldo total" esta na faixa
+              superior: ele NAO se repete aqui) ============ */}
           <section className="linha linha--saldo" aria-label="Saldo">
-            <CardIndicador
-              rotulo="Saldo total"
-              valor={saldoTotal.total}
-              periodo={periodoCurto}
-              observacao={
-                saldoTotal.administradora === null
-                  ? 'sem saldo carregado'
-                  : `${moeda(saldoTotal.administradora)} nas contas da administradora${
-                      saldoTotal.aplicacoes !== null
-                        ? ` + ${moeda(saldoTotal.aplicacoes)} em aplicacoes`
-                        : ''
-                    }`
-              }
-              aoClicar={() => setComposicaoAberta(true)}
-            />
-
             {/* Um card por fundo COM VALOR: o fundo que o documento traz
                 toda zerado nao tem card (oculto) — mas continua na soma do
                 saldo total, que confere com o 'SALDO FINAL' do balancete. */}

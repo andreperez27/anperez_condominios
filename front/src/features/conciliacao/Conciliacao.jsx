@@ -5,6 +5,7 @@ import Botao from '../../components/ui/Botao.jsx'
 import Tabela from '../../components/ui/Tabela.jsx'
 import Modal from '../../components/ui/Modal.jsx'
 import Campo from '../../components/ui/Campo.jsx'
+import SeletorCompetencia from '../../components/layout/SeletorCompetencia.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio } from '../../components/ui/Estados.jsx'
 import { useConciliacao } from '../../hooks/useConciliacao.js'
 import { useSessao } from '../../context/SessaoContexto.jsx'
@@ -28,7 +29,13 @@ import {
    • Nenhuma operacao e considerada concluida sem a releitura do estado.
    ========================================================================== */
 
-export default function Conciliacao({ condominioId, condominio, competencia }) {
+export default function Conciliacao({
+  condominioId,
+  condominio,
+  competencia,
+  competencias = [],
+  aoMudarCompetencia,
+}) {
   const { papeis } = useSessao()
   const podeReconciliar = papeis.includes('auditor')
   const painel = useConciliacao(condominioId, competencia)
@@ -37,6 +44,19 @@ export default function Conciliacao({ condominioId, condominio, competencia }) {
   const [statusEscolhido, setStatusEscolhido] = useState('resolvida')
   const [justificativa, setJustificativa] = useState('')
   const [erroFormulario, setErroFormulario] = useState(null)
+
+  // A faixa de topo da tela: o seletor de competencia fica AQUI (ele saiu
+  // da barra comum do app na Etapa F1) — assim o usuario escolhe o mes
+  // mesmo quando a tela so tem o aviso "selecione uma competencia".
+  const faixaCompetencia = (
+    <div className="app__filtros">
+      <SeletorCompetencia
+        competencias={competencias}
+        ativo={competencia?.id}
+        aoMudar={aoMudarCompetencia}
+      />
+    </div>
+  )
 
   if (!condominioId) {
     return (
@@ -48,10 +68,13 @@ export default function Conciliacao({ condominioId, condominio, competencia }) {
   }
   if (!competencia) {
     return (
-      <EstadoVazio
-        titulo="Selecione uma competencia"
-        descricao="A conciliacao compares extrato e balancete de uma competencia."
-      />
+      <div className="painel">
+        {faixaCompetencia}
+        <EstadoVazio
+          titulo="Selecione uma competencia"
+          descricao="A conciliacao compares extrato e balancete de uma competencia."
+        />
+      </div>
     )
   }
   if (painel.carregando && !(painel.fundos || []).length) {
@@ -82,6 +105,7 @@ export default function Conciliacao({ condominioId, condominio, competencia }) {
 
   return (
     <div className="painel">
+      {faixaCompetencia}
       <header className="painel__cabecalho">
         <div>
           <h1>Conciliação</h1>

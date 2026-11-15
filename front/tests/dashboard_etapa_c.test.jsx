@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import Dashboard from '../src/features/painel/Dashboard.jsx'
+import CartaoFundo from '../src/components/ui/CartaoFundo.jsx'
 import { usePainel } from '../src/hooks/usePainel.js'
 import {
   saldosDaCompetencia,
@@ -53,9 +54,13 @@ const COMPOSICAO = [
   { competencia_id: COMP, natureza: 'debito', categoria: 'CAIXA LOCAL', valor: 300 },
 ]
 
-function montarPainel({ caixaLocal = null, acessoRubricas = true } = {}) {
+function montarPainel({
+  caixaLocal = null,
+  acessoRubricas = true,
+  aplicacoes = APLICACOES,
+} = {}) {
   const saldos = saldosDaCompetencia(SALDOS, COMP)
-  const aplicacoes = aplicacoesDaCompetencia(APLICACOES, COMP)
+  const aplicacoesPainel = aplicacoesDaCompetencia(aplicacoes, COMP)
   return {
     resumo: [],
     resultadoLinhas: [],
@@ -64,12 +69,15 @@ function montarPainel({ caixaLocal = null, acessoRubricas = true } = {}) {
     conciliacoes: [],
     cobertura: [],
     saldos,
-    aplicacoes,
-    saldoTotal: saldoTotalDoMes(SALDOS, APLICACOES, COMP),
-    variacao: variacaoDoMes(SALDOS, APLICACOES, COMP),
-    fundoReserva: totalDoFundo(saldos.fundos, APLICACOES, 'FR'),
+    // o que o Dashboard consome e' o OBJETO AGRUPADO da competencia (o hook
+    // faz o mesmo: usePainel.js, `aplicacoes: aplicacoesMes`); as funcoes
+    // puras abaixo recebem a LISTA BRUTA (elas filtram internamente).
+    aplicacoes: aplicacoesPainel,
+    saldoTotal: saldoTotalDoMes(SALDOS, aplicacoes, COMP),
+    variacao: variacaoDoMes(SALDOS, aplicacoes, COMP),
+    fundoReserva: totalDoFundo(saldos.fundos, aplicacoes, 'FR'),
     categorias: despesasPorCategoria(COMPOSICAO, COMP),
-    evolucaoSaldo: evolucaoDoSaldo(SALDOS, APLICACOES),
+    evolucaoSaldo: evolucaoDoSaldo(SALDOS, aplicacoes),
     caixaLocal: caixaLocal || caixaLocalDoMes([], COMP),
     acessoRubricas,
     carregando: false,
@@ -92,6 +100,32 @@ beforeEach(() => {
   usePainel.mockReset()
 })
 
+describe('dashboard — a faixa superior (o saldo total fora da grade)', () => {
+  it('o saldo total fica na faixa, com o valor em destaque', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText('Saldo total')).toBeInTheDocument()
+    expect(screen.getAllByText(/84\.555,00/).length).toBeGreaterThan(0)
+  })
+
+  it('abaixo do valor, a composicao resumida (contas da administradora + aplicacoes)', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText(/80\.300,00 nas contas da administradora/)).toBeInTheDocument()
+    expect(screen.getByText(/\+ R\$ 4\.255,00 em aplicações/)).toBeInTheDocument()
+  })
+
+  it('o saldo total NAO repete a competencia dentro do card', () => {
+    renderizar(montarPainel())
+    const faixa = document.querySelector('.painel__faixa')
+    expect(faixa.querySelector('.indicador__periodo')).toBeNull()
+  })
+
+  it('sem posicao de aplicacao, a linha "+ aplicacoes" NAO aparece', () => {
+    renderizar(montarPainel({ aplicacoes: [] }))
+    expect(screen.getByText(/80\.300,00 nas contas da administradora/)).toBeInTheDocument()
+    expect(screen.queryByText(/em aplicações/)).not.toBeInTheDocument()
+  })
+})
+
 describe('dashboard — linha 1 (saldo)', () => {
   it('mostra o saldo total (as contas da administradora + as aplicacoes)', () => {
     renderizar(montarPainel())
@@ -110,7 +144,40 @@ describe('dashboard — linha 1 (saldo)', () => {
     renderizar(montarPainel())
     expect(screen.getAllByText('Créditos').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Débitos').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Anterior').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Saldo anterior').length).toBeGreaterThan(0)
+  })
+
+  it('os creditos levam o prefixo "+" e os debitos o prefixo "−" (sinal e texto)', () => {
+    renderizar(montarPainel())
+    // a Conta Condominio: creditos 19.200,00 / debitos 12.900,00
+    expect(screen.getByText('+ R$ 19.200,00')).toBeInTheDocument()
+    expect(screen.getByText('− R$ 12.900,00')).toBeInTheDocument()
+  })
+
+  it('o Fundo de Reserva ganha o bloco extra da aplicacao (sem quebrar os demais)', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText(/Aplicação \(do mês\)/)).toBeInTheDocument()
+    expect(screen.getAllByText(/4\.255,00/).length).toBeGreaterThan(0)
+  })
+
+  it('celula suprimida (null) aparece como "—" SEM sinal, nunca 0,00', () => {
+    render(
+      <CartaoFundo
+        fundo={{
+          fundo_id: 'f-x',
+          fundo_codigo: 'X',
+          fundo_nome: 'Fundo sem dado',
+          saldo_anterior: null,
+          creditos: null,
+          debitos: null,
+          saldo_final: null,
+        }}
+      />,
+    )
+    expect(screen.getAllByText('—')).toHaveLength(4) // o valor principal + as 3 celulas do detalhe
+    expect(screen.queryByText(/^\+ /)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^− /)).not.toBeInTheDocument()
+    expect(screen.queryByText(/R\$\s*0,00/)).not.toBeInTheDocument()
   })
 })
 
@@ -247,6 +314,9 @@ describe('dashboard — estado vazio', () => {
         ? {
             ...montarPainel(),
             saldos: { fundos: [], total: null },
+            // a faixa superior SEMPRE renderiza o card do saldo total (Etapa
+            // F1): no estado vazio ele vem VAZIO ("—" e "sem saldo carregado").
+            saldoTotal: { administradora: null, aplicacoes: null, total: null },
             evolucaoSaldo: [],
             categorias: [],
           }

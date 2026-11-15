@@ -4,7 +4,6 @@ import Barra from './Barra.jsx'
 import MenuLateral from './MenuLateral.jsx'
 import MenuUsuario from './MenuUsuario.jsx'
 import SeletorCondominio from './SeletorCondominio.jsx'
-import SeletorCompetencia from './SeletorCompetencia.jsx'
 import { useSessao } from '../../context/SessaoContexto.jsx'
 
 export default function Layout() {
@@ -13,9 +12,6 @@ export default function Layout() {
     condominios,
     condominioAtivo,
     setCondominioAtivo,
-    competencias,
-    competenciaAtiva,
-    setCompetenciaAtiva,
     papeis,
     sair,
   } = useSessao()
@@ -69,10 +65,12 @@ export default function Layout() {
         </div>
 
         <main className="app__conteudo">
-          <div className="app__filtros">
-            {/* Com UM so condominio nao ha o que escolher: o seletor some
-                (o nome ja esta no cabecalho). */}
-            {condominios.length > 1 ? (
+          {/* O SELETOR DE COMPETENCIA saiu daqui: cada tela agora tem a sua
+              faixa de topo (a do Dashboard junta o seletor e o saldo total;
+              as demais telas mostram o seletor em uma linha propria). Aqui
+              so fica o seletor de condominio (quando ha mais de um). */}
+          {condominios.length > 1 ? (
+            <div className="app__filtros">
               <SeletorCondominio
                 condominios={condominios}
                 ativo={condominioAtivo}
@@ -81,13 +79,8 @@ export default function Layout() {
                   setMenuAberto(false)
                 }}
               />
-            ) : null}
-            <SeletorCompetencia
-              competencias={competencias}
-              ativo={competenciaAtiva}
-              aoMudar={setCompetenciaAtiva}
-            />
-          </div>
+            </div>
+          ) : null}
           <Outlet />
         </main>
       </div>
