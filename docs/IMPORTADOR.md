@@ -1,6 +1,7 @@
 # O IMPORTADOR — recepção dos documentos do condomínio
 
-**Data:** 15/11/2026 · **Etapa:** D1 (recepção e organização)
+**Data:** 15/11/2026 · **Etapas:** D1 (recepção e organização) e D2 (parser,
+validações e promoção)
 
 O importador é um **pacote Python de linha de comando** (sem interface
 gráfica). Ele lê uma pasta de entrada, identifica cada arquivo **pelo
@@ -18,6 +19,8 @@ Postgres local.
 | **A competência vem do PERÍODO escrito no documento** | O balancete escreve `Período 01/10/2026 até 31/10/2026` (sem o "de:"); a conta de despesas locais escreve `Período de: ...`. As duas formas são aceitas e só vale um **mês cheio** (do dia 1 ao último dia). |
 | **Nada é sobrescrito** | Duplicata exata (mesmo SHA-256) é ignorada; mesmo tipo e mesmo mês com conteúdo diferente vira **versão 2** (`__v2`), sinalizada para revisão. |
 | **A cobertura reflete a realidade** | O arquivo recebido é registrado em `fontes_importacao` com status `detectado` — no enum do banco, esse é o estado "recebido, ainda não importado" (é o que a view `v_documentos_competencia` mostra). |
+| **Nada entra no painel sem conferir** | O D2 roda **sete validações cruzadas** antes de gravar qualquer coisa. Se uma falha, a competência inteira **não é gravada** e fica num arquivo de *staging*, com o motivo. |
+| **O que reprova nunca chega ao painel** | A promoção acontece em **uma transação**: ou a competência inteira entra, ou nada entra. |
 
 ---
 
@@ -78,6 +81,71 @@ O nome original e o SHA-256 ficam no banco (`fontes_importacao`); o
 `caminho_relativo` é sempre **relativo** (o caminho absoluto da máquina não
 entra no banco).
 
+### 3.3 Processar (D2): ler, conferir e promover
+
+```powershell
+python -m scripts.importador processar `
+    --documentos "dados_trabalho\documentos" `
+    --condominio-id "11111111-1111-1111-1111-111111111111" `
+    --ignorar 2026-10
+```
+
+| Opção | Para que serve |
+|---|---|
+| `--documentos` | a pasta organizada (padrão: `dados_trabalho/documentos`) |
+| `--condominio-id` | o condomínio (obrigatório) |
+| `--ignorar` | competência a pular (ex.: `2026-10`) — pode repetir |
+| `--staging` | onde fica o que reprovou (padrão: `dados_trabalho/staging`) |
+| `--json` | o relatório em JSON |
+
+O relatório sai assim:
+
+```
+Competencia          Situacao    Detalhe
+  2025-05            promovida
+  2025-06            promovida
+  2026-04            reprovada   a categoria CAIXA LOCAL do balancete (1.200,00) nao bate com os debitos do PDF de despesas locais (0,00)
+```
+
+#### As sete validações cruzadas
+
+| # | O que é conferido |
+|---|---|
+| **V1** | A soma dos saldos finais dos fundos da administradora = a linha `SALDO FINAL` do balancete (a **comparação** — a linha nunca é somada junto dos fundos). |
+| **V2** | Os créditos da Conta Condomínio = o total das receitas ordinárias. |
+| **V3** | Os débitos da Conta Condomínio = o total das despesas ordinárias. |
+| **V4** | O total das receitas extraordinárias = os créditos dos demais fundos. |
+| **V5** | O total das despesas extraordinárias = os débitos dos demais fundos. |
+| **V6** | A categoria `CAIXA LOCAL` das despesas ordinárias = os débitos do PDF de despesas locais. |
+| **V7** | O saldo anterior de **cada fundo** = o saldo final do mesmo fundo na competência anterior. |
+
+**Sobre a V6:** a conta de despesas locais tem movimentos que **não são
+despesa** (a "DEVOLUÇÃO DO CAIXA" — o dinheiro que volta ao caixa local). O
+balancete também os exclui da categoria `CAIXA LOCAL`, então a conferência
+compara os débitos **sem as devoluções**. Os valores **brutos** continuam
+gravados em `caixa_local_competencia` (o CHECK de fechamento depende deles).
+
+**Sobre a V4/V5:** a saída do Fundo de Reserva para a conta de investimento
+("TRANSFERÊNCIA PARA CONTA INVESTIMENTO") é um débito do fundo, e o balancete
+a classifica como despesa extraordinária. A regra confere com o documento, mas
+a transferência **não é despesa do condomínio** — é mudança de lugar. Por isso
+o painel mostra o aviso "o resultado extraordinário inclui movimentações entre
+contas ainda não classificadas" até a Etapa E existir.
+
+#### O que a promoção grava
+
+| Tabela | O que vai |
+|---|---|
+| `serie_historica_resumo` | Uma linha por fundo (o `RESUMO FINANCEIRO` do balancete) e a linha `SALDO FINAL` (o total do documento, que serve de comparação). |
+| `balancete_composicao` | As categorias, por seção (receitas/despesas ordinárias e extraordinárias). |
+| `caixa_local_competencia` | O resumo da conta de despesas locais (saldo anterior, remessas, débitos e saldo final). |
+| `status_competencia` | O balancete e a conta de despesas locais como `importado`. |
+| `fontes_importacao.status` | O arquivo como `importado`. |
+
+O fundo de cada linha é casado pelo **nome normalizado** (sem acento,
+maiúsculas): "CONTA BENFEITORIAS" no balancete casa com "Conta Benfeitorias"
+no cadastro. É por isso que o `seed.sql` traz os **nomes de exibição**.
+
 ---
 
 ## 4. Os tipos reconhecidos
@@ -113,13 +181,18 @@ python -m scripts.testes.gerar_amostras <pasta>
 O teste que toca o banco só roda com `DATABASE_URL` configurado; sem ele, ele
 é pulado (o resto da bateria continua).
 
+Os testes do D2 (`test_parsers.py` e `test_validacoes.py`) cobrem o parser do
+balancete, o da conta de despesas locais, o **fechamento** da conta e cada
+validação cruzada — inclusive os cenários que **reprovam** (com o motivo
+conferido).
+
 ---
 
 ## 6. O que ainda NÃO existe (as próximas etapas)
 
 | Etapa | O que falta |
 |---|---|
-| **D2** | O parser do balancete e da conta de despesas locais, as validações cruzadas e a promoção para as tabelas do painel. |
-| **E** | O parser do extrato `.xls`, a conciliação, a classificação das transferências, os comprovantes e o OCR. |
+| **E** | O parser do extrato `.xls`, a conciliação, a classificação das transferências entre contas, os comprovantes e o OCR. |
 
-Nada disso é inventado aqui: o D1 só **recebe, organiza e registra**.
+O D1 **recebe, organiza e registra**; o D2 **lê, confere e promove**. Tudo
+isso ainda é local: nada vai para o Supabase hospedado.

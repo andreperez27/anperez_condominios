@@ -41,6 +41,7 @@
 
 /* ------------------------------------------------------ "a comprovar" */
 .indicador--neutro { border-left-color: var(--sucesso); }
+.indicador__aviso--atencao { color: var(--alerta); }
 .indicador--alerta { border-left-color: var(--erro); background: var(--erro-luz); }
 .indicador--variacao { border-left-color: var(--dourado-forte); }
 

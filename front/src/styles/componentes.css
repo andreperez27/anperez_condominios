@@ -192,7 +192,12 @@
 .grafico__ponto { fill: var(--dourado); stroke: var(--azul-marinho); stroke-width: 1; }
 .grafico__barra { fill: var(--azul-medio); }
 .grafico__rotulo { fill: var(--texto-suave); font-size: 10px; }
-.grafico__eixo-rotulos { display: flex; justify-content: space-between; font-size: var(--t-11); color: var(--texto-suave); }
+.grafico__eixo-rotulos { display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: space-between; font-size: var(--t-11); color: var(--texto-suave); }
+/* Os nomes de categoria do balancete sao longos: sem empilhar, eles se
+   sobrepoem. Aqui eles quebram em varias linhas (e o nome inteiro fica no
+   title). */
+.grafico__eixo-rotulos--empilhado { flex-wrap: wrap; gap: 2px 12px; justify-content: flex-start; }
+.grafico__eixo-rotulos--empilhado .grafico__eixo-texto { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .grafico__vazio { color: var(--texto-suave); font-size: var(--t-13); }
 
 /* ------------------------------------------------------------------ acoes */

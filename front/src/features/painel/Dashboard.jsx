@@ -112,6 +112,17 @@ function ConteudoDashboard({
       ? (despesasLocais / despesasOrdinarias) * 100
       : null
 
+  // As movimentacoes entre contas (a saida para a conta de investimento e a
+  // volta) so ficam separadas quando sao CLASSIFICADAS (a etapa E). ate la,
+  // elas estao dentro do resultado extraordinario — e o card avisa.
+  const temMovimentacoesClassificadas = useMemo(
+    () =>
+      (aplicacoes.ativas || []).some(
+        (a) => Number(a.aportes || 0) !== 0 || Number(a.resgates || 0) !== 0,
+      ),
+    [aplicacoes],
+  )
+
   const aplicacaoDoFundo = useMemo(() => {
     if (!fundoReserva) return null
     const vinculadas = (aplicacoes.ativas || [])
@@ -238,7 +249,11 @@ function ConteudoDashboard({
               valor={variacao.ordinario}
               periodo={periodoCurto}
             />
-            <CartaoVariacao variacao={variacao} periodo={periodoCurto} />
+            <CartaoVariacao
+              variacao={variacao}
+              periodo={periodoCurto}
+              temMovimentacoesClassificadas={temMovimentacoesClassificadas}
+            />
           </section>
 
           {totais.suprimido || suprimidoNoMes ? <AvisoSuprimido /> : null}
@@ -252,7 +267,8 @@ function ConteudoDashboard({
               {evolucaoSaldo.length ? (
                 <GraficoLinha
                   series={evolucaoSaldo.map((e) => ({
-                    competencia: competenciaCurta(`${e.ano}-${String(e.mes).padStart(2, '0')}`),
+                    // o grafico formata o rotulo: aqui vai o dado CRU
+                    competencia: `${e.ano}-${String(e.mes).padStart(2, '0')}`,
                     valor: e.total,
                   }))}
                   rotulo="Saldo total por competência"
@@ -457,7 +473,7 @@ function CartaoAComprovar({ caixaLocal, periodo }) {
    o dinheiro que mudou de lugar dentro do condomínio (a saída para a conta
    de investimento e a volta): não são receita nem despesa.
    ------------------------------------------------------------------------ */
-function CartaoVariacao({ variacao, periodo }) {
+function CartaoVariacao({ variacao, periodo, temMovimentacoesClassificadas = true }) {
   return (
     <article className="indicador indicador--variacao">
       <p className="rotulo">Variação do saldo no mês</p>
@@ -476,6 +492,15 @@ function CartaoVariacao({ variacao, periodo }) {
           <dd className="num">{moeda(variacao?.movimentacoes)}</dd>
         </div>
       </dl>
+      {!temMovimentacoesClassificadas ? (
+        <p className="indicador__aviso indicador__aviso--atencao">
+          <Icone nome="alerta" tamanho={16} />
+          <span>
+            O resultado extraordinário inclui movimentações entre contas ainda
+            não classificadas
+          </span>
+        </p>
+      ) : null}
       {periodo ? <p className="indicador__periodo">{periodo}</p> : null}
     </article>
   )

@@ -2870,3 +2870,130 @@ nenhum deploy. O Gate C continua **bloqueado**.
    arquivo (JSON) na pasta de trabalho, sem migration nova. Se a ETAPA D2
    exigir staging no banco, e' uma migration a mais — e precisa de
    autorizacao.
+
+---
+
+## Etapa 23 - ETAPA D2: PARSER DO BALANCETE, VALIDACOES E PROMOCAO (15/11/2026)
+
+### 1. O que foi feito
+
+A **fatia 2 do importador** (a "D2"): o que o D1 recebia e organizava agora e'
+**lido, conferido e promovido** para as tabelas do painel.
+
+**O codigo novo** (`scripts/importador/`):
+
+| Arquivo | O que faz |
+|---|---|
+| `parsers/balancete.py` | Le o balancete (3 paginas): a composicao de arrecadacao, as receitas e despesas ordinarias, os recebimentos e despesas de contas extraordinarias, o **RESUMO FINANCEIRO** (saldo anterior, creditos, debitos e saldo final de cada fundo), a linha **SALDO FINAL** (o total do documento) e o saldo do caixa local. |
+| `parsers/despesas_locais.py` | Le o **resumo** da pagina 1 da conta de despesas locais: saldo anterior, creditos (as remessas), debitos (as despesas) e o saldo final. |
+| `validacoes.py` | As **sete validacoes cruzadas** (V1 a V7). |
+| `promocao.py` | A gravacao nas tabelas do painel, **em uma transacao**. |
+| `processar.py` | O comando `processar`: le, confere e promove (ou manda para o staging, com o motivo). |
+
+**O front** (`front/src/`):
+
+- o card **"Variacao do saldo no mes"** passou a avisar (com icone e texto)
+  que **"o resultado extraordinario inclui movimentacoes entre contas ainda nao
+  classificadas"** — enquanto a ETAPA E nao existir, a saida para a conta de
+  investimento (e a volta) estao dentro do resultado extraordinario;
+- o eixo do grafico **"Evolucao do saldo total"** estava com `undefined` (o
+  rotulo ja formatado era formatado de novo) e os rotulos do grafico
+  **"Despesas por categoria"** se sobrepunham (os nomes das categorias do
+  balancete sao longos). Corrigidos os dois.
+
+### 2. A importacao real
+
+A pasta real (`data\renamed` do app antigo, **somente leitura**) tem 18
+balancetes, 18 contas de despesas locais, 18 extratos `.xls` e uma
+planilha-resumo (2025-05 a 2026-10). A **importacao real** rodou sobre os
+**17 meses de 2025-05 a 2026-09** — **outubro de 2026 ficou de fora**, para o
+lancamento ser feito direto pelo app novo.
+
+**Todas as 17 competencias passaram nas sete validacoes** e foram promovidas.
+
+⚠️ **Este registro NAO reproduz os valores reais** — citar os saldos de
+setembro de 2026 aqui os colocaria de volta no repositorio (a sanitizacao da
+Etapa 9). O que foi conferido, sem citar os numeros:
+
+| Verificacao | Resultado |
+|---|---|
+| As 5 linhas do `RESUMO FINANCEIRO` casaram com os 5 fundos do cadastro | 5 de 5 (o Benfeitorias so casou depois da decisao 4) |
+| A soma dos saldos finais dos fundos = a linha `SALDO FINAL` | bateu ao centavo nas 17 competencias |
+| O painel mostra os 5 fundos e o total | sim, e o total e' a soma dos 5 (nunca a linha `SALDO FINAL` somada junto) |
+| O caixa local da competencia mais recente | fecha em zero ("tudo comprovado") |
+| O aviso das movimentacoes entre contas | aparece no card de variacao |
+
+Os numeros reais (e o total de setembro de 2026) ficaram **fora** do
+repositorio: foram conferidos no banco local e no app, e sao os que a
+administradora imprimiu no balancete.
+
+### 3. Decisoes
+
+1. **A V7 (saldo anterior) e' POR FUNDO**, e nao contra o total: o saldo
+   anterior de cada fundo tem de bater com o saldo final do **mesmo** fundo
+   na competencia anterior. (Na primeira versao ela comparava cada fundo com o
+   total do balancete — reprovava 15 dos 17 meses.)
+2. **A V6 compara com os debitos que SAO despesa**: a conta de despesas locais
+   tem movimentos que nao sao despesa (a "DEVOLUCAO DO CAIXA" — o dinheiro que
+   volta ao caixa local). O balancete tambem os exclui da categoria "CAIXA
+   LOCAL", entao a conferencia usa os debitos **sem as devolucoes**. Os
+   valores **brutos** continuam gravados (o CHECK de fechamento depende
+   deles) e o `debitos_despesas` do banco e' o bruto.
+3. **A V4/V5 nao sao "o erro da administradora"**: a saida do Fundo de Reserva
+   para a conta de investimento e' um debito do fundo, e o balancete a
+   classifica como despesa extraordinaria. A regra confere com o documento, mas
+   a transferencia **nao e' despesa do condominio** — e' mudanca de lugar. Por
+   isso o painel avisa (e nao o valor).
+4. **O `seed.sql` passa a trazer os NOMES DE EXIBICAO dos fundos** ("Conta
+   Condominio", "Conta Benfeitorias", "Fundo de Reserva", "Manutencao de
+   Pintura", "Salao de Festas", "Porta Automatica", "Aplicacao Financeira").
+   O importador casa a linha do balancete pelo **nome normalizado** (sem
+   acento, maiusculas): "CONTA BENFEITORIAS" casa com "Conta Benfeitorias".
+   Sem isso, a linha do Benfeitorias ficava **sem `fundo_id`** e o fundo
+   sumia do painel (foi o que aconteceu na primeira importacao).
+5. **O catalogo de documentos esperados foi para o `seed.sql`**: ele e'
+   **configuracao** (todo ambiente novo precisa dele), e nao migration. Com ele
+   no seed, a bateria roda depois de um `db reset` sem perder o catalogo.
+6. **A duplicata exata nao e' movida, mas e' REGISTRADA**: o arquivo ja esta
+   no lugar; o que o banco precisa saber e' que o documento **existe** (e' o
+   que a cobertura mostra).
+7. **A fixture da Etapa B foi de 2026-08..11 para 2024-01..04**: ela ocupava
+   exatamente as competencias que os documentos reais iam ocupar. Os testes
+   21 e 22 foram ajustados para o novo periodo.
+8. **O que reprova fica num arquivo de staging (JSON)**, fora do repositorio,
+   com o motivo — nao ha migration nova de staging.
+
+### 4. O que foi validado
+
+| Verificacao | Resultado |
+|---|---|
+| `python -m pytest scripts/testes -q` | **40 passed** (21 da D1 + 19 da D2) |
+| Bateria do backend (pgTAP) | **524 — BUILD OK** |
+| Front (vitest) | **73/73** |
+| Front (lint) | 0 erros (1 aviso antigo do `react-refresh`) |
+| Importacao real | 17/17 competencias promovidas; a soma dos 5 fundos = a linha `SALDO FINAL` em todas |
+| App (auditor e leitor, 390 px e desktop) | os 5 fundos, o total, o caixa local e o aviso das movimentacoes; o **leitor nao ve** a composicao por categoria (o gate continua) |
+
+### 5. Estado do repositorio
+
+**Nenhuma migration nova** nesta etapa (o schema da Etapa B ja servia). As
+migrations seguem em 42.
+
+**NENHUMA OPERACAO REMOTA** — nada no Supabase hospedado, nenhum `db push`,
+nenhum deploy. O Gate C continua **bloqueado**.
+
+### 6. Pendencias
+
+1. **A `planilha_resumo.xlsx`** (planilha-resumo de 2020-05 a 2026-10) e'
+   **recusada** pelo D1 ("nao foi possivel ler a planilha"): o parser da
+   planilha-resumo e' da **ETAPA E**.
+2. **O extrato da conta de investimento (BTG) nao existe** na pasta real: a
+   aplicacao fica "sem extrato recebido ate agora" e a posicao NAO entra no
+   saldo do mes. E' por isso que o aviso das movimentacoes aparece.
+3. **A linha da aplicacao no RESUMO FINANCEIRO**: em junho de 2025 o balancete
+   traz "Conta Corrente APLICACAO FUNDO DE RESERVA 31/05/2025 BANCO BTG ...".
+   O parser ignora essa linha (ela nao casa com nenhum dos 5 fundos). Ela
+   **poderia** ser a fonte da aplicacao — a avaliar na ETAPA E.
+4. **A ETAPA E**: o parser do extrato `.xls`, a conciliacao, a classificacao
+   das transferencias entre contas (quando existirem, o aviso some), os
+   comprovantes e o OCR.

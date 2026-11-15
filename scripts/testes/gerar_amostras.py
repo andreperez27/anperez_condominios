@@ -67,12 +67,13 @@ BALANCETE_RECEITAS_ORDINARIAS = [
     ("TAXA DE ADMINISTRACAO", "1.000,00"),
 ]
 
+#: No documento real as despesas saem com o sinal NEGATIVO.
 BALANCETE_DESPESAS_ORDINARIAS = [
-    ("DESPESAS COM PESSOAL", "6.000,00"),
-    ("ENCARGOS SOCIAIS", "1.800,00"),
-    ("CONCESSAO DE SERVICOS", "2.100,00"),
-    ("REGUL. DESPESAS ENTRE CONTAS", "900,00"),
-    ("CAIXA LOCAL", "1.500,00"),
+    ("DESPESAS COM PESSOAL", "-6.000,00"),
+    ("ENCARGOS SOCIAIS", "-1.800,00"),
+    ("CONCESSAO DE SERVICOS", "-2.100,00"),
+    ("REGUL. DESPESAS ENTRE CONTAS", "-900,00"),
+    ("CAIXA LOCAL", "-1.500,00"),
 ]
 
 BALANCETE_RECEITAS_EXTRAORDINARIAS = [
@@ -82,16 +83,18 @@ BALANCETE_RECEITAS_EXTRAORDINARIAS = [
 ]
 
 BALANCETE_DESPESAS_EXTRAORDINARIAS = [
-    ("MANUTENCAO DE PINTURA", "1.500,00"),
-    ("MATERIAIS P/CONSERV. E MANUT.", "800,00"),
-    ("RESERVA PARA OBRAS", "1.000,00"),
-    ("SERVICOS DO SALAO DE FESTAS", "200,00"),
+    ("MANUTENCAO DE PINTURA", "-1.500,00"),
+    ("MATERIAIS P/CONSERV. E MANUT.", "-800,00"),
+    ("RESERVA PARA OBRAS", "-1.000,00"),
+    ("SERVICOS DO SALAO DE FESTAS", "-200,00"),
 ]
 
+#: As linhas da conta de despesas locais da amostra. O total dos debitos (R$
+#: 1.500,00) e' o mesmo da categoria 'CAIXA LOCAL' do balancete sintetico
+#: (a validacao V6 compara os dois).
 DESPESAS_LOCAIS_LINHAS = [
-    ("05/10/2026", "REPOSICAO DE CAIXA LOCAL", "2.000,00", ""),
-    ("12/10/2026", "COMPRA DE MATERIAL DE LIMPEZA", "300,00", ""),
-    ("20/10/2026", "SERVICO DE MANUTENCAO", "300,00", ""),
+    ("12/10/2026", "COMPRA DE MATERIAL DE LIMPEZA", "1.500,00", "0,00"),
+    ("20/10/2026", "REMESSA DE NUMERARIO P/ DESPESAS LOCAIS", "0,00", "1.500,00"),
 ]
 
 
@@ -165,7 +168,7 @@ def gerar_balancete(
         y -= 14
         linha(y, f"{nome:<45}{valor:>15}")
     y -= 14
-    linha(y, f"{'TOTAL':<45}{'12.300,00':>15}")
+    linha(y, f"{'TOTAL':<45}{'-12.300,00':>15}")
     y -= 24
     linha(y, "RECEBIMENTO DE CONTAS EXTRAORDINÁRIAS")
     for nome, valor in BALANCETE_RECEITAS_EXTRAORDINARIAS:
@@ -179,7 +182,7 @@ def gerar_balancete(
         y -= 14
         linha(y, f"{nome:<45}{valor:>15}")
     y -= 14
-    linha(y, f"{'TOTAL':<45}{'3.500,00':>15}")
+    linha(y, f"{'TOTAL':<45}{'-3.500,00':>15}")
     y -= 24
     linha(y, "RESUMO DE INADIMPLÊNCIA")
     pdf.showPage()
@@ -237,7 +240,7 @@ def gerar_despesas_locais(destino: Path, competencia: str = "2026-10") -> Path:
         y -= 14
         linha(y, f"{data:<12}{historico:<42}{debito:>14}{credito:>14}")
     y -= 16
-    linha(y, f"{'Saldo da Conta Despesas Locais':<54}{'300,00':>14}")
+    linha(y, f"{'Saldo da Conta Despesas Locais':<54}{'0,00':>14}")
     pdf.showPage()
     pdf.save()
     return destino

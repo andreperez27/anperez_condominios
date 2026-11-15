@@ -18,9 +18,9 @@ export default function GraficoBarra({ series = [], rotulo = '', altura = 200 })
           </rect>
         ))}
       </svg>
-      <div className="grafico__eixo-rotulos">
+      <div className="grafico__eixo-rotulos grafico__eixo-rotulos--empilhado">
         {series.map((p, i) => (
-          <span key={i} className="grafico__eixo-texto">
+          <span key={i} className="grafico__eixo-texto" title={p.rotulo || competenciaCurta(p.competencia)}>
             {p.rotulo || competenciaCurta(p.competencia)}
           </span>
         ))}

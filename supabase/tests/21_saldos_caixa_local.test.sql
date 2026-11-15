@@ -27,7 +27,7 @@
 begin;
 select extensions.plan(41);
 
--- A fixture ficticia (3 competencias: 2026-08, 2026-09, 2026-10).
+-- A fixture ficticia (3 competencias: 2024-01, 2024-02, 2024-03).
 \i /tmp/fixtures/ambiente_teste.sql
 
 -- A SESSAO simulada do auditor do condominio A: as views filtram por tenant a
@@ -62,29 +62,29 @@ select extensions.is(
 -- A soma das linhas de fundo tem de ser igual a linha de total.
 select extensions.is(
     (select sum(saldo_final)::numeric from public.v_saldos_fundos_competencia
-      where escopo = 'fundo' and ano = 2026 and mes = 8),
+      where escopo = 'fundo' and ano = 2024 and mes = 1),
     (select saldo_final from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 8),
-    'S4 (2026-08) a soma dos saldos finais dos 5 fundos = o saldo total da view');
+      where escopo = 'total' and ano = 2024 and mes = 1),
+    'S4 (2024-01) a soma dos saldos finais dos 5 fundos = o saldo total da view');
 
 -- A linha de total tem de ser igual ao 'SALDO FINAL' do balancete.
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 8),
+      where escopo = 'total' and ano = 2024 and mes = 1),
     74000.00,
-    'S5 (2026-08) o saldo total = a linha SALDO FINAL do resumo do balancete');
+    'S5 (2024-01) o saldo total = a linha SALDO FINAL do resumo do balancete');
 
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 9),
+      where escopo = 'total' and ano = 2024 and mes = 2),
     79200.00,
-    'S6 (2026-09) o saldo total = a linha SALDO FINAL do resumo do balancete');
+    'S6 (2024-02) o saldo total = a linha SALDO FINAL do resumo do balancete');
 
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 10),
+      where escopo = 'total' and ano = 2024 and mes = 3),
     80300.00,
-    'S7 (2026-10) o saldo total = a linha SALDO FINAL do resumo do balancete');
+    'S7 (2024-03) o saldo total = a linha SALDO FINAL do resumo do balancete');
 
 -- A INVARIANTE pedida: nos tres meses, a soma dos 5 fundos bate com a linha
 -- 'SALDO FINAL' da fixture.
@@ -106,18 +106,18 @@ select extensions.is(
 -- 3. A LINHA 'SALDO FINAL' NAO E' SOMADA COM OS FUNDOS
 -- ===========================================================================
 -- Se a view somasse a linha 'SALDO FINAL' junto dos fundos, o total de
--- 2026-08 seria 148.000 (74.000 + 74.000). Tem de ser 74.000.
+-- 2024-01 seria 148.000 (74.000 + 74.000). Tem de ser 74.000.
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 8),
+      where escopo = 'total' and ano = 2024 and mes = 1),
     74000.00,
     'S9 a linha SALDO FINAL do resumo NAO entra na soma do saldo total');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
-      where escopo = 'fundo' and ano = 2026 and mes = 8)
+      where escopo = 'fundo' and ano = 2024 and mes = 1)
     + (select count(*)::int from public.v_saldos_fundos_competencia
-         where escopo = 'total' and ano = 2026 and mes = 8),
+         where escopo = 'total' and ano = 2024 and mes = 1),
     6,
     'S10 a view tem exatamente 6 linhas por competencia (5 fundos + 1 total)');
 
@@ -126,19 +126,19 @@ select extensions.is(
 -- ===========================================================================
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
-      where ano = 2026 and mes = 8
+      where ano = 2024 and mes = 1
         and saldo_final = (select cc.saldo_final
                              from public.caixa_local_competencia cc
                              join public.competencias c on c.id = cc.competencia_id
-                            where c.ano = 2026 and c.mes = 8)),
+                            where c.ano = 2024 and c.mes = 1)),
     0,
     'S11 o saldo do caixa local nao aparece na view de saldos');
 
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 8),
+      where escopo = 'total' and ano = 2024 and mes = 1),
     (select sum(saldo_final)::numeric from public.v_saldos_fundos_competencia
-      where escopo = 'fundo' and ano = 2026 and mes = 8),
+      where escopo = 'fundo' and ano = 2024 and mes = 1),
     'S12 o saldo total nao soma o caixa local (500,00)');
 
 -- ===========================================================================
@@ -288,40 +288,40 @@ select extensions.is(
     'X1 ha dois meses com adiantamento em aberto (a comprovar > 0)');
 
 select extensions.is(
-    (select a_comprovar from public.v_caixa_local where ano = 2026 and mes = 8),
+    (select a_comprovar from public.v_caixa_local where ano = 2024 and mes = 1),
     500.00,
-    'X2 (2026-08) a comprovar = 500,00');
+    'X2 (2024-01) a comprovar = 500,00');
 
 select extensions.is(
-    (select a_comprovar from public.v_caixa_local where ano = 2026 and mes = 10),
+    (select a_comprovar from public.v_caixa_local where ano = 2024 and mes = 3),
     0.00,
-    'X3 (2026-10) a comprovar = 0 (tudo comprovado)');
+    'X3 (2024-03) a comprovar = 0 (tudo comprovado)');
 
 select extensions.is(
     (select data_adiantamento_aberto_mais_antigo from public.v_caixa_local
-      where ano = 2026 and mes = 9),
-    date '2026-08-05',
-    'X4 (2026-09) o adiantamento em aberto mais antigo e a remessa de 05/08/2026');
+      where ano = 2024 and mes = 2),
+    date '2024-01-05',
+    'X4 (2024-02) o adiantamento em aberto mais antigo e a remessa de 05/08/2024');
 
 select extensions.is(
     (select idade_adiantamento_meses from public.v_caixa_local
-      where ano = 2026 and mes = 9),
+      where ano = 2024 and mes = 2),
     1,
-    'X5 (2026-09) a idade do adiantamento mais antigo = 1 mes');
+    'X5 (2024-02) a idade do adiantamento mais antigo = 1 mes');
 
 select extensions.is(
     (select idade_adiantamento_dias from public.v_caixa_local
-      where ano = 2026 and mes = 8),
+      where ano = 2024 and mes = 1),
     26,
-    'X6 (2026-08) a idade do adiantamento mais antigo = 26 dias');
+    'X6 (2024-01) a idade do adiantamento mais antigo = 26 dias');
 
 -- A equacao do PDF e' garantida por CHECK: uma linha que nao fecha e'
 -- recusada pelo banco.
 -- Uma competencia nova (nao esta na fixture) para o INSERT que vai falhar:
 -- se fosse uma competencia ja usada, o UNIQUE estouraria antes do CHECK.
 insert into public.competencias (condominio_id, ano, mes, data_inicio, data_fim)
-values ('11111111-1111-1111-1111-111111111111', 2026, 7,
-        date '2026-07-01', date '2026-07-31')
+values ('11111111-1111-1111-1111-111111111111', 2024, 5,
+        date '2024-05-01', date '2024-05-31')
 on conflict (condominio_id, ano, mes) do nothing;
 
 select extensions.throws_ok(
@@ -331,7 +331,7 @@ select extensions.throws_ok(
         select '11111111-1111-1111-1111-111111111111', c.id, 0.00, 100.00, 50.00, 999.00
           from public.competencias c
          where c.condominio_id = '11111111-1111-1111-1111-111111111111'
-           and c.ano = 2026 and c.mes = 7$sql$,
+           and c.ano = 2024 and c.mes = 5$sql$,
     '23514', null,
     'X7 o banco recusa uma linha de caixa local que nao fecha (CHECK da equacao)');
 

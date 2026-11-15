@@ -44,13 +44,13 @@ on conflict (id) do nothing;
 -- comparacao com a linha 'SALDO FINAL').
 insert into public.fundos (id, condominio_id, codigo, nome, natureza, prefixo_conta, fundo_origem_id)
 values
-    ('21111111-1111-1111-1111-111111111101', '11111111-1111-1111-1111-111111111111', 'CC', 'CONTA CONDOMINIO', 'principal', '1', NULL),
-    ('21111111-1111-1111-1111-111111111102', '11111111-1111-1111-1111-111111111111', 'BENF', 'BENFEITORIAS', 'fundo', '2', NULL),
-    ('21111111-1111-1111-1111-111111111103', '11111111-1111-1111-1111-111111111111', 'FR', 'FUNDO DE RESERVA', 'fundo', '3', NULL),
-    ('21111111-1111-1111-1111-111111111104', '11111111-1111-1111-1111-111111111111', 'PINT', 'MANUTENCAO DE PINTURA', 'fundo', '15', NULL),
-    ('21111111-1111-1111-1111-111111111105', '11111111-1111-1111-1111-111111111111', 'SAL', 'SALAO DE FESTAS', 'fundo', '19', NULL),
-    ('21111111-1111-1111-1111-111111111106', '11111111-1111-1111-1111-111111111111', 'PA', 'PORTA AUTOMATICA', 'fundo', '10', NULL),
-    ('21111111-1111-1111-1111-111111111107', '11111111-1111-1111-1111-111111111111', 'APL', 'APLICACAO FINANCEIRA', 'aplicacao_financeira', NULL, '21111111-1111-1111-1111-111111111103')
+    ('21111111-1111-1111-1111-111111111101', '11111111-1111-1111-1111-111111111111', 'CC', 'Conta Condomínio', 'principal', '1', NULL),
+    ('21111111-1111-1111-1111-111111111102', '11111111-1111-1111-1111-111111111111', 'BENF', 'Conta Benfeitorias', 'fundo', '2', NULL),
+    ('21111111-1111-1111-1111-111111111103', '11111111-1111-1111-1111-111111111111', 'FR', 'Fundo de Reserva', 'fundo', '3', NULL),
+    ('21111111-1111-1111-1111-111111111104', '11111111-1111-1111-1111-111111111111', 'PINT', 'Manutenção de Pintura', 'fundo', '15', NULL),
+    ('21111111-1111-1111-1111-111111111105', '11111111-1111-1111-1111-111111111111', 'SAL', 'Salão de Festas', 'fundo', '19', NULL),
+    ('21111111-1111-1111-1111-111111111106', '11111111-1111-1111-1111-111111111111', 'PA', 'Porta Automática', 'fundo', '10', NULL),
+    ('21111111-1111-1111-1111-111111111107', '11111111-1111-1111-1111-111111111111', 'APL', 'Aplicação Financeira', 'aplicacao_financeira', NULL, '21111111-1111-1111-1111-111111111103')
 on conflict (id) do nothing;
 
 -- --------------------------------------------------------------------------
@@ -232,3 +232,28 @@ on conflict (condominio_id) do nothing;
 -- convite (tabela convites). O ambiente de teste cria os usuarios de teste
 -- em supabase/tests/.
 -- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- CATALOGO DE DOCUMENTOS ESPERADOS (por condominio)
+-- ---------------------------------------------------------------------------
+-- E' CONFIGURACAO (e nao migration): a lista de documentos que cada condominio
+-- espera por competencia. Um tipo novo e' uma linha nova — sem migration.
+--
+-- O 'extrato_aplicacao' e' o extrato da conta de investimento administrada
+-- pelo sindico: nao aparece no extrato nem no balancete da administradora, e
+-- a FALTA dele e' pendencia de auditoria (pendencia_auditor = true).
+insert into public.config_documentos_esperados (
+    condominio_id, tipo, nome, fonte, layouts_aceitos, ordem, pendencia_auditor
+)
+values
+    ('11111111-1111-1111-1111-111111111111', 'extrato',           'Extrato da conta corrente',       'extrato',     array['extrato_v1','extrato_v2','extrato_v3','extrato_xlsx_v1'], 10, false),
+    ('11111111-1111-1111-1111-111111111111', 'balancete',         'Balancete mensal',                'balancete',   array['balancete_v1'],                                   20, false),
+    ('11111111-1111-1111-1111-111111111111', 'despesas_locais',   'Conta de despesas locais',        'caixa_local', array['caixa_local_v1'],                                 30, false),
+    ('11111111-1111-1111-1111-111111111111', 'extrato_aplicacao', 'Extrato da conta de investimento', 'extrato',     array['extrato_aplicacao_v1'],                             40, true)
+on conflict (condominio_id, tipo) do update
+    set nome             = excluded.nome,
+        fonte            = excluded.fonte,
+        layouts_aceitos   = excluded.layouts_aceitos,
+        ordem             = excluded.ordem,
+        pendencia_auditor = excluded.pendencia_auditor,
+        ativo             = true;

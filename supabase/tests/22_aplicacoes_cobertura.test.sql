@@ -30,7 +30,7 @@
 begin;
 select extensions.plan(35);
 
--- A fixture ficticia (4 competencias: 2026-08 a 2026-11).
+-- A fixture ficticia (4 competencias: 2024-01 a 2024-04).
 \i /tmp/fixtures/ambiente_teste.sql
 
 -- A SESSAO simulada do auditor do condominio A (as views filtram por tenant
@@ -42,16 +42,16 @@ select public.test_set_usuario('auditor@condA.test');
 -- ===========================================================================
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
-      where escopo = 'fundo' and ano = 2026 and mes = 10),
+      where escopo = 'fundo' and ano = 2024 and mes = 3),
     5,
     'P1 a view de saldos traz so os 5 fundos da administradora (a aplicacao nao entra)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
-      where escopo = 'total' and ano = 2026 and mes = 10
+      where escopo = 'total' and ano = 2024 and mes = 3
         and saldo_final = 80300.00),
     1,
-    'P2 o saldo total eh a soma dos 5 fundos (80.300,00 em 2026-10)');
+    'P2 o saldo total eh a soma dos 5 fundos (80.300,00 em 2024-03)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
@@ -82,15 +82,15 @@ select extensions.is(
 -- ===========================================================================
 select extensions.is(
     (select saldo_atual from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 8 and aplicacao_codigo = 'APL'),
+      where ano = 2024 and mes = 1 and aplicacao_codigo = 'APL'),
     205.00,
-    'P6 (2026-08) a posicao da aplicacao = 205,00 (0 + 250 - 45 de tarifas)');
+    'P6 (2024-01) a posicao da aplicacao = 205,00 (0 + 250 - 45 de tarifas)');
 
 select extensions.is(
     (select saldo_atual from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 10 and aplicacao_codigo = 'APL'),
+      where ano = 2024 and mes = 3 and aplicacao_codigo = 'APL'),
     4255.00,
-    'P7 (2026-10) a posicao da aplicacao = 4.255,00 (205 + 5.000 + 310 - 1.200 - 60)');
+    'P7 (2024-03) a posicao da aplicacao = 4.255,00 (205 + 5.000 + 310 - 1.200 - 60)');
 
 -- O banco recusa a linha que nao fecha (CHECK da equacao).
 select extensions.throws_ok(
@@ -102,7 +102,7 @@ select extensions.throws_ok(
                0.00, 100.00, 0.00, 0.00, 0.00, 999.00
           from public.competencias c
          where c.condominio_id = '11111111-1111-1111-1111-111111111111'
-           and c.ano = 2026 and c.mes = 11$sql$,
+           and c.ano = 2024 and c.mes = 4$sql$,
     '23514', null,
     'P8 o banco recusa uma posicao de aplicacao que nao fecha (CHECK da equacao)');
 
@@ -111,33 +111,33 @@ select extensions.throws_ok(
 -- ===========================================================================
 select extensions.is(
     (select saldo_atual from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
     null::numeric,
-    'P9 (2026-09, sem extrato) o saldo do mes eh desconhecido (nunca zero)');
+    'P9 (2024-02, sem extrato) o saldo do mes eh desconhecido (nunca zero)');
 
 select extensions.is(
     (select saldo_ultima_posicao from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
     205.00,
-    'P10 (2026-09) a ultima posicao conhecida eh a de agosto (205,00)');
+    'P10 (2024-02) a ultima posicao conhecida eh a de janeiro (205,00)');
 
 select extensions.is(
     (select competencia_posicao_mes::int from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
-    8,
-    'P11 (2026-09) a view informa de que mes eh a posicao (agosto)');
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
+    1,
+    'P11 (2024-02) a view informa de que mes eh a posicao (janeiro)');
 
 select extensions.is(
     (select desatualizada from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
     true,
-    'P12 (2026-09) a posicao esta DESATUALIZADA (nao eh do mes)');
+    'P12 (2024-02) a posicao esta DESATUALIZADA (nao eh do mes)');
 
 select extensions.is(
     (select meses_atraso from public.v_saldos_aplicacoes
-      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
     1,
-    'P13 (2026-09) a view informa quantos meses estao em atraso (1)');
+    'P13 (2024-02) a view informa quantos meses estao em atraso (1)');
 
 -- A aplicacao que NUNCA recebeu extrato: posicao desconhecida.
 select extensions.is(
@@ -149,7 +149,7 @@ select extensions.is(
 -- A posicao desatualizada NAO entra no saldo do mes.
 select extensions.is(
     (select count(*)::int from public.v_saldos_aplicacoes
-      where aplicacao_codigo = 'APL' and ano = 2026 and mes = 9
+      where aplicacao_codigo = 'APL' and ano = 2024 and mes = 2
         and saldo_atual is not null),
     0,
     'P15 a posicao desatualizada nao entra como saldo do mes');
@@ -157,21 +157,21 @@ select extensions.is(
 -- ===========================================================================
 -- 5. A TRANSFERENCIA ENTRE CONTAS NAO E' RECEITA NEM DESPESA
 -- ===========================================================================
--- Em 2026-10 o Fundo de Reserva teve 6.400,00 de debitos, dos quais
+-- Em 2024-03 o Fundo de Reserva teve 6.400,00 de debitos, dos quais
 -- 5.000,00 sao a transferencia para a conta de investimento (nao e' despesa):
 -- a composicao do balancete so tem 1.400,00 de despesas extraordinarias do
 -- fundo.
 select extensions.is(
     (select debitos from public.v_saldos_fundos_competencia
-      where escopo = 'fundo' and ano = 2026 and mes = 10 and fundo_codigo = 'FR'),
+      where escopo = 'fundo' and ano = 2024 and mes = 3 and fundo_codigo = 'FR'),
     6400.00,
-    'P16 (2026-10) o debito do Fundo de Reserva (6.400,00) inclui a transferencia');
+    'P16 (2024-03) o debito do Fundo de Reserva (6.400,00) inclui a transferencia');
 
 select extensions.is(
     (select coalesce(sum(valor), 0) from public.balancete_composicao b
       join public.fundos f on f.id = b.fundo_id
      where b.secao = 'despesas_extraordinarias'
-       and b.ano = 2026 and b.mes = 10 and f.codigo = 'FR'),
+       and b.ano = 2024 and b.mes = 3 and f.codigo = 'FR'),
     1400.00,
     'P17 a transferencia para a aplicacao NAO entra nas despesas extraordinarias (1.400,00)');
 
@@ -179,7 +179,7 @@ select extensions.is(
     (select coalesce(sum(valor), 0) from public.balancete_composicao b
       join public.fundos f on f.id = b.fundo_id
      where b.secao = 'receitas_extraordinarias'
-       and b.ano = 2026 and mes = 10 and f.codigo = 'PINT'),
+       and b.ano = 2024 and mes = 3 and f.codigo = 'PINT'),
     0.00,
     'P18 a entrada que veio da aplicacao NAO entra nas receitas extraordinarias (0,00)');
 
@@ -188,37 +188,38 @@ select extensions.is(
 -- ===========================================================================
 select extensions.is(
     (select count(*)::int from public.v_documentos_competencia
-      where ano = 2026 and mes = 10),
+      where ano = 2024 and mes = 3),
     4,
     'D1 o checklist tem 4 documentos por competencia');
 
 select extensions.is(
     (select status from public.v_documentos_competencia
-      where ano = 2026 and mes = 10 and tipo_documento = 'balancete'),
+      where ano = 2024 and mes = 3 and tipo_documento = 'balancete'),
     'recebido',
-    'D2 (2026-10) o balancete foi recebido');
+    'D2 (2024-03) o balancete foi recebido');
 
 select extensions.is(
     (select status from public.v_documentos_competencia
-      where ano = 2026 and mes = 10 and tipo_documento = 'extrato'),
+      where ano = 2024 and mes = 3 and tipo_documento = 'extrato'),
     'recebido_nao_importado',
-    'D3 (2026-10) o extrato chegou mas ainda nao foi importado');
+    'D3 (2024-03) o extrato chegou mas ainda nao foi importado');
 
 select extensions.is(
     (select status from public.v_documentos_competencia
-      where ano = 2026 and mes = 11 and tipo_documento = 'balancete'),
+      where ano = 2024 and mes = 4 and tipo_documento = 'balancete'),
     'nao_recebido',
-    'D4 (2026-11) o balancete que nao chegou aparece como NAO RECEBIDO (nenhum status inventado)');
+    'D4 (2024-04) o balancete que nao chegou aparece como NAO RECEBIDO (nenhum status inventado)');
 
 select extensions.is(
     (select status from public.v_documentos_competencia
-      where ano = 2026 and mes = 9 and tipo_documento = 'extrato_aplicacao'),
+      where ano = 2024 and mes = 2 and tipo_documento = 'extrato_aplicacao'),
     'nao_recebido',
-    'D5 (2026-09) o extrato da conta de investimento nao chegou');
+    'D5 (2024-02) o extrato da conta de investimento nao chegou');
 
 select extensions.is(
     (select count(*)::int from public.v_documentos_competencia
-      where tipo_documento = 'extrato_aplicacao' and pendencia_auditor),
+      where tipo_documento = 'extrato_aplicacao' and pendencia_auditor
+        and ano = 2024),
     4,
     'D6 a falta do extrato da conta de investimento eh pendencia de auditoria');
 
@@ -231,12 +232,12 @@ set local role authenticated;
 select public.test_set_usuario('leitor@condA.test');
 
 select extensions.is(
-    (select count(*)::int from public.v_saldos_aplicacoes),
+    (select count(*)::int from public.v_saldos_aplicacoes where ano = 2024),
     8,
     'A1 o leitor ve a view das aplicacoes (4 competencias x 2 aplicacoes)');
 
 select extensions.is(
-    (select count(*)::int from public.v_documentos_competencia),
+    (select count(*)::int from public.v_documentos_competencia where ano = 2024),
     16,
     'A2 o leitor ve o checklist de documentos (4 competencias x 4 documentos)');
 
@@ -264,12 +265,12 @@ set local role authenticated;
 select public.test_set_usuario('leitor@condB.test');
 
 select extensions.is(
-    (select count(*)::int from public.v_saldos_aplicacoes),
+    (select count(*)::int from public.v_saldos_aplicacoes where ano = 2024),
     0,
     'A6 o leitor de outro condominio ve 0 linhas nas aplicacoes');
 
 select extensions.is(
-    (select count(*)::int from public.v_documentos_competencia),
+    (select count(*)::int from public.v_documentos_competencia where ano = 2024),
     0,
     'A7 o leitor de outro condominio ve 0 linhas na cobertura');
 

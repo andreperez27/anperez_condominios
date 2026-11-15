@@ -15,7 +15,8 @@ import logging
 import sys
 from pathlib import Path
 
-from .config import EXTENSOES_ACEITAS, PASTA_DOCUMENTOS, PASTA_REGISTROS
+from .config import EXTENSOES_ACEITAS, PASTA_DOCUMENTOS, PASTA_REGISTROS, PASTA_STAGING
+from .processar import comando_processar
 from .identificacao import detectar_competencia, identificar
 from .modelos import DocumentoIdentificado
 from .organizacao import calcular_hash_sha256, organizar
@@ -95,6 +96,11 @@ def comando_receber(args) -> int:
         if documento.situacao != "identificado":
             continue
         organizar(documento, pasta_documentos, mover=not args.sem_mover)
+        # A duplicata exata NAO e' movida (o arquivo ja esta no lugar), mas
+        # continua sendo REGISTRADA: o banco precisa saber que o documento
+        # existe (e' o que a cobertura mostra).
+        if documento.situacao == "duplicata":
+            documento.situacao = "organizado"
 
     # --- registro no banco ---
     fonte_id = None
@@ -217,6 +223,36 @@ def construir_parser() -> argparse.ArgumentParser:
         help="nao grava em fontes_importacao",
     )
     receber.set_defaults(func=comando_receber)
+
+    processar = sub.add_parser(
+        "processar",
+        help="le os documentos organizados, valida e promove para o painel",
+    )
+    processar.add_argument(
+        "--documentos",
+        default=str(PASTA_DOCUMENTOS),
+        help="pasta com os documentos organizados (AAAA-MM)",
+    )
+    processar.add_argument(
+        "--condominio-id",
+        required=True,
+        help="id do condominio",
+    )
+    processar.add_argument("--dsn", default="", help="conexao do Postgres (ou $DATABASE_URL)")
+    processar.add_argument(
+        "--ignorar",
+        action="append",
+        default=[],
+        help="competencia a ignorar (ex.: 2026-10) — pode repetir",
+    )
+    processar.add_argument(
+        "--staging",
+        default=str(PASTA_STAGING),
+        help="pasta onde fica o que reprovou (com o motivo)",
+    )
+    processar.add_argument("--registros", default="", help="pasta do registro da operacao")
+    processar.add_argument("--json", action="store_true", help="saida em JSON")
+    processar.set_defaults(func=comando_processar)
 
     return parser
 

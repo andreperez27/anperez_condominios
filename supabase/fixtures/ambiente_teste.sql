@@ -9,7 +9,7 @@
 --
 -- O QUE A FIXTURE MONTA
 -- ---------------------
--- 4 competencias (2026-08, 2026-09, 2026-10 e 2026-11) com:
+-- 4 competencias (2024-01, 2024-02, 2024-03 e 2024-04) com:
 --   • as 5 linhas de fundo do RESUMO FINANCEIRO do balancete + a linha
 --     'SALDO FINAL' (o TOTAL do balancete, que serve de COMPARACAO e nunca e'
 --     somado junto dos fundos) — nos 3 meses que tem balancete;
@@ -44,10 +44,10 @@
 -- OS DOCUMENTOS (o checklist de cobertura)
 -- -----------------------------------------
 --   competencia   extrato   balancete   despesas locais   extrato da aplicacao
---   2026-08      recebido  recebido    recebido          recebido
---   2026-09      recebido  recebido    recebido          (nao recebido)
---   2026-10      recebido  recebido    recebido          recebido
---   2026-11      recebido  (nao)       recebido          (nao recebido)
+--   2024-01      recebido  recebido    recebido          recebido
+--   2024-02      recebido  recebido    recebido          (nao recebido)
+--   2024-03      recebido  recebido    recebido          recebido
+--   2024-04      recebido  (nao)       recebido          (nao recebido)
 --
 -- A SEGUNDA APLICACAO (do Fundo de Pintura) NUNCA recebeu extrato: a
 -- posicao dela e' DESCONHECIDA (nunca zero).
@@ -64,10 +64,10 @@
 -- ----------------------------------------------------------------------------
 insert into public.competencias (condominio_id, ano, mes, data_inicio, data_fim)
 values
-    ('11111111-1111-1111-1111-111111111111', 2026,  8, date '2026-08-01', date '2026-08-31'),
-    ('11111111-1111-1111-1111-111111111111', 2026,  9, date '2026-09-01', date '2026-09-30'),
-    ('11111111-1111-1111-1111-111111111111', 2026, 10, date '2026-10-01', date '2026-10-31'),
-    ('11111111-1111-1111-1111-111111111111', 2026, 11, date '2026-11-01', date '2026-11-30')
+    ('11111111-1111-1111-1111-111111111111', 2024, 1, date '2024-01-01', date '2024-01-31'),
+    ('11111111-1111-1111-1111-111111111111', 2024, 2, date '2024-02-01', date '2024-02-29'),
+    ('11111111-1111-1111-1111-111111111111', 2024, 3, date '2024-03-01', date '2024-03-31'),
+    ('11111111-1111-1111-1111-111111111111', 2024, 4, date '2024-04-01', date '2024-04-30')
 on conflict (condominio_id, ano, mes) do update
     set data_inicio = excluded.data_inicio,
         data_fim    = excluded.data_fim;
@@ -128,24 +128,24 @@ select v.id::uuid,
        v.status::public.status_fonte_arquivo
   from (values
     -- balancetes (recebidos e importados)
-    ('22222222-3333-4444-8555-000000000001', 2026,  8, 'balancete',   'balancete_2026-08.pdf',         'ficticio/balancete_2026-08.pdf',         'b1c7a8d2e3f400000000000000000000000000000000000000000000000000001', 21000,   'balancete_v1',         'importado'),
-    ('22222222-3333-4444-8555-000000000002', 2026,  9, 'balancete',   'balancete_2026-09.pdf',         'ficticio/balancete_2026-09.pdf',         'b1c7a8d2e3f400000000000000000000000000000000000000000000000002', 21000,   'balancete_v1',         'importado'),
-    ('22222222-3333-4444-8555-000000000003', 2026, 10, 'balancete',   'balancete_2026-10.pdf',         'ficticio/balancete_2026-10.pdf',         'b1c7a8d2e3f400000000000000000000000000000000000000000000000003', 21000,   'balancete_v1',         'importado'),
+    ('22222222-3333-4444-8555-000000000001', 2024, 1, 'balancete',   'balancete_2024-01.pdf',         'ficticio/balancete_2024-01.pdf',         'b1c7a8d2e3f400000000000000000000000000000000000000000000000000001', 21000,   'balancete_v1',         'importado'),
+    ('22222222-3333-4444-8555-000000000002', 2024, 2, 'balancete',   'balancete_2024-02.pdf',         'ficticio/balancete_2024-02.pdf',         'b1c7a8d2e3f400000000000000000000000000000000000000000000000002', 21000,   'balancete_v1',         'importado'),
+    ('22222222-3333-4444-8555-000000000003', 2024, 3, 'balancete',   'balancete_2024-03.pdf',         'ficticio/balancete_2024-03.pdf',         'b1c7a8d2e3f400000000000000000000000000000000000000000000000003', 21000,   'balancete_v1',         'importado'),
     -- contas de despesas locais
-    ('22222222-3333-4444-8555-000000000011', 2026,  8, 'caixa_local', 'despesas_locais_2026-08.pdf',  'ficticio/despesas_locais_2026-08.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000000011', 3400000, 'caixa_local_v1',       'importado'),
-    ('22222222-3333-4444-8555-000000000012', 2026,  9, 'caixa_local', 'despesas_locais_2026-09.pdf',  'ficticio/despesas_locais_2026-09.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000012', 3400000, 'caixa_local_v1',       'importado'),
-    ('22222222-3333-4444-8555-000000000013', 2026, 10, 'caixa_local', 'despesas_locais_2026-10.pdf',  'ficticio/despesas_locais_2026-10.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000013', 3400000, 'caixa_local_v1',       'importado'),
-    ('22222222-3333-4444-8555-000000000014', 2026, 11, 'caixa_local', 'despesas_locais_2026-11.pdf',  'ficticio/despesas_locais_2026-11.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000014', 3400000, 'caixa_local_v1',       'detectado'),
+    ('22222222-3333-4444-8555-000000000011', 2024, 1, 'caixa_local', 'despesas_locais_2024-01.pdf',  'ficticio/despesas_locais_2024-01.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000000011', 3400000, 'caixa_local_v1',       'importado'),
+    ('22222222-3333-4444-8555-000000000012', 2024, 2, 'caixa_local', 'despesas_locais_2024-02.pdf',  'ficticio/despesas_locais_2024-02.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000012', 3400000, 'caixa_local_v1',       'importado'),
+    ('22222222-3333-4444-8555-000000000013', 2024, 3, 'caixa_local', 'despesas_locais_2024-03.pdf',  'ficticio/despesas_locais_2024-03.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000013', 3400000, 'caixa_local_v1',       'importado'),
+    ('22222222-3333-4444-8555-000000000014', 2024, 4, 'caixa_local', 'despesas_locais_2024-04.pdf',  'ficticio/despesas_locais_2024-04.pdf',  'a2d8b9c3e4f500000000000000000000000000000000000000000000000014', 3400000, 'caixa_local_v1',       'detectado'),
     -- extratos da conta corrente (recebidos, ainda nao importados: a Etapa B
     -- traz so o lado balancete, sem lancamentos de extrato)
-    ('22222222-3333-4444-8555-000000000021', 2026,  8, 'extrato',    'extrato_2026-08.xls',          'ficticio/extrato_2026-08.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000000000021', 75000,  'extrato_v1',           'detectado'),
-    ('22222222-3333-4444-8555-000000000022', 2026,  9, 'extrato',    'extrato_2026-09.xls',          'ficticio/extrato_2026-09.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000000022', 75000,  'extrato_v1',           'detectado'),
-    ('22222222-3333-4444-8555-000000000023', 2026, 10, 'extrato',    'extrato_2026-10.xls',          'ficticio/extrato_2026-10.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000023', 75000,  'extrato_v1',           'detectado'),
-    ('22222222-3333-4444-8555-000000000024', 2026, 11, 'extrato',    'extrato_2026-11.xls',          'ficticio/extrato_2026-11.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000024', 75000,  'extrato_v1',           'detectado'),
+    ('22222222-3333-4444-8555-000000000021', 2024, 1, 'extrato',    'extrato_2024-01.xls',          'ficticio/extrato_2024-01.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000000000021', 75000,  'extrato_v1',           'detectado'),
+    ('22222222-3333-4444-8555-000000000022', 2024, 2, 'extrato',    'extrato_2024-02.xls',          'ficticio/extrato_2024-02.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000000022', 75000,  'extrato_v1',           'detectado'),
+    ('22222222-3333-4444-8555-000000000023', 2024, 3, 'extrato',    'extrato_2024-03.xls',          'ficticio/extrato_2024-03.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000023', 75000,  'extrato_v1',           'detectado'),
+    ('22222222-3333-4444-8555-000000000024', 2024, 4, 'extrato',    'extrato_2024-04.xls',          'ficticio/extrato_2024-04.xls',          'c3d9e0b4f5a600000000000000000000000000000000000000000000000024', 75000,  'extrato_v1',           'detectado'),
     -- extratos da conta de investimento (administrada pelo sindico):
     -- chegaram em 08 e 10; em 09 e 11 NAO chegaram
-    ('22222222-3333-4444-8555-000000000031', 2026,  8, 'extrato',    'extrato_aplicacao_2026-08.pdf', 'ficticio/extrato_aplicacao_2026-08.pdf', 'd4e0f1c5a6b700000000000000000000000000000000000000000000000000000031', 42000,  'extrato_aplicacao_v1', 'importado'),
-    ('22222222-3333-4444-8555-000000000033', 2026, 10, 'extrato',    'extrato_aplicacao_2026-10.pdf', 'ficticio/extrato_aplicacao_2026-10.pdf', 'd4e0f1c5a6b700000000000000000000000000000000000000000000000000000033', 42000,  'extrato_aplicacao_v1', 'importado')
+    ('22222222-3333-4444-8555-000000000031', 2024, 1, 'extrato',    'extrato_aplicacao_2024-01.pdf', 'ficticio/extrato_aplicacao_2024-01.pdf', 'd4e0f1c5a6b700000000000000000000000000000000000000000000000000000031', 42000,  'extrato_aplicacao_v1', 'importado'),
+    ('22222222-3333-4444-8555-000000000033', 2024, 3, 'extrato',    'extrato_aplicacao_2024-03.pdf', 'ficticio/extrato_aplicacao_2024-03.pdf', 'd4e0f1c5a6b700000000000000000000000000000000000000000000000000000033', 42000,  'extrato_aplicacao_v1', 'importado')
   ) as v(id, ano, mes, fonte, nome_arquivo, caminho_relativo, hash_sha256, tamanho_bytes, layout, status)
 on conflict do nothing;
 
@@ -163,18 +163,18 @@ select v.id::uuid,
        v.fonte::public.fonte_contabil,
        v.status::public.status_fonte
   from (values
-    ('33333333-4444-4555-8666-000000000001', 2026,  8, 'extrato',     'sem_fonte'),
-    ('33333333-4444-4555-8666-000000000002', 2026,  8, 'balancete',   'importado'),
-    ('33333333-4444-4555-8666-000000000003', 2026,  8, 'caixa_local', 'importado'),
-    ('33333333-4444-4555-8666-000000000004', 2026,  9, 'extrato',     'sem_fonte'),
-    ('33333333-4444-4555-8666-000000000005', 2026,  9, 'balancete',   'importado'),
-    ('33333333-4444-4555-8666-000000000006', 2026,  9, 'caixa_local', 'importado'),
-    ('33333333-4444-4555-8666-000000000007', 2026, 10, 'extrato',     'sem_fonte'),
-    ('33333333-4444-4555-8666-000000000008', 2026, 10, 'balancete',   'importado'),
-    ('33333333-4444-4555-8666-000000000009', 2026, 10, 'caixa_local', 'importado'),
-    ('33333333-4444-4555-8666-000000000010', 2026, 11, 'extrato',     'sem_fonte'),
-    ('33333333-4444-4555-8666-000000000011', 2026, 11, 'balancete',   'sem_fonte'),
-    ('33333333-4444-4555-8666-000000000012', 2026, 11, 'caixa_local', 'sem_fonte')
+    ('33333333-4444-4555-8666-000000000001', 2024, 1, 'extrato',     'sem_fonte'),
+    ('33333333-4444-4555-8666-000000000002', 2024, 1, 'balancete',   'importado'),
+    ('33333333-4444-4555-8666-000000000003', 2024, 1, 'caixa_local', 'importado'),
+    ('33333333-4444-4555-8666-000000000004', 2024, 2, 'extrato',     'sem_fonte'),
+    ('33333333-4444-4555-8666-000000000005', 2024, 2, 'balancete',   'importado'),
+    ('33333333-4444-4555-8666-000000000006', 2024, 2, 'caixa_local', 'importado'),
+    ('33333333-4444-4555-8666-000000000007', 2024, 3, 'extrato',     'sem_fonte'),
+    ('33333333-4444-4555-8666-000000000008', 2024, 3, 'balancete',   'importado'),
+    ('33333333-4444-4555-8666-000000000009', 2024, 3, 'caixa_local', 'importado'),
+    ('33333333-4444-4555-8666-000000000010', 2024, 4, 'extrato',     'sem_fonte'),
+    ('33333333-4444-4555-8666-000000000011', 2024, 4, 'balancete',   'sem_fonte'),
+    ('33333333-4444-4555-8666-000000000012', 2024, 4, 'caixa_local', 'sem_fonte')
   ) as v(id, ano, mes, fonte, status)
 on conflict do nothing;
 
@@ -184,7 +184,7 @@ on conflict do nothing;
 -- A linha 'SALDO FINAL' e' o TOTAL do balancete. A view de saldos NUNCA a
 -- soma com os fundos: ela serve de COMPARACAO.
 --
--- Em 2026-10 o Fundo de Reserva teve um DEBITO de R$ 5.000,00 que NAO e'
+-- Em 2024-03 o Fundo de Reserva teve um DEBITO de R$ 5.000,00 que NAO e'
 -- despesa: e' a "TRANSFERENCIA PARA CONTA INVESTIMENTO" (o dinheiro do fundo
 -- que foi para a aplicacao). O balancete ve a saida da conta da administradora; a
 -- aplicacao ve o aporte. Do ponto de vista do CONDOMINIO, o patrimonio nao
@@ -212,38 +212,38 @@ select v.id::uuid,
        (select fi.id from public.fontes_importacao fi where fi.id = v.fonte),
        v.linha
   from (values
-    -- ============================ 2026-08 =============================
+    -- ============================ 2024-01 =============================
     -- CC:   45.000 + 18.500 - 12.300 = 51.200
-    ('44444444-5555-4666-8777-000000000001', 2026,  8, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   45000.00, 18500.00, 12300.00, 51200.00, '22222222-3333-4444-8555-000000000001'::uuid, 10),
-    ('44444444-5555-4666-8777-000000000002', 2026,  8, 'CONTA BENFEITORIAS',    'BENFEITORIAS',     'BENF',  3000.00,  1200.00,   800.00,  3400.00, '22222222-3333-4444-8555-000000000001'::uuid, 11),
-    ('44444444-5555-4666-8777-000000000003', 2026,  8, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   12000.00,  2500.00,  1000.00, 13500.00, '22222222-3333-4444-8555-000000000001'::uuid, 12),
-    ('44444444-5555-4666-8777-000000000004', 2026,  8, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  5000.00,     0.00,  1500.00,  3500.00, '22222222-3333-4444-8555-000000000001'::uuid, 13),
-    ('44444444-5555-4666-8777-000000000005', 2026,  8, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2000.00,   600.00,   200.00,  2400.00, '22222222-3333-4444-8555-000000000001'::uuid, 14),
+    ('44444444-5555-4666-8777-000000000001', 2024, 1, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   45000.00, 18500.00, 12300.00, 51200.00, '22222222-3333-4444-8555-000000000001'::uuid, 10),
+    ('44444444-5555-4666-8777-000000000002', 2024, 1, 'CONTA BENFEITORIAS',    'BENFEITORIAS',     'BENF',  3000.00,  1200.00,   800.00,  3400.00, '22222222-3333-4444-8555-000000000001'::uuid, 11),
+    ('44444444-5555-4666-8777-000000000003', 2024, 1, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   12000.00,  2500.00,  1000.00, 13500.00, '22222222-3333-4444-8555-000000000001'::uuid, 12),
+    ('44444444-5555-4666-8777-000000000004', 2024, 1, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  5000.00,     0.00,  1500.00,  3500.00, '22222222-3333-4444-8555-000000000001'::uuid, 13),
+    ('44444444-5555-4666-8777-000000000005', 2024, 1, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2000.00,   600.00,   200.00,  2400.00, '22222222-3333-4444-8555-000000000001'::uuid, 14),
     -- SALDO FINAL do balancete: 67.000 + 22.800 - 15.800 = 74.000
-    ('44444444-5555-4666-8777-000000000006', 2026,  8, 'SALDO FINAL',          NULL,               NULL,  67000.00, 22800.00, 15800.00, 74000.00, '22222222-3333-4444-8555-000000000001'::uuid, 15),
-    -- ============================ 2026-09 =============================
+    ('44444444-5555-4666-8777-000000000006', 2024, 1, 'SALDO FINAL',          NULL,               NULL,  67000.00, 22800.00, 15800.00, 74000.00, '22222222-3333-4444-8555-000000000001'::uuid, 15),
+    -- ============================ 2024-02 =============================
     -- CC:   51.200 + 17.900 - 13.100 = 56.000
-    ('44444444-5555-4666-8777-000000000011', 2026,  9, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   51200.00, 17900.00, 13100.00, 56000.00, '22222222-3333-4444-8555-000000000002'::uuid, 10),
-    ('44444444-5555-4666-8777-000000000012', 2026,  9, 'CONTA BENFEITORIAS',    'BENFEITORIAS',     'BENF',  3400.00,   900.00,  1100.00,  3200.00, '22222222-3333-4444-8555-000000000002'::uuid, 11),
-    ('44444444-5555-4666-8777-000000000013', 2026,  9, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   13500.00,  2400.00,  1200.00, 14700.00, '22222222-3333-4444-8555-000000000002'::uuid, 12),
-    ('44444444-5555-4666-8777-000000000014', 2026,  9, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  3500.00,     0.00,   900.00,  2600.00, '22222222-3333-4444-8555-000000000002'::uuid, 13),
-    ('44444444-5555-4666-8777-000000000015', 2026,  9, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2400.00,   450.00,   150.00,  2700.00, '22222222-3333-4444-8555-000000000002'::uuid, 14),
+    ('44444444-5555-4666-8777-000000000011', 2024, 2, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   51200.00, 17900.00, 13100.00, 56000.00, '22222222-3333-4444-8555-000000000002'::uuid, 10),
+    ('44444444-5555-4666-8777-000000000012', 2024, 2, 'CONTA BENFEITORIAS',    'BENFEITORIAS',     'BENF',  3400.00,   900.00,  1100.00,  3200.00, '22222222-3333-4444-8555-000000000002'::uuid, 11),
+    ('44444444-5555-4666-8777-000000000013', 2024, 2, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   13500.00,  2400.00,  1200.00, 14700.00, '22222222-3333-4444-8555-000000000002'::uuid, 12),
+    ('44444444-5555-4666-8777-000000000014', 2024, 2, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  3500.00,     0.00,   900.00,  2600.00, '22222222-3333-4444-8555-000000000002'::uuid, 13),
+    ('44444444-5555-4666-8777-000000000015', 2024, 2, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2400.00,   450.00,   150.00,  2700.00, '22222222-3333-4444-8555-000000000002'::uuid, 14),
     -- SALDO FINAL: 74.000 + 21.650 - 16.450 = 79.200
-    ('44444444-5555-4666-8777-000000000016', 2026,  9, 'SALDO FINAL',          NULL,               NULL,  74000.00, 21650.00, 16450.00, 79200.00, '22222222-3333-4444-8555-000000000002'::uuid, 15),
-    -- ============================ 2026-10 =============================
+    ('44444444-5555-4666-8777-000000000016', 2024, 2, 'SALDO FINAL',          NULL,               NULL,  74000.00, 21650.00, 16450.00, 79200.00, '22222222-3333-4444-8555-000000000002'::uuid, 15),
+    -- ============================ 2024-03 =============================
     -- CC:   56.000 + 19.200 - 12.900 = 62.300
-    ('44444444-5555-4666-8777-000000000021', 2026, 10, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   56000.00, 19200.00, 12900.00, 62300.00, '22222222-3333-4444-8555-000000000003'::uuid, 10),
-    ('44444444-5555-4666-8777-000000000022', 2026, 10, 'CONTA BENFEITORIAS',    'BENFEITORIAS',     'BENF',  3200.00,  1500.00,   700.00,  4000.00, '22222222-3333-4444-8555-000000000003'::uuid, 11),
+    ('44444444-5555-4666-8777-000000000021', 2024, 3, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   56000.00, 19200.00, 12900.00, 62300.00, '22222222-3333-4444-8555-000000000003'::uuid, 10),
+    ('44444444-5555-4666-8777-000000000022', 2024, 3, 'CONTA BENFEITORIAS',    'BENFEITORIAS',     'BENF',  3200.00,  1500.00,   700.00,  4000.00, '22222222-3333-4444-8555-000000000003'::uuid, 11),
     -- FR:  14.700 + 0 - 6.400 = 8.300   (1.400 de despesas + 5.000 de
     --     TRANSFERENCIA PARA A CONTA DE INVESTIMENTO: nao e' despesa)
-    ('44444444-5555-4666-8777-000000000023', 2026, 10, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   14700.00,     0.00,  6400.00,  8300.00, '22222222-3333-4444-8555-000000000003'::uuid, 12),
+    ('44444444-5555-4666-8777-000000000023', 2024, 3, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   14700.00,     0.00,  6400.00,  8300.00, '22222222-3333-4444-8555-000000000003'::uuid, 12),
     -- PINT: 2.600 + 1.200 - 1.200 = 2.600  (o credito de 1.200 e' a entrada
     --     que VEIO DA CONTA DE INVESTIMENTO: o balancete a trata como
     --     outras receitas, mas nao e' receita do condominio)
-    ('44444444-5555-4666-8777-000000000024', 2026, 10, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  2600.00,  1200.00,  1200.00,  2600.00, '22222222-3333-4444-8555-000000000003'::uuid, 13),
-    ('44444444-5555-4666-8777-000000000025', 2026, 10, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2700.00,   700.00,   300.00,  3100.00, '22222222-3333-4444-8555-000000000003'::uuid, 14),
+    ('44444444-5555-4666-8777-000000000024', 2024, 3, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  2600.00,  1200.00,  1200.00,  2600.00, '22222222-3333-4444-8555-000000000003'::uuid, 13),
+    ('44444444-5555-4666-8777-000000000025', 2024, 3, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2700.00,   700.00,   300.00,  3100.00, '22222222-3333-4444-8555-000000000003'::uuid, 14),
     -- SALDO FINAL: 79.200 + 22.600 - 21.500 = 80.300
-    ('44444444-5555-4666-8777-000000000026', 2026, 10, 'SALDO FINAL',          NULL,               NULL,  79200.00, 22600.00, 21500.00, 80300.00, '22222222-3333-4444-8555-000000000003'::uuid, 15)
+    ('44444444-5555-4666-8777-000000000026', 2024, 3, 'SALDO FINAL',          NULL,               NULL,  79200.00, 22600.00, 21500.00, 80300.00, '22222222-3333-4444-8555-000000000003'::uuid, 15)
   ) as v(id, ano, mes, alias, rubrica, fundo, saldo_anterior, creditos, debitos, saldo, fonte, linha)
 on conflict do nothing;
 
@@ -282,71 +282,71 @@ select v.id::uuid,
        (select fi.id from public.fontes_importacao fi where fi.id = v.fonte),
        v.linha
   from (values
-    -- ============================ 2026-08 =============================
+    -- ============================ 2024-01 =============================
     -- receitas ordinarias: 15.000 + 1.800 + 700 + 1.000 = 18.500
-    ('55555555-6666-4777-8888-000000000001', 2026,  8, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 15000.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 5),
-    ('55555555-6666-4777-8888-000000000002', 2026,  8, 'receitas_ordinarias',     'CONSUMO DE AGUA',             'AGUA',               'credito',  1800.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 6),
-    ('55555555-6666-4777-8888-000000000003', 2026,  8, 'receitas_ordinarias',     'CONSUMO DE GAS',              'GAS',                'credito',   700.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 7),
-    ('55555555-6666-4777-8888-000000000004', 2026,  8, 'receitas_ordinarias',     'TAXA DE ADMINISTRACAO',       'TAXA_ADMINISTRACAO', 'credito',  1000.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 8),
+    ('55555555-6666-4777-8888-000000000001', 2024, 1, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 15000.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 5),
+    ('55555555-6666-4777-8888-000000000002', 2024, 1, 'receitas_ordinarias',     'CONSUMO DE AGUA',             'AGUA',               'credito',  1800.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 6),
+    ('55555555-6666-4777-8888-000000000003', 2024, 1, 'receitas_ordinarias',     'CONSUMO DE GAS',              'GAS',                'credito',   700.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 7),
+    ('55555555-6666-4777-8888-000000000004', 2024, 1, 'receitas_ordinarias',     'TAXA DE ADMINISTRACAO',       'TAXA_ADMINISTRACAO', 'credito',  1000.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 8),
     -- despesas ordinarias: 6.000 + 1.800 + 2.100 + 900 + 1.500 = 12.300
-    ('55555555-6666-4777-8888-000000000005', 2026,  8, 'despesas_ordinarias',     'DESPESAS COM PESSOAL',        'DESPESA_PESSOAL',    'debito',  6000.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 20),
-    ('55555555-6666-4777-8888-000000000006', 2026,  8, 'despesas_ordinarias',     'ENCARGOS SOCIAIS',            'DESPESA_PESSOAL',    'debito',  1800.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 21),
-    ('55555555-6666-4777-8888-000000000007', 2026,  8, 'despesas_ordinarias',     'CONCESSAO DE SERVICOS',       'CONCESSAO_SERVICOS', 'debito',  2100.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 22),
-    ('55555555-6666-4777-8888-000000000008', 2026,  8, 'despesas_ordinarias',     'DIVERSOS',                    'DIVERSOS',           'debito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 23),
-    ('55555555-6666-4777-8888-000000000009', 2026,  8, 'despesas_ordinarias',     'CAIXA LOCAL',                 'CAIXA_LOCAL',        'debito',  1500.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 24),
+    ('55555555-6666-4777-8888-000000000005', 2024, 1, 'despesas_ordinarias',     'DESPESAS COM PESSOAL',        'DESPESA_PESSOAL',    'debito',  6000.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 20),
+    ('55555555-6666-4777-8888-000000000006', 2024, 1, 'despesas_ordinarias',     'ENCARGOS SOCIAIS',            'DESPESA_PESSOAL',    'debito',  1800.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 21),
+    ('55555555-6666-4777-8888-000000000007', 2024, 1, 'despesas_ordinarias',     'CONCESSAO DE SERVICOS',       'CONCESSAO_SERVICOS', 'debito',  2100.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 22),
+    ('55555555-6666-4777-8888-000000000008', 2024, 1, 'despesas_ordinarias',     'DIVERSOS',                    'DIVERSOS',           'debito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 23),
+    ('55555555-6666-4777-8888-000000000009', 2024, 1, 'despesas_ordinarias',     'CAIXA LOCAL',                 'CAIXA_LOCAL',        'debito',  1500.00, 'CC',   '22222222-3333-4444-8555-000000000001'::uuid, 24),
     -- receitas extraordinarias: 1.200 + 2.500 + 600 = 4.300
-    ('55555555-6666-4777-8888-000000000010', 2026,  8, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',  1200.00, 'BENF', '22222222-3333-4444-8555-000000000001'::uuid, 35),
-    ('55555555-6666-4777-8888-000000000011', 2026,  8, 'receitas_extraordinarias', 'COTAS DO FUNDO DE RESERVA',   'FUNDO_RESERVA',      'credito',  2500.00, 'FR',   '22222222-3333-4444-8555-000000000001'::uuid, 36),
-    ('55555555-6666-4777-8888-000000000012', 2026,  8, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   600.00, 'SAL',  '22222222-3333-4444-8555-000000000001'::uuid, 37),
+    ('55555555-6666-4777-8888-000000000010', 2024, 1, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',  1200.00, 'BENF', '22222222-3333-4444-8555-000000000001'::uuid, 35),
+    ('55555555-6666-4777-8888-000000000011', 2024, 1, 'receitas_extraordinarias', 'COTAS DO FUNDO DE RESERVA',   'FUNDO_RESERVA',      'credito',  2500.00, 'FR',   '22222222-3333-4444-8555-000000000001'::uuid, 36),
+    ('55555555-6666-4777-8888-000000000012', 2024, 1, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   600.00, 'SAL',  '22222222-3333-4444-8555-000000000001'::uuid, 37),
     -- despesas extraordinarias: 1.500 + 800 + 1.000 + 200 = 3.500
-    ('55555555-6666-4777-8888-000000000013', 2026,  8, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',  1500.00, 'PINT', '22222222-3333-4444-8555-000000000001'::uuid, 40),
-    ('55555555-6666-4777-8888-000000000014', 2026,  8, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',   800.00, 'BENF', '22222222-3333-4444-8555-000000000001'::uuid, 41),
-    ('55555555-6666-4777-8888-000000000015', 2026,  8, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1000.00, 'FR',   '22222222-3333-4444-8555-000000000001'::uuid, 42),
-    ('55555555-6666-4777-8888-000000000016', 2026,  8, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   200.00, 'SAL',  '22222222-3333-4444-8555-000000000001'::uuid, 43),
-    -- ============================ 2026-09 =============================
+    ('55555555-6666-4777-8888-000000000013', 2024, 1, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',  1500.00, 'PINT', '22222222-3333-4444-8555-000000000001'::uuid, 40),
+    ('55555555-6666-4777-8888-000000000014', 2024, 1, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',   800.00, 'BENF', '22222222-3333-4444-8555-000000000001'::uuid, 41),
+    ('55555555-6666-4777-8888-000000000015', 2024, 1, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1000.00, 'FR',   '22222222-3333-4444-8555-000000000001'::uuid, 42),
+    ('55555555-6666-4777-8888-000000000016', 2024, 1, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   200.00, 'SAL',  '22222222-3333-4444-8555-000000000001'::uuid, 43),
+    -- ============================ 2024-02 =============================
     -- receitas ordinarias: 14.500 + 1.750 + 750 + 900 = 17.900
-    ('55555555-6666-4777-8888-000000000021', 2026,  9, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 14500.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 5),
-    ('55555555-6666-4777-8888-000000000022', 2026,  9, 'receitas_ordinarias',     'CONSUMO DE AGUA',             'AGUA',               'credito',  1750.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 6),
-    ('55555555-6666-4777-8888-000000000023', 2026,  9, 'receitas_ordinarias',     'CONSUMO DE GAS',              'GAS',                'credito',   750.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 7),
-    ('55555555-6666-4777-8888-000000000024', 2026,  9, 'receitas_ordinarias',     'TAXA DE ADMINISTRACAO',       'TAXA_ADMINISTRACAO', 'credito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 8),
+    ('55555555-6666-4777-8888-000000000021', 2024, 2, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 14500.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 5),
+    ('55555555-6666-4777-8888-000000000022', 2024, 2, 'receitas_ordinarias',     'CONSUMO DE AGUA',             'AGUA',               'credito',  1750.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 6),
+    ('55555555-6666-4777-8888-000000000023', 2024, 2, 'receitas_ordinarias',     'CONSUMO DE GAS',              'GAS',                'credito',   750.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 7),
+    ('55555555-6666-4777-8888-000000000024', 2024, 2, 'receitas_ordinarias',     'TAXA DE ADMINISTRACAO',       'TAXA_ADMINISTRACAO', 'credito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 8),
     -- despesas ordinarias: 7.000 + 1.850 + 2.150 + 900 + 1.200 = 13.100
-    ('55555555-6666-4777-8888-000000000025', 2026,  9, 'despesas_ordinarias',     'DESPESAS COM PESSOAL',        'DESPESA_PESSOAL',    'debito',  7000.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 20),
-    ('55555555-6666-4777-8888-000000000026', 2026,  9, 'despesas_ordinarias',     'ENCARGOS SOCIAIS',            'DESPESA_PESSOAL',    'debito',  1850.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 21),
-    ('55555555-6666-4777-8888-000000000027', 2026,  9, 'despesas_ordinarias',     'CONCESSAO DE SERVICOS',       'CONCESSAO_SERVICOS', 'debito',  2150.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 22),
-    ('55555555-6666-4777-8888-000000000028', 2026,  9, 'despesas_ordinarias',     'DIVERSOS',                    'DIVERSOS',           'debito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 23),
-    ('55555555-6666-4777-8888-000000000029', 2026,  9, 'despesas_ordinarias',     'CAIXA LOCAL',                 'CAIXA_LOCAL',        'debito',  1200.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 24),
+    ('55555555-6666-4777-8888-000000000025', 2024, 2, 'despesas_ordinarias',     'DESPESAS COM PESSOAL',        'DESPESA_PESSOAL',    'debito',  7000.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 20),
+    ('55555555-6666-4777-8888-000000000026', 2024, 2, 'despesas_ordinarias',     'ENCARGOS SOCIAIS',            'DESPESA_PESSOAL',    'debito',  1850.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 21),
+    ('55555555-6666-4777-8888-000000000027', 2024, 2, 'despesas_ordinarias',     'CONCESSAO DE SERVICOS',       'CONCESSAO_SERVICOS', 'debito',  2150.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 22),
+    ('55555555-6666-4777-8888-000000000028', 2024, 2, 'despesas_ordinarias',     'DIVERSOS',                    'DIVERSOS',           'debito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 23),
+    ('55555555-6666-4777-8888-000000000029', 2024, 2, 'despesas_ordinarias',     'CAIXA LOCAL',                 'CAIXA_LOCAL',        'debito',  1200.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 24),
     -- receitas extraordinarias: 900 + 2.400 + 450 = 3.750
-    ('55555555-6666-4777-8888-000000000030', 2026,  9, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',   900.00, 'BENF', '22222222-3333-4444-8555-000000000002'::uuid, 35),
-    ('55555555-6666-4777-8888-000000000031', 2026,  9, 'receitas_extraordinarias', 'COTAS DO FUNDO DE RESERVA',   'FUNDO_RESERVA',      'credito',  2400.00, 'FR',   '22222222-3333-4444-8555-000000000002'::uuid, 36),
-    ('55555555-6666-4777-8888-000000000032', 2026,  9, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   450.00, 'SAL',  '22222222-3333-4444-8555-000000000002'::uuid, 37),
+    ('55555555-6666-4777-8888-000000000030', 2024, 2, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',   900.00, 'BENF', '22222222-3333-4444-8555-000000000002'::uuid, 35),
+    ('55555555-6666-4777-8888-000000000031', 2024, 2, 'receitas_extraordinarias', 'COTAS DO FUNDO DE RESERVA',   'FUNDO_RESERVA',      'credito',  2400.00, 'FR',   '22222222-3333-4444-8555-000000000002'::uuid, 36),
+    ('55555555-6666-4777-8888-000000000032', 2024, 2, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   450.00, 'SAL',  '22222222-3333-4444-8555-000000000002'::uuid, 37),
     -- despesas extraordinarias: 900 + 1.100 + 1.200 + 150 = 3.350
-    ('55555555-6666-4777-8888-000000000033', 2026,  9, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',   900.00, 'PINT', '22222222-3333-4444-8555-000000000002'::uuid, 40),
-    ('55555555-6666-4777-8888-000000000034', 2026,  9, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',  1100.00, 'BENF', '22222222-3333-4444-8555-000000000002'::uuid, 41),
-    ('55555555-6666-4777-8888-000000000035', 2026,  9, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1200.00, 'FR',   '22222222-3333-4444-8555-000000000002'::uuid, 42),
-    ('55555555-6666-4777-8888-000000000036', 2026,  9, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   150.00, 'SAL',  '22222222-3333-4444-8555-000000000002'::uuid, 43),
-    -- ============================ 2026-10 =============================
+    ('55555555-6666-4777-8888-000000000033', 2024, 2, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',   900.00, 'PINT', '22222222-3333-4444-8555-000000000002'::uuid, 40),
+    ('55555555-6666-4777-8888-000000000034', 2024, 2, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',  1100.00, 'BENF', '22222222-3333-4444-8555-000000000002'::uuid, 41),
+    ('55555555-6666-4777-8888-000000000035', 2024, 2, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1200.00, 'FR',   '22222222-3333-4444-8555-000000000002'::uuid, 42),
+    ('55555555-6666-4777-8888-000000000036', 2024, 2, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   150.00, 'SAL',  '22222222-3333-4444-8555-000000000002'::uuid, 43),
+    -- ============================ 2024-03 =============================
     -- receitas ordinarias: 15.800 + 1.900 + 600 + 900 = 19.200
-    ('55555555-6666-4777-8888-000000000041', 2026, 10, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 15800.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 5),
-    ('55555555-6666-4777-8888-000000000042', 2026, 10, 'receitas_ordinarias',     'CONSUMO DE AGUA',             'AGUA',               'credito',  1900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 6),
-    ('55555555-6666-4777-8888-000000000043', 2026, 10, 'receitas_ordinarias',     'CONSUMO DE GAS',              'GAS',                'credito',   600.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 7),
-    ('55555555-6666-4777-8888-000000000044', 2026, 10, 'receitas_ordinarias',     'TAXA DE ADMINISTRACAO',       'TAXA_ADMINISTRACAO', 'credito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 8),
+    ('55555555-6666-4777-8888-000000000041', 2024, 3, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 15800.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 5),
+    ('55555555-6666-4777-8888-000000000042', 2024, 3, 'receitas_ordinarias',     'CONSUMO DE AGUA',             'AGUA',               'credito',  1900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 6),
+    ('55555555-6666-4777-8888-000000000043', 2024, 3, 'receitas_ordinarias',     'CONSUMO DE GAS',              'GAS',                'credito',   600.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 7),
+    ('55555555-6666-4777-8888-000000000044', 2024, 3, 'receitas_ordinarias',     'TAXA DE ADMINISTRACAO',       'TAXA_ADMINISTRACAO', 'credito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 8),
     -- despesas ordinarias: 7.700 + 1.900 + 2.100 + 900 + 300 = 12.900
-    ('55555555-6666-4777-8888-000000000045', 2026, 10, 'despesas_ordinarias',     'DESPESAS COM PESSOAL',        'DESPESA_PESSOAL',    'debito',  7700.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 20),
-    ('55555555-6666-4777-8888-000000000046', 2026, 10, 'despesas_ordinarias',     'ENCARGOS SOCIAIS',            'DESPESA_PESSOAL',    'debito',  1900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 21),
-    ('55555555-6666-4777-8888-000000000047', 2026, 10, 'despesas_ordinarias',     'CONCESSAO DE SERVICOS',       'CONCESSAO_SERVICOS', 'debito',  2100.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 22),
-    ('55555555-6666-4777-8888-000000000048', 2026, 10, 'despesas_ordinarias',     'DIVERSOS',                    'DIVERSOS',           'debito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 23),
-    ('55555555-6666-4777-8888-000000000049', 2026, 10, 'despesas_ordinarias',     'CAIXA LOCAL',                 'CAIXA_LOCAL',        'debito',   300.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 24),
+    ('55555555-6666-4777-8888-000000000045', 2024, 3, 'despesas_ordinarias',     'DESPESAS COM PESSOAL',        'DESPESA_PESSOAL',    'debito',  7700.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 20),
+    ('55555555-6666-4777-8888-000000000046', 2024, 3, 'despesas_ordinarias',     'ENCARGOS SOCIAIS',            'DESPESA_PESSOAL',    'debito',  1900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 21),
+    ('55555555-6666-4777-8888-000000000047', 2024, 3, 'despesas_ordinarias',     'CONCESSAO DE SERVICOS',       'CONCESSAO_SERVICOS', 'debito',  2100.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 22),
+    ('55555555-6666-4777-8888-000000000048', 2024, 3, 'despesas_ordinarias',     'DIVERSOS',                    'DIVERSOS',           'debito',   900.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 23),
+    ('55555555-6666-4777-8888-000000000049', 2024, 3, 'despesas_ordinarias',     'CAIXA LOCAL',                 'CAIXA_LOCAL',        'debito',   300.00, 'CC',   '22222222-3333-4444-8555-000000000003'::uuid, 24),
     -- receitas extraordinarias: 1.500 (BENF) + 700 (SAL) = 2.200
     -- (o credito de 1.200 da PINT e' o RESGATE que veio da aplicacao: nao
     --  e' receita do condominio, e' mudanca de lugar)
-    ('55555555-6666-4777-8888-000000000050', 2026, 10, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',  1500.00, 'BENF', '22222222-3333-4444-8555-000000000003'::uuid, 35),
-    ('55555555-6666-4777-8888-000000000051', 2026, 10, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   700.00, 'SAL',  '22222222-3333-4444-8555-000000000003'::uuid, 37),
+    ('55555555-6666-4777-8888-000000000050', 2024, 3, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',  1500.00, 'BENF', '22222222-3333-4444-8555-000000000003'::uuid, 35),
+    ('55555555-6666-4777-8888-000000000051', 2024, 3, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   700.00, 'SAL',  '22222222-3333-4444-8555-000000000003'::uuid, 37),
     -- despesas extraordinarias: 1.200 (PINT) + 700 (BENF) + 1.400 (FR) + 300 (SAL)
     -- = 3.600 (os 5.000 do FR sao o APORTE para a aplicacao: nao e' despesa)
-    ('55555555-6666-4777-8888-000000000052', 2026, 10, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',  1200.00, 'PINT', '22222222-3333-4444-8555-000000000003'::uuid, 40),
-    ('55555555-6666-4777-8888-000000000053', 2026, 10, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',   700.00, 'BENF', '22222222-3333-4444-8555-000000000003'::uuid, 41),
-    ('55555555-6666-4777-8888-000000000054', 2026, 10, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1400.00, 'FR',   '22222222-3333-4444-8555-000000000003'::uuid, 42),
-    ('55555555-6666-4777-8888-000000000055', 2026, 10, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   300.00, 'SAL',  '22222222-3333-4444-8555-000000000003'::uuid, 43)
+    ('55555555-6666-4777-8888-000000000052', 2024, 3, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',  1200.00, 'PINT', '22222222-3333-4444-8555-000000000003'::uuid, 40),
+    ('55555555-6666-4777-8888-000000000053', 2024, 3, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',   700.00, 'BENF', '22222222-3333-4444-8555-000000000003'::uuid, 41),
+    ('55555555-6666-4777-8888-000000000054', 2024, 3, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1400.00, 'FR',   '22222222-3333-4444-8555-000000000003'::uuid, 42),
+    ('55555555-6666-4777-8888-000000000055', 2024, 3, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   300.00, 'SAL',  '22222222-3333-4444-8555-000000000003'::uuid, 43)
   ) as v(id, ano, mes, secao, categoria, rubrica, natureza, valor, fundo, fonte, linha)
 on conflict do nothing;
 
@@ -354,10 +354,10 @@ on conflict do nothing;
 -- 7. CAIXA LOCAL (a "Conta Despesas Locais")
 -- ----------------------------------------------------------------------------
 -- Convencao: saldo_final = saldo_anterior + creditos_remessas - debitos_despesas
---   • 2026-08: 0 + 2.000 - 1.500 = 500  (500 em aberto -> "a comprovar")
---   • 2026-09: 500 + 1.000 - 1.200 = 300 (300 em aberto; a remessa mais antiga
---              nao coberta e' a de 05/08/2026 -> idade de 1 mes)
---   • 2026-10: 300 + 0 - 300 = 0        (nada em aberto)
+--   • 2024-01: 0 + 2.000 - 1.500 = 500  (500 em aberto -> "a comprovar")
+--   • 2024-02: 500 + 1.000 - 1.200 = 300 (300 em aberto; a remessa mais antiga
+--              nao coberta e' a de 05/08/2024 -> idade de 1 mes)
+--   • 2024-03: 300 + 0 - 300 = 0        (nada em aberto)
 -- A data do adiantamento e' DERIVADA (a remessa mais antiga nao coberta) —
 -- aqui ela e' a data que o importador vai derivar.
 insert into public.caixa_local_competencia (
@@ -379,9 +379,9 @@ select v.id::uuid,
        (select fi.id from public.fontes_importacao fi where fi.id = v.fonte),
        1
   from (values
-    ('66666666-7777-4888-8999-000000000001', 2026,  8,     0.00, 2000.00, 1500.00, 500.00, 500.00, date '2026-08-05', '22222222-3333-4444-8555-000000000011'::uuid),
-    ('66666666-7777-4888-8999-000000000002', 2026,  9,   500.00, 1000.00, 1200.00, 300.00, 300.00, date '2026-08-05', '22222222-3333-4444-8555-000000000012'::uuid),
-    ('66666666-7777-4888-8999-000000000003', 2026, 10,   300.00,    0.00,  300.00,   0.00,   0.00, null,               '22222222-3333-4444-8555-000000000013'::uuid)
+    ('66666666-7777-4888-8999-000000000001', 2024, 1,     0.00, 2000.00, 1500.00, 500.00, 500.00, date '2024-01-05', '22222222-3333-4444-8555-000000000011'::uuid),
+    ('66666666-7777-4888-8999-000000000002', 2024, 2,   500.00, 1000.00, 1200.00, 300.00, 300.00, date '2024-01-05', '22222222-3333-4444-8555-000000000012'::uuid),
+    ('66666666-7777-4888-8999-000000000003', 2024, 3,   300.00,    0.00,  300.00,   0.00,   0.00, null,               '22222222-3333-4444-8555-000000000013'::uuid)
   ) as v(id, ano, mes, saldo_anterior, creditos_remessas, debitos_despesas,
          saldo_final, saldo_balancete, data_abertura, fonte)
 on conflict do nothing;
@@ -391,14 +391,14 @@ on conflict do nothing;
 -- ----------------------------------------------------------------------------
 -- Posicao por competencia (espelho do extrato da aplicacao). So ha linha da
 -- competencia cujo extrato CHEGOU:
---   • 2026-08: extrato recebido — 0 + 0 + 250 - 0 - 45 = 205
---   • 2026-09: extrato NAO recebido (sem linha) -> a ultima posicao e' a de
+--   • 2024-01: extrato recebido — 0 + 0 + 250 - 0 - 45 = 205
+--   • 2024-02: extrato NAO recebido (sem linha) -> a ultima posicao e' a de
 --     agosto (205), desatualizada
---   • 2026-10: extrato recebido — 205 + 5.000 + 310 - 1.200 - 60 = 4.255
+--   • 2024-03: extrato recebido — 205 + 5.000 + 310 - 1.200 - 60 = 4.255
 --     (5.000 de APORTE = a transferencia do Fundo de Reserva para a conta de
 --      investimento; 1.200 de RESGATE = o que voltou para a Manutencao de
 --      Pintura)
---   • 2026-11: extrato NAO recebido -> a ultima posicao e' a de outubro
+--   • 2024-04: extrato NAO recebido -> a ultima posicao e' a de outubro
 --
 -- A SEGUNDA APLICACAO (APL2, do Fundo de Pintura) NUNCA recebeu extrato:
 -- a posicao dela e' DESCONHECIDA (nunca zero).
@@ -424,8 +424,8 @@ select v.id::uuid,
        (select fi.id from public.fontes_importacao fi where fi.id = v.fonte),
        1
   from (values
-    ('77777777-8888-4999-8000-000000000001', 2026,  8, 'APL',     0.00,    0.00, 250.00,    0.00,  45.00,   205.00, '22222222-3333-4444-8555-000000000031'::uuid),
-    ('77777777-8888-4999-8000-000000000002', 2026, 10, 'APL',   205.00, 5000.00, 310.00, 1200.00,  60.00,  4255.00, '22222222-3333-4444-8555-000000000033'::uuid)
+    ('77777777-8888-4999-8000-000000000001', 2024, 1, 'APL',     0.00,    0.00, 250.00,    0.00,  45.00,   205.00, '22222222-3333-4444-8555-000000000031'::uuid),
+    ('77777777-8888-4999-8000-000000000002', 2024, 3, 'APL',   205.00, 5000.00, 310.00, 1200.00,  60.00,  4255.00, '22222222-3333-4444-8555-000000000033'::uuid)
   ) as v(id, ano, mes, aplicacao, saldo_anterior, aportes, rendimentos,
          resgates, impostos_tarifas, saldo_final, fonte)
 on conflict do nothing;

@@ -104,6 +104,8 @@ class DadosBalancete:
     resumo_financeiro: list[LinhaResumoFinanceiro] = field(default_factory=list)
     saldo_final_balancete: float | None = None
     saldo_caixa_local: float | None = None
+    #: Os totais IMPRESSOS no documento, por secao (para a conferencia).
+    totais_impressos: dict[str, float | None] = field(default_factory=dict)
 
 
 @dataclass
@@ -116,6 +118,12 @@ class DadosDespesasLocais:
     creditos_remessas: float | None = None
     debitos_despesas: float | None = None
     saldo_final: float | None = None
+    #: Os totais IMPRESSOS no documento (quando a linha de totais existe).
+    totais_impressos: dict[str, float | None] = field(default_factory=dict)
+    #: Os debitos que NAO sao despesa (devolucao do dinheiro ao caixa local).
+    debitos_nao_despesas: float = 0.0
+    #: Os debitos que SAO despesa (os brutos menos as devolucoes).
+    debitos_apenas_despesas: float = 0.0
 
 
 @dataclass
