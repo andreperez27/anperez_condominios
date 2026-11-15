@@ -2781,3 +2781,92 @@ nenhum deploy. O Gate C continua **bloqueado**.
 4. **O grafico por categoria usa a composicao do balancete** (decisao da
    Etapa C); os lancamentos ficam para quando o importador do extrato
    existir.
+
+---
+
+## Etapa 22 — ETAPA D1: RECEPCAO E ORGANIZACAO DOS DOCUMENTOS (15/11/2026)
+
+### 1. O que foi feito
+
+O **importador** entrou no repositorio como pacote Python de linha de comando
+(`scripts/importador/`, sem interface grafica), com o comando `receber`.
+
+| Arquivo | O que e' |
+|---|---|
+| `scripts/importador/cli.py` | A linha de comando (`python -m scripts.importador receber ...`). |
+| `scripts/importador/identificacao.py` | A identificacao do TIPO pelo **conteudo** (nunca pelo nome) e a competencia pelo periodo. |
+| `scripts/importador/competencia.py` | A deteccao do periodo (com e sem o "de:") e a validacao do **mes cheio**. |
+| `scripts/importador/organizacao.py` | A organizacao `AAAA-MM/`, o nome padronizado, o SHA-256, a duplicata e a **versao 2**. |
+| `scripts/importador/registro.py` | O registro em `fontes_importacao` (e a criacao da competencia, se ela ainda nao existir). |
+| `scripts/importador/texto.py` | A normalizacao do texto (sem acento) usada no casamento dos padroes. |
+| `scripts/importador/db.py`, `config.py`, `modelos.py` | A conexao, as constantes e os modelos. |
+| `scripts/testes/gerar_amostras.py` | O gerador das **amostras sinteticas** (a mesma estrutura dos documentos reais). |
+| `scripts/testes/test_*.py` | 21 testes. |
+| `scripts/requirements.txt` | As dependencias (pdfplumber, xlrd, openpyxl, psycopg2-binary, pytest, reportlab). |
+| `docs/IMPORTADOR.md` | O manual do importador. |
+
+### 2. As decisoes
+
+1. **A identificacao e' pelo CONTEUDO**: o balancete pelo titulo "Balancete
+   Mensal", a conta de despesas locais por "Conta Despesas Locais", o extrato
+   da aplicacao por "Extrato" + "Aplicacao/Investimento", e o extrato pelo
+   cabecalho de conta corrente da planilha. **Nenhum nome de condominio no
+   codigo** (o app antigo tinha "QUINTA DE NIAGARA" fixo em dois lugares — foi
+   removido).
+2. **A competencia vem do periodo escrito no documento**, e so vale um **mes
+   cheio** (do dia 1 ao ultimo dia). Um periodo cortado ou com as datas
+   trocadas e' recusado **com o motivo**. O balancete escreve "Periodo
+   01/10/2026 ate 31/10/2026" (SEM o "de:") — a forma antiga so aceitava o
+   "de:"; agora as duas sao aceitas e a busca e' feita no texto inteiro (o
+   extrator de PDF pode quebrar a linha).
+3. **O texto e' normalizado (sem acento) antes do casamento dos padroes**: o
+   PDF real traz acento ("Periodo", "COMPOSICAO"), mas o que decide o tipo e'
+   a FORMA do documento. O texto original e' o que vai para o banco.
+4. **SHA-256** (o app antigo usava MD5), com o hash gravado em
+   `fontes_importacao.hash_sha256`.
+5. **Nada e' sobrescrito**: duplicata exata (mesmo hash) e' ignorada; mesmo
+   tipo e mesmo mes com conteudo diferente entra como **versao 2**
+   (`__v2`), com o documento sinalizado para revisao (a mensagem vai para
+   `fontes_importacao.mensagem`).
+6. **O status "recebido"**: o enum `fontes_importacao.status` nao tem a
+   palavra "recebido" — o estado equivalente e' `detectado` (o arquivo
+   chegou, ainda nao foi importado). E' esse que a cobertura mostra como
+   "recebido, ainda nao importado".
+7. **Os documentos ficam fora do repositorio**: em
+   `dados_trabalho/documentos/AAAA-MM/` (ja bloqueado pelo `.gitignore`). O
+   `caminho_relativo` gravado no banco e' sempre relativo — o caminho
+   absoluto da maquina nao entra no banco.
+
+### 3. AValidated
+
+| Verificacao | Resultado |
+|---|---|
+| `python -m pytest scripts/testes -q` | **21 passed** |
+| Bateria do backend (pgTAP) | **524 — BUILD OK** (intocada) |
+| Front (vitest) | **73/73** (intocado) |
+| Execucao real da CLI | os 4 documentos identificados pelo conteudo, organizados com o nome padronizado e registrados em `fontes_importacao`; a cobertura passou a mostrar os 4 |
+| Codificacao | UTF-8 valido, sem BOM; `.ps1` em ASCII puro |
+
+### 4. Estado do repositorio
+
+**42 migrations** (nenhuma nova nesta etapa). O commit anterior
+(`7b7839e`) continua o HEAD ate a inclusao desta etapa.
+
+**NENHUMA OPERACAO REMOTA** — nada no Supabase hospedado, nenhum `db push`,
+nenhum deploy. O Gate C continua **bloqueado**.
+
+### 5. Pendencias
+
+1. **ETAPA D2** — o parser do balancete e da conta de despesas locais, as
+   validacoes cruzadas e a promocao para as tabelas do painel (com o que
+   reprovar ficando em staging, com o motivo).
+2. **O aviso do card "Variacao do saldo no mes"** enquanto a ETAPA E nao
+   existir: sem as movimentacoes entre contas classificadas, o resultado
+   extraordinario tem de vir com o aviso "inclui movimentacoes entre contas
+   ainda nao classificadas" (icone e texto).
+3. **O caminho versionado do catalogo** (Etapa 19) e a **convencao de sinal
+   do caixa local** (`T-PENDENTE-01`) seguem pendentes.
+4. **A tabela de staging do balancete**: nesta etapa o que reprova fica em
+   arquivo (JSON) na pasta de trabalho, sem migration nova. Se a ETAPA D2
+   exigir staging no banco, e' uma migration a mais — e precisa de
+   autorizacao.

@@ -1,0 +1,18 @@
+# Dependencias do importador (ETAPA D).
+#
+# Instalacao:
+#   pip install -r scripts/requirements.txt
+#
+# As versoes nao sao fixadas de proposito: o ambiente de desenvolvimento
+# valida com as mais recentes. O que NAO pode faltar:
+#   pdfplumber -> leitura dos PDFs (balancete e despesas locais)
+#   xlrd       -> leitura do extrato .xls (layout antigo da administradora)
+#   openpyxl   -> leitura de .xlsx (quando a administradora enviar assim)
+#   psycopg2-binary -> conexao com o Postgres local
+#   pytest     -> os testes (as amostras sinteticas sao geradas por script)
+pdfplumber>=0.11
+xlrd>=2.0
+openpyxl>=3.1
+psycopg2-binary>=2.9
+pytest>=8.0
+reportlab>=4.0
