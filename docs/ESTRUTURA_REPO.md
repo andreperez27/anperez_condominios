@@ -264,10 +264,10 @@ IMPORTADOR_DATABASE_URL=
 
 ### 4.3 Onde a pasta antiga fica
 
-`C:\Users\andre\Desktop\condominio` **não** é copiada para dentro do repositório de forma versionada. O fluxo é:
+`~\Desktop\condominio` **não** é copiada para dentro do repositório de forma versionada. O fluxo é:
 
 ```
-C:\Users\andre\Desktop\condominio   (origem, SOMENTE LEITURA)
+~\Desktop\condominio   (origem, SOMENTE LEITURA)
         │
         │  scripts/copiar_origem.py  (copia, nunca move)
         ▼

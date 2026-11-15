@@ -1,7 +1,7 @@
 # Inventário de dados — ANPEREZ CONDOMÍNIOS
 
 **Data da análise:** 11/11/2026
-**Origem:** `C:\Users\andre\Desktop\condominio` (somente leitura — nada foi alterado, movido ou apagado)
+**Origem:** `~\Desktop\condominio` (somente leitura — nada foi alterado, movido ou apagado)
 **Escopo desta etapa:** Fase 0 (estrutura multi-condomínio) + parte contábil (extrato, balancete, caixa local, rubricas, competências, documentos)
 **Fora do escopo desta análise:** obras, orçamentos, assembleias e campanha eleitoral (Fase 2). Aparecem aqui apenas como registro do que existe.
 
@@ -24,7 +24,7 @@ Não há chaves, senhas ou tokens versionados. O `.gitignore` do app antigo já 
 ## 2. Estrutura de nível superior
 
 ```
-C:\Users\andre\Desktop\condominio\
+~\Desktop\condominio\
 ├── app condominial\          # projeto Python/Streamlit (código + dados trabalhados)
 ├── Balancetes\               # balancetes da administradora (2025-01 e 2026-04)
 ├── contas energia\           # faturas Concessionaria Energia (2025-07 a 2026-09) + planilha de consumo

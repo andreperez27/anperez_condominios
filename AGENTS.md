@@ -28,8 +28,8 @@ Documentação de referência: `docs\`. As decisões e o histórico estão em `d
 
 ## Regras invioláveis
 
-1. **Nunca escrever em `C:\Users\andre\Desktop\condominio`.** É a pasta de origem dos dados do condomínio, somente leitura.
-2. **Nunca escrever em `C:\Users\andre\Desktop\Anperez_money`.** É referência de padrão, somente leitura. Não copiar credenciais nem lógica de negócio de lá.
+1. **Nunca escrever em `~\Desktop\condominio`.** É a pasta de origem dos dados do condomínio, somente leitura.
+2. **Nunca escrever em `~\Desktop\Anperez_money`.** É referência de padrão, somente leitura. Não copiar credenciais nem lógica de negócio de lá.
 3. **Nunca versionar dado do condomínio.** O `.gitignore` bloqueia `*.xls`, `*.xlsx`, `*.pdf`, `*.csv` globalmente, com exceção explícita para `docs\`, `supabase\migrations\`, `supabase\tests\` e `supabase\seed.sql`.
 4. **Nunca commitar `.env.local`**, chave de `service_role` ou senha de role do Postgres.
 5. **Nunca enviar dado do condomínio para serviço externo.** Parsing é local.

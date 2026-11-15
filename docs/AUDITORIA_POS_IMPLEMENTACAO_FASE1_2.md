@@ -54,7 +54,7 @@ A única diferença é o **novo arquivo** `docs/AUDITORIA_POS_IMPLEMENTACAO_FASE
 | `supabase/tests/run_tests.ps1`, `audita_migrations.py`, `e2e_storage_fase1.py` | |
 
 **Documentação consultada:** `docs/RELATORIO_FASE1_2_IMPLEMENTACAO.md`, `docs/DIARIO_DE_BORDO.md`,
-`AGENTS.md`, `C:\Users\andre\.opencode\plan\PLANO_EXECUTIVO_FASE1_2_V4.md`,
+`AGENTS.md`, `~\.opencode\plan\PLANO_EXECUTIVO_FASE1_2_V4.md`,
 `..._V4_1.md`, `..._V3.md`, `..._V3_ADENDO_D4_D6.md`.
 
 **Evidência bruta usada:** log da bateria final (`bateria_final2.log`, SHA-256

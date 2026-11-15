@@ -314,7 +314,7 @@ validação não foi decorativa):
 | `docs/RELATORIO_GATE_A_BACKUP_RESTAURACAO.md` | Linha do inventário corrigida. |
 | `docs/QUALIDADE_DADOS.md` | Métrica do histórico (local × hospedado). |
 | `docs/DIARIO_DE_BORDO.md` | Etapa 12 corrigida (nota) + **Etapa 14** (esta fase). Nenhum registro histórico foi reescrito ou apagado. |
-| Planos `PLANO_EXECUTIVO_FASE1_2_V4.md` e `_V4_1.md` (em `C:\Users\andre\.opencode\plan`) | Premissa superada marcada com nota datada, texto original preservado. |
+| Planos `PLANO_EXECUTIVO_FASE1_2_V4.md` e `_V4_1.md` (em `~\.opencode\plan`) | Premissa superada marcada com nota datada, texto original preservado. |
 
 **Limitações do Gate A** (registradas no §4.9 do `DEPLOY_REMOTO.md`): Auth e
 usuários, arquivos físicos do Storage, Vault/secrets, chaves de API e

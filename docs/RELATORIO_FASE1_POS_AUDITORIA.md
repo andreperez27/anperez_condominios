@@ -22,7 +22,7 @@ UPDATE dos anexos), A7 (privilégios de `anon` no Storage) e o bootstrap corresp
 | Guardas do repositório | `.gitignore` bloqueando dado do condomínio; `AGENTS.md` com as regras invioláveis |
 
 Nenhuma credencial, `.env` ou configuração de produção foi alterada. O bundle com o
-histórico original continua fora do repositório, em `C:\Users\andre\.opencode\backups\`.
+histórico original continua fora do repositório, em `~\.opencode\backups\`.
 
 ---
 

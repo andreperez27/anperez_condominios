@@ -1,7 +1,7 @@
 # Relatório de qualidade dos dados — ANPEREZ CONDOMÍNIOS
 
 **Data da análise:** 11/11/2026
-**Base analisada:** `C:\Users\andre\Desktop\condominio` (somente leitura)
+**Base analisada:** `~\Desktop\condominio` (somente leitura)
 **Escopo:** parte contábil da Fase 0 (extrato, balancete, caixa local, rubricas, competências, documentos)
 
 Este relatório **apenas relata** o que foi encontrado. Nenhum arquivo foi corrigido, normalizado ou alterado. Nenhuma suggestion de correção está aplicada.

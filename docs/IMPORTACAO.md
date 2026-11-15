@@ -89,7 +89,7 @@
 
 ### 3.1 Pasta de trabalho
 
-O importador lê de `dados_origem/` (ignorada pelo Git) — **nunca** de `C:\Users\andre\Desktop\condominio`. A cópia é feita por você (ou por um script de cópia explícito), e a pasta antiga é tratada como **somente leitura**.
+O importador lê de `dados_origem/` (ignorada pelo Git) — **nunca** de `~\Desktop\condominio`. A cópia é feita por você (ou por um script de cópia explícito), e a pasta antiga é tratada como **somente leitura**.
 
 Proposta: um script `scripts/copiar_origem.py` que **copia** (nunca move) os arquivos escolhidos da pasta antiga para `dados_origem/`, com log do que copiou (nome, hash, tamanho). Isso dá um ponto de partida sem risco para a origem.
 

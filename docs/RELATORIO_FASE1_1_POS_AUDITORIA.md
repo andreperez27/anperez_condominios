@@ -1,7 +1,7 @@
 # Relatório de conclusão — FASE 1.1 (correções complementares pós-auditoria)
 
 **Data:** 13/11/2026
-**Plano de referência:** `C:\Users\andre\.opencode\plan\PLANO_FASE1_1_POS_AUDITORIA.md`
+**Plano de referência:** `~\.opencode\plan\PLANO_FASE1_1_POS_AUDITORIA.md`
 **Escopo:** M-1, M-2, B-1, B-2, B-3, B-4 (M-3 e P-1 adiados)
 **Ambiente:** Supabase local (`127.0.0.1:54321`) e arquivos do repositório.
 **Nenhum** commit, push, deploy ou aplicação no banco remoto foi feito.

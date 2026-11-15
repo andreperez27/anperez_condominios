@@ -9,7 +9,7 @@ Cada entrada registra: o que foi feito, o que foi decidido e o que ficou pendent
 
 ### O que foi feito
 
-**Leitura integral da pasta antiga** `C:\Users\andre\Desktop\condominio`, em modo somente leitura. Nada foi alterado, movido ou apagado lá dentro — nenhuma escrita, nenhuma renomeação, nenhum arquivo deletado. A verificação de integridade (hashes MD5 comparados entre as pastas duplicadas) também foi apenas de leitura.
+**Leitura integral da pasta antiga** `~\Desktop\condominio`, em modo somente leitura. Nada foi alterado, movido ou apagado lá dentro — nenhuma escrita, nenhuma renomeação, nenhum arquivo deletado. A verificação de integridade (hashes MD5 comparados entre as pastas duplicadas) também foi apenas de leitura.
 
 Inventário completo: 586 arquivos, ~189 MB, incluindo o repositório Git do app anterior e caches `__pycache__`.
 
@@ -710,7 +710,7 @@ imprime certo; `raise notice 'X %s', v` imprime valor + `s`.
 2. Varredura de dado real nos docs (valores R$, NFs 109/118/130, nomes de
    arquivo) — confirmar repositorio privado ou sanitizar.
 3. `pgaudit` — verificar no painel.
-4. Sincronizar a copia do roteiro em `C:\Users\andre\.opencode\plan\`.
+4. Sincronizar a copia do roteiro em `~\.opencode\plan\`.
 ---
 ## 2026-11-12 - Etapa 6: recuperaçao de encoding, limpeza do e2e testada, roteiro a 18 migrations
 
@@ -764,7 +764,7 @@ O detector confiavel é a **varredura de assinaturas de bytes** (ex.:
 - **42 arquivos de texto** (.md, .sql, .py, .ps1, .json) varridos: só o
   `docs/DEPLOY_REMOTO.md` estava corrompido (77 "a-til+cedilha", 169 "a-til+a-til", 78 "a-til+e-agudo",
   26 "a-til+i-agudo", 44 "a-til+o-agudo", 9 "a-til+u-agudo"...) — **e a copia sincronizada em
-  `C:\Users\andre\.opencode\plan\DEPLOY_REMOTO.md`**. Ambos recuperados.
+  `~\.opencode\plan\DEPLOY_REMOTO.md`**. Ambos recuperados.
 - Os outros 41 estao em UTF-8 sem BOM, sem mojibake. Nada corrompido
   no Git ainda (`07c861c` levou o arquivo corrompido, mas a recuperaçao
   vem antes do proximo commit).
@@ -818,7 +818,7 @@ correta, o aviso de ordem, e a conferencia final inclui os dois logs.
 1 auditoria estatica de migrations + 1 varredura de encoding + 33 e2e) —
 a varredura de encoding entrou no runner (`run_tests.ps1`), com o
 varredor versionado em `supabase/tools/varre_encoding.py`. Roteiro
-recuperado e sincronizado com a copia em `C:\Users\andre\.opencode\plan\`.
+recuperado e sincronizado com a copia em `~\.opencode\plan\`.
 
 **Pendencias:** (mantidas da Etapa 5) revisao do roteiro antes de executar
 no remoto; varredura de dado real nos docs; pgaudit no painel.
@@ -1116,11 +1116,11 @@ nada foi empurrado; nenhum remote foi configurado.
 ### 1. Backup do historico (PRIMEIRO, antes de tocar em qualquer arquivo)
 
 ```
-C:\Users\andre\.opencode\backups\anperez_condominios-HISTORICO-ORIGINAL-20261113-131552.bundle
+~\.opencode\backups\anperez_condominios-HISTORICO-ORIGINAL-20261113-131552.bundle
 ```
 
 - Fora do repositorio e fora de qualquer pasta sincronizada com nuvem
-  (o OneDrive do perfil fica em C:\Users\andre\OneDrive; o bundle NAO esta
+  (o OneDrive do perfil fica em ~\OneDrive; o bundle NAO esta
   la de proposito — ele contem o dado real).
 - `git bundle create ... --all` + `git bundle verify`: "The bundle records a
   complete history" (2 refs: main e HEAD; 1,72 MB).
@@ -1146,7 +1146,7 @@ Nao troquei nada "no olho". O caminho foi:
 ⚠️ **Este registro NAO reproduz os valores reais** — citar o valor original
 aqui o colocaria de volta no repositorio. A lista completa dos padroes
 substituidos esta na ferramenta, **fora do repo**, em
-`C:\Users\andre\.opencode\backups\sanitiza.py`.
+`~\.opencode\backups\sanitiza.py`.
 
 | Categoria | Virou |
 |---|---|
@@ -1215,7 +1215,7 @@ historico antigo sobreviveu).
 **As ferramentas nao foram versionadas de proposito**: o verificador
 contem a LISTA dos valores reais — versiona-la seria colocar o dado real
 de volta no repo. Ficaram em
-`C:\Users\andre\.opencode\backups\` (varre_dado_real.py, sanitiza.py,
+`~\.opencode\backups\` (varre_dado_real.py, sanitiza.py,
 mina_valores.py), junto do bundle.
 
 ### 7. Bateria
@@ -1242,7 +1242,7 @@ git status --short
 git log --oneline
 
 # 2. (opcional, recomendado) conferir de novo antes de publicar
-python C:\Users\andre\.opencode\backups\varre_dado_real.py G:\Anperez_Condominios
+python ~\.opencode\backups\varre_dado_real.py G:\Anperez_Condominios
 
 # 3. configurar o remote PRIVADO e publicar
 git remote add origin https://github.com/andreperez27/Anperez_condominios.git
@@ -1274,7 +1274,7 @@ valor, NF, nome de arquivo, razao social ou referencia de documento reals
 (o patch do historico publicado tambem: 0).
 
 O bundle com o historico ORIGINAL **nao foi para o GitHub** — ele contem o
-dado real e continua em `C:\Users\andre\.opencode\backups\`, esperando uma
+dado real e continua em `~\.opencode\backups\`, esperando uma
 copia em disco externo.
 
 ### 9. Pendencias
@@ -1293,7 +1293,7 @@ copia em disco externo.
 ## 2026-11-13 - Etapa 10: FASE 1 do Plano de Correcoes Pos-Auditoria V2.2 (A1, A5, A2, A7) + bootstrap; bateria a 294
 
 O usuario autorizou explicitamente a **Fase 1** do Plano V2.2
-(`C:\Users\andre\.opencode\plan\PLANO_CORRECOES_POS_AUDITORIA_V2_2.md`):
+(`~\.opencode\plan\PLANO_CORRECOES_POS_AUDITORIA_V2_2.md`):
 A1 (RLS de `pendencias`), A5 (agregacoes que devolviam NULL), A2 (policy de
 UPDATE dos anexos), A7 (privilegios de `anon` no Storage) e o bootstrap
 correspondente. **Nada** de A3, A4, A6, B1, D5, D7 ou front-end.
@@ -1431,7 +1431,7 @@ o relatorio nao contem dado do condominio (varredura de encoding: 0 problemas).
 ## 2026-11-13 - Etapa 11: FASE 1.1 - complemento de seguranca e cobertura do Storage (M-1, M-2, B-2, B-3, B-4); bateria a 302
 
 O usuario autorizou a **Fase 1.1** do plano
-(`C:\Users\andre\.opencode\plan\PLANO_FASE1_1_POS_AUDITORIA.md`), que
+(`~\.opencode\plan\PLANO_FASE1_1_POS_AUDITORIA.md`), que
 implementa os achados da auditoria complementar: M-1 (`storage.buckets` fora da
 revogacao), M-2 (sem teste de ACL do `anon`), B-2 (verificacao incompleta na
 `02300`), B-3 (default privilege latente do `postgres`) e B-4 (variavel morta).
@@ -1828,7 +1828,7 @@ epoca*, *a descoberta posterior*, *a evidencia* e *a situacao atual*.
   `docs/RELATORIO_GATE_A_BACKUP_RESTAURACAO.md` (linha do inventario) e
   `docs/QUALIDADE_DADOS.md` (metrica local x hospedado);
 - os planos `PLANO_EXECUTIVO_FASE1_2_V4.md` e `_V4_1.md` (em
-  `C:\Users\andre\.opencode\plan`) receberam a marcacao da premissa
+  `~\.opencode\plan`) receberam a marcacao da premissa
   superada, com o texto original preservado.
 
 **Consequencia operacional:** com as migrations `02700` e `02800` desta fase,
@@ -2202,7 +2202,7 @@ Relatorio completo: `docs/AUDITORIA_PRONTIDAO_GATE_C.md`
 ### Abertura (estado inicial conferido, antes de qualquer alteracao)
 
 **Autorizacao**: implementacao local da Fase 1.4 conforme
-`C:\Users\andre\.opencode\plan\PLANO_EXECUTIVO_FASE1_4.md`.
+`~\.opencode\plan\PLANO_EXECUTIVO_FASE1_4.md`.
 
 | Item | Conferido | Confere com o plano? |
 |---|---|---|
@@ -2344,6 +2344,140 @@ nenhum `db push`, nenhum `migration repair`, nenhum deploy. O Gate C esta
    -> dry-run (14 pendentes) -> push -> drift T41-T59 -> confirmacao de
    regras e dados minimos -> e2e -> limpeza.
 
+---
 
+## Etapa 19 — ETAPA A: AMBIENTE E ACESSO DO "RESIDENCIAL QUINTA DA NIAGARA" (15/11/2026)
 
+### 1. O que foi feito
 
+Criado o **ambiente de teste local**: um condominio, dois usuarios (um
+auditor e um leitor), 72 unidades e 5 fundos.
+
+| Arquivo | O que e' |
+|---|---|
+| `supabase/bootstrap_teste.sql` | O bootstrap. **NAO e' migration** (fica em `supabase/`, fora de `supabase/migrations/`), roda como `postgres`, e' **idempotente**. E-mails e papeis entram por `-v` e **nunca ficam no arquivo**. |
+| `supabase/bootstrap/rodar_bootstrap_teste.ps1` | Atalho: `docker cp` + `psql -v` (bytes integros, sem passar pelo pipe do PowerShell). |
+| `supabase/bootstrap/criar_usuarios_teste.ps1` | Atalho opcional que cria os 2 usuarios de **autenticacao** pela API administrativa do Supabase local (o caminho canonico continua sendo o Studio). |
+| `config/unidades.yaml` | A lista canonica das 72 unidades (18 andares x 4), so numeros, sem nome de morador. Copia fiel do `config/unidades.yaml` do app antigo (fonte somente leitura). |
+| `docs/AMBIENTE_TESTE_NIAGARA.md` | O passo a passo (curto) e a tabela de isolamento por papel. |
+
+### 2. Decisoes tomadas
+
+1. **O bootstrap REAPROVEITA o condominio do seed** (mesmo id) em vez de
+   criar um condominio novo e vazio. Motivo: o seed ja traz o catalogo
+   completo (31 rubricas, 55 aliases, 19 contas de origem) e o indice
+   unico de `rubrica_aliases` e' por rubrica — duplicar o catalogo seria
+   fragil. O bootstrap **transforma** o condominio de configuracao no
+   condominio de teste (nome, cidade, UF, rotulos dos fundos). O ambiente
+   de teste fica com **um unico condominio**.
+2. **Rotulos dos fundos com acento** (`nomes` sao rotulo visivel, nao
+   identificador): "Conta Condominio" -> "Conta Condominio" com acento,
+   "Conta Benfeitorias", "Fundo de Reserva", "Manutencao de Pintura" e
+   "Salao de Festas" (ver o arquivo para a grafia acentuada).
+3. **`cnpj` do condominio fica VAZIO**: o CNPJ real nao entra no ambiente
+   de teste nem no Git (o repositorio e' publico).
+4. **PA (Porta Automatica) e APL (Aplicacao Financeira) ficam INATIVOS**
+   (mantidos, nao apagados). PA foi pedido explicitamente; APL foi
+   inativado pelo mesmo criterio — o RESUMO FINANCEIRO do balancete tem
+   **5 fundos**, entao a aplicacao nao entra no saldo total. **Aviso: se
+   a aplicacao financeira precisar voltar, e' um UPDATE** (`fundos.ativo`).
+5. **CAIXA_LOCAL (conta 1723) sem fundo proprio** — garantido por CODIGO:
+   o bootstrap falha se existir um fundo "CAIXA LOCAL". O caixa local e' o
+   rastreio do adiantamento do sindico, nao uma conta.
+6. **A coluna `finalidade` dos dois membros foi preenchida** (base da
+   minimizacao LGPD): "Auditoria da contabilidade e prestacao de contas do
+   condominio" (usuario 1) e "Consulta dos dados financeiros do condominio
+   (papel <papel>)" (usuario 2).
+7. **Os e-mails de teste NAO foram versionados**: a documentacao usa
+   `<e-mail do auditor>` / `<e-mail do leitor>`. O repositorio e' publico.
+
+### 3. Validacoes executadas
+
+| Verificacao | Resultado |
+|---|---|
+| `supabase db reset` + `reset_local.ps1` + bateria pgTAP | **448 verificacoes — BUILD OK** (nada quebrou) |
+| Bootstrap sem os usuarios no Studio | NOTICE claro ("crie no Studio e rode de novo"), exit 0 |
+| Bootstrap com os usuarios | 1 condominio, **72 unidades**, **5 fundos ativos**, **2 membros**, **4 politicas** |
+| **Idempotencia** (2a execucao) | estado identico (hashes de fundos/unidades/membros/condominio iguais) |
+| Entrada no app como **auditor** | OK — ve o condominio, 16 modulos no menu, nenhum erro JS |
+| Entrada no app como **leitor** | OK — ve o condominio, **6** modulos no menu, nenhum erro JS |
+| `fn_resumo` com granularidade **unidade** (leitor) | **42501** — "granularidade unidade nao permitida (permitida ate fundo)" |
+| `fn_resumo` com granularidade **rubrica** (leitor) | **42501** |
+| `fn_resumo` com granularidade **unidade** (auditor) | permitido |
+| `fn_lancamentos` (leitor) | **42501** — "sem permissao para ler lancamentos deste condominio" |
+| `fn_lancamentos` (auditor) | permitido |
+| `SELECT` direto em `lancamentos` / `unidades` / `pendencias` | **permission denied** (para os dois papeis: tabela de detalhe nao e' legivel diretamente) |
+| `v_serie_historica` (leitor) | 0 linhas (gate de granularidade) |
+| Codificacao dos arquivos novos | UTF-8 valido, sem BOM; `.ps1` em ASCII puro |
+
+### 4. Estado do repositorio
+
+HEAD `ddaf8ef385d3be3f7104ffd964d7fe92a6bdf2b3` (14/11/2026), branch `main`.
+**Nenhuma migration nova** (continuam 36) — o bootstrap **nao e' migration**.
+Arquivos novos: 5 (2 SQL, 2 PS1, 1 YAML) + 1 documento.
+
+**NENHUMA OPERACAO REMOTA** — nenhum SQL remoto, nenhum bootstrap remoto,
+nenhum `db push`, nenhum `migration repair`, nenhum deploy, nenhum commit.
+O Gate C continua **bloqueado**.
+
+### 5. Pendencias
+
+1. **ETAPA B (dados de apoio ao painel)** — saldo por fundo e competencia,
+   caixa local por competencia e fixture ficticia de 3 competencias
+   (ago a out/2026). O plano de 10 linhas tem de ser apresentado **antes**
+   de qualquer migration.
+2. **ETAPA C (telas iniciais)** — Dashboard em 3 linhas, menu enxuto,
+   seletor de condominio escondido quando houver so um.
+3. **A diferenca visual entre os papeis no app so fica evidente depois da
+   fixture da ETAPA B** (hoje o painel mostra "sem movimento no periodo",
+   porque ainda nao ha dado financeiro).
+4. **Docker Desktop instavel**: um `db reset` falhou com "error running
+   container: exit 1"; a segunda tentativa passou. Sem impacto no resultado.
+5. **A "finalidade" e o "papel" estao em parametro do script**: o bootstrap
+   aceita qualquer `papel_membro` valido (exceto `admin_plataforma`, que e'
+   de plataforma). O papel do usuario 2 desta fase e' `leitor`.
+
+### 6. Ajustes apos a revisao da Etapa A (15/11/2026)
+
+1. **Documento renomeado**: `docs/AMBIENTE_TESTE_NIAGARA.md` ->
+   `docs/AMBIENTE_TESTE_NIAGARA.md` (sem acento no NOME DO ARQUIVO; o
+   conteudo e os rotulos visiveis continuam acentuados). Referencias
+   atualizadas.
+2. **Rubrica de rendimento da aplicacaofinanceira**: conferida — a rubrica
+   `RENDIMENTO_APLICACAO` (receita) tinha como fundo padrao o fundo
+   `APLICAO FINANCEIRA`, que ficou **INATIVO** nesta etapa. Isso quebraria a
+   classificacao por fundo (o fundo do lancamento e' um dos 5 ativos).
+   **Correcao**: a rubrica passa a ter como fundo padrao a **CONTA
+   CONDOMINIO** — que e' onde o rendimento e' creditado (a conta de origem
+   `1026 REND.APLIC.FINANC` ja apontava para o fundo CC). O bootstrap agora
+   faz essa religacao **e FALHA** se sobrar rubrica apontando para fundo
+   inativo (guarda de negocio verificada por codigo).
+3. **E-mails**: mantidos como **placeholders** na documentacao (o
+   repositorio e' publico).
+
+### 7. PENDENCIA NOVA (bloqueia o Gate C)
+
+> **O bootstrap depende do condominio do SEED — e o seed nao roda no
+> hospedado.**
+>
+> O `supabase db push` so aplica **migrations**; o `supabase/seed.sql` e'
+> carga de configuracao do ambiente LOCAL e **nao vai para o hospedado**
+> (decisao de 12/11/2026, `docs/DEPLOY_REMOTO.md` §4.5). Portanto:
+>
+> - o catalogo (**31 rubricas**, **55 aliases**, **19 contas de origem**)
+>   que hoje vem do seed **nao existe no Supabase hospedado**;
+> - o bootstrap de teste (que reaproveita o condominio do seed) **nao e'
+>   aplicavel no remoto** como esta;
+> - sem um caminho versionado para o catalogo, o condominio de teste
+>   nasceria **sem taxonomia** (o painel voltaria vazio, sem erro — falha
+>   silenciosa).
+>
+> **Antes do Gate C** e' preciso um destes caminhos:
+> (a) **migration de catalogo** (dado tecnico, versionado, aplicada pelo
+> `db push`) — preferivel, porque o catalogo e' configuracao de referencia
+> e nao dado de negocio; ou
+> (b) **bootstrap remoto** do catalogo, executado como `postgres` no
+> hospedado, com a mesma politica de "uma migration, uma finalidade".
+>
+> Esta pendencia e' do **Gate C** e nao bloqueia a ETAPA B (que roda no
+> ambiente local), mas precisa de decisao antes de qualquer operacao remota.
