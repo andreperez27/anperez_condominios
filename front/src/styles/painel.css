@@ -1,0 +1,118 @@
+/* ============================================================================
+   ETAPA C — o painel em 3 linhas, os cartoes de fundo, o "a comprovar" e o
+   aviso de acesso restrito.
+   ----------------------------------------------------------------------------
+   RESPONSIVO: o uso principal e' no CELULAR (390 px). As linhas empilham
+   (uma coluna) e os cartoes ficam com o detalhe em uma coluna tambem.
+   ========================================================================== */
+
+/* --------------------------------------------------------------- as linhas */
+.linha {
+  display: grid;
+  gap: var(--e-4);
+  margin-bottom: var(--e-5);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.linha--saldo { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.linha--mes { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+/* --------------------------------------------------------- cartao de fundo */
+.indicador--fundo { border-left-color: var(--info); }
+
+.indicador__detalhe {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--e-1) var(--e-3);
+  margin: var(--e-2) 0 0;
+  padding: var(--e-2) 0 0;
+  border-top: 1px solid var(--cinza-100);
+}
+.indicador__detalhe dt {
+  font-size: var(--t-11);
+  color: var(--texto-suave);
+  text-transform: lowercase;
+}
+.indicador__detalhe dd {
+  margin: 0;
+  font-size: var(--t-12);
+  font-weight: 600;
+  color: var(--azul-marinho);
+}
+
+/* ------------------------------------------------------ "a comprovar" */
+.indicador--neutro { border-left-color: var(--sucesso); }
+.indicador--alerta { border-left-color: var(--erro); background: var(--erro-luz); }
+.indicador--variacao { border-left-color: var(--dourado-forte); }
+
+.indicador__aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  margin: var(--e-2) 0 0;
+  font-size: var(--t-12);
+  font-weight: 600;
+  color: var(--azul-marinho);
+}
+.indicador--alerta .indicador__aviso { color: var(--erro); }
+.indicador--neutro .indicador__aviso { color: var(--sucesso); }
+
+/* ------------------------------------------------------------ os avisos */
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-3);
+  padding: var(--e-4);
+  margin-bottom: var(--e-5);
+  border: 1px solid var(--alerta);
+  border-left-width: 3px;
+  border-radius: var(--r-md);
+  background: var(--alerta-luz);
+  color: var(--azul-marinho);
+  font-size: var(--t-13);
+}
+.aviso--restrito {
+  border-color: var(--info);
+  background: var(--info-luz);
+}
+.aviso__lista { margin: 0; padding-left: var(--e-5); }
+.aviso__lista li { margin-bottom: var(--e-1); }
+
+/* ------------------------------------------------ a composicao (o modal) */
+.composicao { list-style: none; margin: 0; padding: 0; }
+.composicao__item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: var(--e-2) 0;
+  border-top: 1px solid var(--cinza-100);
+  font-size: var(--t-13);
+}
+.composicao__item--total { font-weight: 650; }
+
+/* -------------------------------------------- a cobertura dos documentos */
+.cobertura__documento {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+.cobertura__situacao { display: inline-flex; gap: var(--e-2); }
+.cobertura__extra {
+  font-size: var(--t-11);
+  color: var(--texto-suave);
+}
+
+/* =======================================================================
+   CELULAR (a largura de referencia do uso real: 390 px)
+   ======================================================================= */
+@media (max-width: 640px) {
+  .linha,
+  .linha--saldo,
+  .linha--mes {
+    grid-template-columns: 1fr;
+    gap: var(--e-3);
+  }
+  .indicador__detalhe { grid-template-columns: repeat(2, 1fr); }
+  .painel__grade { grid-template-columns: 1fr; }
+  .indicador { padding: var(--e-3) var(--e-4); }
+  .indicador__valor { font-size: var(--t-22); }
+}

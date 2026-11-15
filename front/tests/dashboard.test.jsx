@@ -25,7 +25,7 @@ describe('card de indicador', () => {
   it('mostra valor formatado e marca como provisorio', () => {
     render(<CardIndicador rotulo="Saldo do mes" valor={1234.5} periodo="out/2026" provisorio />)
     expect(screen.getByText(/1\.234,50/)).toBeInTheDocument()
-    expect(screen.getByText('provisorio')).toBeInTheDocument()
+    expect(screen.getByText('provisório')).toBeInTheDocument()
   })
 
   it('NUNCA mostra 0,00 quando o valor foi suprimido', () => {

@@ -1,0 +1,200 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import Dashboard from '../src/features/painel/Dashboard.jsx'
+import { usePainel } from '../src/hooks/usePainel.js'
+import {
+  saldosDaCompetencia,
+  aplicacoesDaCompetencia,
+  saldoTotalDoMes,
+  totalDoFundo,
+  variacaoDoMes,
+  despesasPorCategoria,
+  evolucaoDoSaldo,
+  caixaLocalDoMes,
+} from '../src/lib/painel.js'
+
+/* O Dashboard busca os dados no banco; aqui o hook e' substituido por uma
+   painel montado com os numeros da FIXTURE (100% ficticia). */
+vi.mock('../src/hooks/usePainel.js', () => ({ usePainel: vi.fn() }))
+
+const COMP = 'comp-2026-10'
+
+const SALDOS = [
+  { competencia_id: COMP, escopo: 'fundo', fundo_id: 'f-cc', fundo_codigo: 'CC', fundo_nome: 'Conta Condomínio', saldo_anterior: 56000, creditos: 19200, debitos: 12900, saldo_final: 62300 },
+  { competencia_id: COMP, escopo: 'fundo', fundo_id: 'f-benf', fundo_codigo: 'BENF', fundo_nome: 'Conta Benfeitorias', saldo_anterior: 3200, creditos: 1500, debitos: 700, saldo_final: 4000 },
+  { competencia_id: COMP, escopo: 'fundo', fundo_id: 'f-fr', fundo_codigo: 'FR', fundo_nome: 'Fundo de Reserva', saldo_anterior: 14700, creditos: 0, debitos: 6400, saldo_final: 8300 },
+  { competencia_id: COMP, escopo: 'fundo', fundo_id: 'f-pint', fondo: null, fundo_codigo: 'PINT', fundo_nome: 'Manutenção de Pintura', saldo_anterior: 2600, creditos: 1200, debitos: 1200, saldo_final: 2600 },
+  { competencia_id: COMP, escopo: 'fundo', fundo_id: 'f-sal', fundo_codigo: 'SAL', fundo_nome: 'Salão de Festas', saldo_anterior: 2700, creditos: 700, debitos: 300, saldo_final: 3100 },
+  { competencia_id: COMP, escopo: 'total', fundo_id: null, fundo_codigo: 'TOTAL', fundo_nome: 'Saldo total', saldo_anterior: 79200, creditos: 22600, debitos: 21500, saldo_final: 80300 },
+]
+
+const APLICACOES = [
+  {
+    competencia_id: COMP,
+    aplicacao_id: 'a-1',
+    aplicacao_codigo: 'APL',
+    aplicacao_nome: 'Aplicação Financeira',
+    fundo_origem_id: 'f-fr',
+    saldo_atual: 4255,
+    saldo_ultima_posicao: 4255,
+    competencia_posicao_ano: 2026,
+    competencia_posicao_mes: 10,
+    desatualizada: false,
+    meses_atraso: 0,
+    aportes: 5000,
+    rendimentos: 310,
+    resgates: 1200,
+    impostos_tarifas: 60,
+  },
+]
+
+const COMPOSICAO = [
+  { competencia_id: COMP, natureza: 'debito', categoria: 'DIVERSOS', valor: 900 },
+  { competencia_id: COMP, natureza: 'debito', categoria: 'CAIXA LOCAL', valor: 300 },
+]
+
+function montarPainel({ caixaLocal = null, acessoRubricas = true } = {}) {
+  const saldos = saldosDaCompetencia(SALDOS, COMP)
+  const aplicacoes = aplicacoesDaCompetencia(APLICACOES, COMP)
+  return {
+    resumo: [],
+    resultadoLinhas: [],
+    serie: [],
+    pendencias: [],
+    conciliacoes: [],
+    cobertura: [],
+    saldos,
+    aplicacoes,
+    saldoTotal: saldoTotalDoMes(SALDOS, APLICACOES, COMP),
+    variacao: variacaoDoMes(SALDOS, APLICACOES, COMP),
+    fundoReserva: totalDoFundo(saldos.fundos, APLICACOES, 'FR'),
+    categorias: despesasPorCategoria(COMPOSICAO, COMP),
+    evolucaoSaldo: evolucaoDoSaldo(SALDOS, APLICACOES),
+    caixaLocal: caixaLocal || caixaLocalDoMes([], COMP),
+    acessoRubricas,
+    carregando: false,
+    erro: null,
+  }
+}
+
+function renderizar(painel) {
+  usePainel.mockReturnValue(painel)
+  return render(
+    <Dashboard
+      condominioId="c1"
+      condominio={{ id: 'c1', nome: 'Residencial Quinta da Niágara' }}
+      competencia={{ id: COMP, ano: 2026, mes: 10 }}
+    />,
+  )
+}
+
+beforeEach(() => {
+  usePainel.mockReset()
+})
+
+describe('dashboard — linha 1 (saldo)', () => {
+  it('mostra o saldo total (as contas da administradora + as aplicacoes)', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText('Saldo total')).toBeInTheDocument()
+    expect(screen.getAllByText(/84\.555,00/).length).toBeGreaterThan(0)
+  })
+
+  it('mostra um cartao por fundo, com o saldo final em destaque', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText('Conta Condomínio')).toBeInTheDocument()
+    expect(screen.getByText('Fundo de Reserva')).toBeInTheDocument()
+    expect(screen.getAllByText(/12\.555,00/).length).toBeGreaterThan(0) // FR: administradora + aplicacao
+  })
+
+  it('o detalhe do cartao traz saldo anterior, creditos e debitos', () => {
+    renderizar(montarPainel())
+    expect(screen.getAllByText('Créditos').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Débitos').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Anterior').length).toBeGreaterThan(0)
+  })
+})
+
+describe('dashboard — o "a comprovar" (caixa local)', () => {
+  it('em zero e\' NEUTRO, com "tudo comprovado"', () => {
+    renderizar(
+      montarPainel({
+        caixaLocal: {
+          competencia_id: COMP,
+          debitos_despesas: 300,
+          a_comprovar: 0,
+          saldo_final: 0,
+          idade_adiantamento_meses: null,
+          idade_adiantamento_dias: null,
+        },
+      }),
+    )
+    expect(screen.getByText('tudo comprovado')).toBeInTheDocument()
+  })
+
+  it('acima de zero e\' ALERTA, com texto e a idade do adiantamento', () => {
+    renderizar(
+      montarPainel({
+        caixaLocal: {
+          competencia_id: COMP,
+          debitos_despesas: 1500,
+          a_comprovar: 500,
+          saldo_final: 500,
+          idade_adiantamento_meses: 2,
+          idade_adiantamento_dias: 56,
+        },
+      }),
+    )
+    expect(screen.getAllByText(/em aberto/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/2 mes\(es\) em aberto/)).toBeInTheDocument()
+    // o alerta NUNCA e' so cor: ha texto.
+    expect(screen.queryByText('tudo comprovado')).not.toBeInTheDocument()
+  })
+})
+
+describe('dashboard — linha 2 (o mes)', () => {
+  it('mostra receitas, despesas, despesas locais e o resultado ordinario', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText('Receitas ordinárias')).toBeInTheDocument()
+    expect(screen.getByText('Despesas ordinárias')).toBeInTheDocument()
+    expect(screen.getByText('Despesas locais')).toBeInTheDocument()
+    expect(screen.getAllByText('Resultado ordinário').length).toBeGreaterThan(0)
+  })
+
+  it('a variacao do mes e\' detalhada em ordinario, extraordinario e movimentacoes', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText('Variação do saldo no mês')).toBeInTheDocument()
+    expect(screen.getByText('Resultado extraordinário')).toBeInTheDocument()
+    expect(screen.getByText('Movimentações entre contas')).toBeInTheDocument()
+  })
+})
+
+describe('dashboard — linha 3 (graficos)', () => {
+  it('quem passa no gate ve as despesas por categoria', () => {
+    renderizar(montarPainel({ acessoRubricas: true }))
+    expect(screen.getAllByText('Despesas por categoria').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Acesso restrito/)).not.toBeInTheDocument()
+  })
+
+  it('quem NAO passa no gate ve o aviso de acesso restrito (e nenhum dado)', () => {
+    renderizar(montarPainel({ acessoRubricas: false }))
+    expect(screen.getByText(/Acesso restrito/)).toBeInTheDocument()
+    expect(screen.queryByText('DIVERSOS')).not.toBeInTheDocument()
+  })
+})
+
+describe('dashboard — estado vazio', () => {
+  it('sem dados, mostra o estado vazio (e nenhum valor inventado)', () => {
+    renderizar(
+      montarPainel().constructor === Object
+        ? {
+            ...montarPainel(),
+            saldos: { fundos: [], total: null },
+            evolucaoSaldo: [],
+            categorias: [],
+          }
+        : {},
+    )
+    expect(screen.getByText('Sem movimento no periodo')).toBeInTheDocument()
+    expect(screen.queryByText(/84\.555,00/)).not.toBeInTheDocument()
+  })
+})

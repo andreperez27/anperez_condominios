@@ -100,6 +100,10 @@ ALLOW_LISTA_GRANTS = {
     "20261115003100_fase0_saldos_fundos_competencia.sql",
     "20261115003200_fase0_caixa_local.sql",
     "20261115003300_fase0_composicao_balancete.sql",
+    # Etapa C (15/11/2026)
+    "20261115003400_fase0_fundo_origem_aplicacao.sql",
+    "20261115003500_fase0_aplicacao_financeira.sql",
+    "20261115003600_fase0_documentos_competencia.sql",
 }
 RE_ESCRITA_LISTA = re.compile(
     r"\b(insert\s+into|update|delete\s+from)\s+public\.config_grants_permitidos\b",

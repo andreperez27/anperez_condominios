@@ -1,23 +1,40 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Card from '../../components/ui/Card.jsx'
 import CardIndicador from '../../components/ui/CardIndicador.jsx'
+import CartaoFundo from '../../components/ui/CartaoFundo.jsx'
 import Badge from '../../components/ui/Badge.jsx'
+import Icone from '../../components/ui/Icone.jsx'
+import Modal from '../../components/ui/Modal.jsx'
 import Tabela from '../../components/ui/Tabela.jsx'
 import GraficoLinha from '../../components/graficos/GraficoLinha.jsx'
 import GraficoBarra from '../../components/graficos/GraficoBarra.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio, AvisoSuprimido } from '../../components/ui/Estados.jsx'
 import { usePainel } from '../../hooks/usePainel.js'
-import { moeda, competenciaCurta, numero } from '../../lib/formato.js'
+import { moeda, percentual, competenciaCurta, numero } from '../../lib/formato.js'
 import { rotuloCompetencia } from '../../lib/periodos.js'
 import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.js'
 
 /* ============================================================================
-   PAINEL — o painel financeiro do condomínio ativo.
+   PAINEL — o painel financeiro do condomínio ativo (Etapa C).
    ----------------------------------------------------------------------------
    Tudo vem do banco (views agregadas + `fn_resumo`, que respeita a
    granularidade e o limiar do PAPEL). Nenhum valor é calculado a partir de
    dado de demonstração: quando a consulta volta vazia, o card fica vazio
    ("—") e a tela diz o que falta.
+
+   O PAINEL EM 3 LINHAS
+   --------------------
+   1. SALDO: o "Saldo total" (as contas na administradora + as aplicações), um card por
+      fundo (saldo final em destaque; saldo anterior, créditos e débitos no
+      detalhe) e o "A comprovar (caixa local)" — neutro em zero ("tudo
+      comprovado"), alerta acima de zero (com ÍCONE e texto, nunca só cor).
+   2. MÊS: Receitas ordinárias, Despesas ordinárias, Despesas locais (parte
+      das despesas ordinárias) e o Resultado ordinário — e, ao lado, a
+      "Variação do saldo no mês", detalhada em resultado ordinário, resultado
+      extraordinário e movimentações entre contas (neutras).
+   3. GRÁFICOS: a evolução do saldo total e as despesas por categoria — este
+      último só para quem passa no gate de granularidade; para quem não passa,
+      o aviso de acesso restrito (sem dado).
    ========================================================================== */
 
 /* O componente de dados recebe o painel ja carregado (props), para que o
@@ -38,19 +55,26 @@ function ConteudoDashboard({
   condominioId,
   condominio,
   competencia,
-  evolucao = [],
-  composicao = [],
   totais = {},
-  saldoAcumulado = null,
-  saldoDisponivel = false,
   suprimidoNoMes = false,
   cobertura = [],
   pendencias = [],
   conciliacoes = [],
+  saldos = { fundos: [], total: null },
+  aplicacoes = { ativas: [], desatualizadas: [], semPosicao: [] },
+  saldoTotal = { administradora: null, aplicacoes: null, total: null },
+  variacao = {},
+  fundoReserva = null,
+  caixaLocal = null,
+  categorias = [],
+  evolucaoSaldo = [],
+  acessoRubricas = false,
   carregando = false,
   erro = null,
   carregar,
 }) {
+  const [composicaoAberta, setComposicaoAberta] = useState(false)
+
   const pendenciasAbertas = useMemo(
     () => (pendencias || []).filter((p) => p.status === 'aberta' || p.status === 'em_analise'),
     [pendencias],
@@ -78,6 +102,24 @@ function ConteudoDashboard({
     ? competenciaCurta(`${competencia.ano}-${String(competencia.mes).padStart(2, '0')}`)
     : null
 
+  // --- os numeros do mes ---------------------------------------------
+  const contaCondominio = (saldos.fundos || []).find((f) => f.fundo_codigo === 'CC')
+  const receitasOrdinarias = contaCondominio ? Number(contaCondominio.creditos || 0) : null
+  const despesasOrdinarias = contaCondominio ? Number(contaCondominio.debitos || 0) : null
+  const despesasLocais = caixaLocal ? Number(caixaLocal.debitos_despesas || 0) : null
+  const percentualDespesasLocais =
+    despesasLocais !== null && despesasOrdinarias
+      ? (despesasLocais / despesasOrdinarias) * 100
+      : null
+
+  const aplicacaoDoFundo = useMemo(() => {
+    if (!fundoReserva) return null
+    const vinculadas = (aplicacoes.ativas || [])
+      .concat(aplicacoes.desatualizadas || [], aplicacoes.semPosicao || [])
+      .filter((a) => a.fundo_origem_id === fundoReserva.fundo?.fundo_id)
+    return vinculadas[0] || null
+  }, [fundoReserva, aplicacoes])
+
   if (!condominioId) {
     return (
       <EstadoVazio
@@ -89,7 +131,10 @@ function ConteudoDashboard({
   if (carregando) return <EstadoCarregando mensagem="Carregando o painel..." />
   if (erro) return <EstadoErro mensagem={erro} aoTentarNovamente={carregar} />
 
-  const semDados = !totais.creditos && !totais.debitos && !(evolucao || []).length
+  const semDados =
+    !(saldos.fundos || []).length &&
+    !(evolucaoSaldo || []).length &&
+    !(categorias || []).length
   const situacaoCompetencia = conciliacoes.find((c) => c.situacao_competencia)?.situacao_competencia
 
   return (
@@ -107,91 +152,132 @@ function ConteudoDashboard({
             {SITUACAO_COMPETENCIA[situacaoCompetencia]?.rotulo || situacaoCompetencia}
           </Badge>
         ) : !temConciliacoes ? (
-          <Badge variante="neutro">sem conciliacao</Badge>
+          <Badge variante="neutro">sem conciliação</Badge>
         ) : conciliado ? (
           <Badge variante="sucesso">conciliado</Badge>
         ) : (
-          <Badge variante="provisorio">provisorio</Badge>
+          <Badge variante="provisorio">provisório</Badge>
         )}
       </header>
 
       {semDados ? (
         <EstadoVazio
           titulo="Sem movimento no periodo"
-          descricao="Nao ha lancamentos importados para esta competencia."
+          descricao="Não há dados importados para esta competência."
         />
       ) : (
         <>
-          <div className="indicadores">
+          {/* ============ LINHA 1 — SALDO ============ */}
+          <section className="linha linha--saldo" aria-label="Saldo">
             <CardIndicador
-              rotulo="Saldo acumulado"
-              valor={saldoDisponivel ? saldoAcumulado : null}
+              rotulo="Saldo total"
+              valor={saldoTotal.total}
               periodo={periodoCurto}
               observacao={
-                saldoDisponivel
-                  ? 'acumulado ate a competencia'
-                  : 'visibilidade restrita ao nivel de rubrica'
+                saldoTotal.administradora === null
+                  ? 'sem saldo carregado'
+                  : `${moeda(saldoTotal.administradora)} nas contas da administradora${
+                      saldoTotal.aplicacoes !== null
+                        ? ` + ${moeda(saldoTotal.aplicacoes)} em aplicacoes`
+                        : ''
+                    }`
+              }
+              aoClicar={() => setComposicaoAberta(true)}
+            />
+
+            {(saldos.fundos || []).map((fundo) => {
+              const eFundoDeReserva = fundo.fundo_codigo === 'FR'
+              const aplicacao = eFundoDeReserva ? aplicacaoDoFundo : null
+              return (
+                <CartaoFundo
+                  key={fundo.fundo_id || fundo.fundo_codigo}
+                  fundo={fundo}
+                  aplicacao={aplicacao}
+                  total={
+                    eFundoDeReserva && fundoReserva && fundoReserva.total !== null
+                      ? fundoReserva.total
+                      : null
+                  }
+                />
+              )
+            })}
+
+            <CartaoAComprovar caixaLocal={caixaLocal} periodo={periodoCurto} />
+          </section>
+
+          {/* O alerta das aplicações desatualizadas (fora do card, para nao
+              competir com o numero). */}
+          {(aplicacoes.desatualizadas || []).length || (aplicacoes.semPosicao || []).length ? (
+            <AvisoAplicacoes aplicacoes={aplicacoes} />
+          ) : null}
+
+          {/* ============ LINHA 2 — MES ============ */}
+          <section className="linha linha--mes" aria-label="Movimento do mes">
+            <CardIndicador
+              rotulo="Receitas ordinárias"
+              valor={receitasOrdinarias}
+              periodo={periodoCurto}
+            />
+            <CardIndicador
+              rotulo="Despesas ordinárias"
+              valor={despesasOrdinarias}
+              periodo={periodoCurto}
+            />
+            <CardIndicador
+              rotulo="Despesas locais"
+              valor={despesasLocais}
+              periodo={periodoCurto}
+              observacao={
+                percentualDespesasLocais !== null
+                  ? `${percentual(percentualDespesasLocais)} das despesas ordinarias`
+                  : 'parte das despesas do mes'
               }
             />
             <CardIndicador
-              rotulo="Receitas"
-              valor={totais.creditos}
-              periodo={periodoCurto}
-              suprimido={totais.suprimido}
-            />
-            <CardIndicador
-              rotulo="Despesas"
-              valor={totais.debitos}
-              periodo={periodoCurto}
-              suprimido={totais.suprimido}
-            />
-            <CardIndicador
-              rotulo="Resultado do mes"
-              valor={totais.resultado}
-              periodo={periodoCurto}
-              suprimido={totais.suprimido}
-              provisorio={!conciliado}
-            />
-            <CardIndicador
-              rotulo="Lancamentos"
-              valor={totais.qtdLancamentos}
-              formato="inteiro"
+              rotulo="Resultado ordinário"
+              valor={variacao.ordinario}
               periodo={periodoCurto}
             />
-            <CardIndicador
-              rotulo="Transferencias internas"
-              valor={totais.transferenciasPendentes}
-              periodo={periodoCurto}
-              observacao={
-                totais.transferenciasConfirmadas !== null &&
-                totais.transferenciasConfirmadas !== undefined
-                  ? `${moeda(totais.transferenciasConfirmadas)} confirmadas`
-                  : undefined
-              }
-            />
-          </div>
+            <CartaoVariacao variacao={variacao} periodo={periodoCurto} />
+          </section>
 
           {totais.suprimido || suprimidoNoMes ? <AvisoSuprimido /> : null}
 
+          {/* ============ LINHA 3 — GRAFICOS ============ */}
           <div className="painel__grade">
-            <Card titulo="Evolucao mensal" subtitulo="Resultado do periodo por competencia">
-              <GraficoLinha
-                series={evolucao
-                  .filter((e) => e.competencia)
-                  .map((e) => ({ competencia: e.competencia, valor: e.valor }))}
-                rotulo="Resultado por competencia"
-              />
-            </Card>
-
-            <Card titulo="Composicao de despesas" subtitulo="Maiores fundos da competencia">
-              {composicao.length ? (
-                <GraficoBarra series={composicao} rotulo="Despesas por fundo" />
+            <Card
+              titulo="Evolução do saldo total"
+              subtitulo="Contas na administradora e aplicações, mês a mês"
+            >
+              {evolucaoSaldo.length ? (
+                <GraficoLinha
+                  series={evolucaoSaldo.map((e) => ({
+                    competencia: competenciaCurta(`${e.ano}-${String(e.mes).padStart(2, '0')}`),
+                    valor: e.total,
+                  }))}
+                  rotulo="Saldo total por competência"
+                />
               ) : (
-                <EstadoVazio titulo="Sem despesas na competencia" />
+                <EstadoVazio titulo="Sem serie de saldos" />
               )}
             </Card>
 
-            <Card titulo="Situacao das conciliacoes" subtitulo="Por fundo">
+            <Card titulo="Despesas por categoria" subtitulo="Composicao do balancete">
+              {acessoRubricas ? (
+                categorias.length ? (
+                  <GraficoBarra series={categorias} rotulo="Despesas por categoria" />
+                ) : (
+                  <EstadoVazio titulo="Sem despesas na competencia" />
+                )
+              ) : (
+                <AvisoAcessoRestrito />
+              )}
+            </Card>
+
+            <Card
+              titulo="Situacao das conciliacoes"
+              subtitulo="Por fundo"
+            >
               <Tabela
                 colunas={[
                   { chave: 'fundo_nome', rotulo: 'Fundo' },
@@ -225,7 +311,7 @@ function ConteudoDashboard({
               titulo="Alertas"
               subtitulo={
                 conciliacoesDivergentes.length || semFonte.length
-                  ? `${conciliacoesDivergentes.length} divergencia(s) e ${semFonte.length} fundo(s) sem fonte`
+                  ? `${conciliacoesDivergentes.length} divergência(s) e ${semFonte.length} fundo(s) sem fonte`
                   : 'Nenhum alerta de conciliacao'
               }
             >
@@ -271,7 +357,7 @@ function ConteudoDashboard({
                   linhas={pendenciasAbertas}
                 />
               ) : (
-                <EstadoVazio titulo="Nenhuma pendencia em aberto" />
+                <EstadoVazio titulo="Nenhuma pendência em aberto" />
               )}
               {cobertura?.length ? (
                 <ul className="cobertura">
@@ -291,6 +377,165 @@ function ConteudoDashboard({
           </div>
         </>
       )}
+
+      <Modal
+        aberto={composicaoAberta}
+        titulo="Composicao do saldo total"
+        aoFechar={() => setComposicaoAberta(false)}
+      >
+        <ul className="composicao">
+          {(saldos.fundos || []).map((f) => (
+            <li key={`c-${f.fundo_id}`} className="composicao__item">
+              <span>{f.fundo_nome}</span>
+              <span className="num">{moeda(f.saldo_final)}</span>
+            </li>
+          ))}
+          <li className="composicao__item composicao__item--total">
+            <span>Contas na administradora (confere com o balancete)</span>
+            <span className="num">{moeda(saldoTotal.administradora)}</span>
+          </li>
+          <li className="composicao__item composicao__item--total">
+            <span>Aplicações (extrato do síndico)</span>
+            <span className="num">{moeda(saldoTotal.aplicacoes)}</span>
+          </li>
+          <li className="composicao__item composicao__item--total">
+            <span>Saldo total</span>
+            <span className="num">{moeda(saldoTotal.total)}</span>
+          </li>
+        </ul>
+        <p className="vazio__texto vazio__texto--suave">
+          A linha 'SALDO FINAL' do balancete é usada como COMPARAÇÃO das contas
+          da administradora — nunca é somada junto com os fundos.
+        </p>
+      </Modal>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+   O "A COMPROVAR" (caixa local)
+   ---------------------------------------------------------------------------
+   Zero = NEUTRO, com "tudo comprovado". Acima de zero = ALERTA, com ÍCONE e
+   TEXTO (nunca só cor) e a idade do adiantamento em aberto mais antigo.
+   ------------------------------------------------------------------------ */
+function CartaoAComprovar({ caixaLocal, periodo }) {
+  const valor = caixaLocal ? Number(caixaLocal.a_comprovar || 0) : null
+  const emAberto = valor !== null && valor > 0
+  const meses = caixaLocal?.idade_adiantamento_meses
+  const dias = caixaLocal?.idade_adiantamento_dias
+
+  return (
+    <article className={`indicador ${emAberto ? 'indicador--alerta' : 'indicador--neutro'}`}>
+      <p className="rotulo">A comprovar (caixa local)</p>
+      <p className="indicador__valor num">{caixaLocal ? moeda(valor) : '—'}</p>
+      <p className="indicador__aviso">
+        {emAberto ? (
+          <>
+            <Icone nome="alerta" tamanho={16} />
+            <span>
+              {meses ? `${numero(meses)} mes(es) em aberto` : 'adiantamento em aberto'}
+              {dias ? ` (${numero(dias)} dias)` : ''}
+            </span>
+          </>
+        ) : (
+          <>
+            <Icone nome="check" tamanho={16} />
+            <span>{caixaLocal ? 'tudo comprovado' : 'sem dados do caixa local'}</span>
+          </>
+        )}
+      </p>
+      {periodo ? <p className="indicador__periodo">{periodo}</p> : null}
+    </article>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+   A "VARIACAO DO SALDO NO MES"
+   ---------------------------------------------------------------------------
+   A variacao das contas da administradora = resultado ordinario + resultado
+   extraordinário + movimentações entre contas (neutras). As movimentações são
+   o dinheiro que mudou de lugar dentro do condomínio (a saída para a conta
+   de investimento e a volta): não são receita nem despesa.
+   ------------------------------------------------------------------------ */
+function CartaoVariacao({ variacao, periodo }) {
+  return (
+    <article className="indicador indicador--variacao">
+      <p className="rotulo">Variação do saldo no mês</p>
+      <p className="indicador__valor num">{moeda(variacao?.variacao)}</p>
+      <dl className="indicador__detalhe">
+        <div>
+          <dt>Resultado ordinário</dt>
+          <dd className="num">{moeda(variacao?.ordinario)}</dd>
+        </div>
+        <div>
+          <dt>Resultado extraordinário</dt>
+          <dd className="num">{moeda(variacao?.extraordinario)}</dd>
+        </div>
+        <div>
+          <dt>Movimentações entre contas</dt>
+          <dd className="num">{moeda(variacao?.movimentacoes)}</dd>
+        </div>
+      </dl>
+      {periodo ? <p className="indicador__periodo">{periodo}</p> : null}
+    </article>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+   O AVISO DAS APLICACOES
+   ---------------------------------------------------------------------------
+   A posição desatualizada (o extrato da conta de investimento não chegou no
+   mês) NÃO entra no saldo total: ela aparece separada, com o alerta e a
+   pendência de auditoria ("sem extrato desde AAAA-MM" e quantos meses estão
+   em atraso).
+   ------------------------------------------------------------------------ */
+function AvisoAplicacoes({ aplicacoes }) {
+  const linhas = []
+  for (const a of aplicacoes.desatualizadas || []) {
+    linhas.push({
+      aplicacao: a,
+      texto: `sem extrato desde ${competenciaCurta(
+        `${a.competencia_posicao_ano}-${String(a.competencia_posicao_mes || 0).padStart(2, '0')}`,
+      )}`,
+      meses: a.meses_atraso,
+    })
+  }
+  for (const a of aplicacoes.semPosicao || []) {
+    linhas.push({
+      aplicacao: a,
+      texto: 'sem extrato recebido até agora',
+      meses: null,
+    })
+  }
+  if (!linhas.length) return null
+
+  return (
+    <div className="aviso" role="status">
+      <Icone nome="alerta" tamanho={18} />
+      <ul className="aviso__lista">
+        {linhas.map(({ aplicacao, texto, meses }) => (
+          <li key={aplicacao.aplicacao_id}>
+            <strong>{aplicacao.aplicacao_nome}</strong>: {texto}
+            {meses ? ` — ${numero(meses)} mes(es) em atraso` : ''}. A posicao
+            NAO entra no saldo total deste mes.
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/* O aviso de acesso restrito: o grafico de categorias so existe para quem
+   tem granularidade rubrica. Quem não tem vê o aviso — e NENHUM dado. */
+function AvisoAcessoRestrito() {
+  return (
+    <div className="aviso aviso--restrito" role="status">
+      <Icone nome="controle" tamanho={18} />
+      <p>
+        <strong>Acesso restrito.</strong> A composição por categoria exige
+        granularidade por rubrica, que o seu papel nao tem. O grafico nao e'
+        exibido.
+      </p>
     </div>
   )
 }

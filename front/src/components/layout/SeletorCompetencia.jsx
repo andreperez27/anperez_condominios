@@ -5,7 +5,7 @@ import { competenciaCurta } from '../../lib/formato.js'
  * Seletor de COMPETENCIA (AAAA-MM). O valor e' o `uuid` da competencia — o
  * identificador que o banco usa —; o rotulo e' o periodo, para o usuario.
  */
-export default function SeletorCompetencia({ competencias = [], ativo, aoMudar, rotulo = 'Competencia' }) {
+export default function SeletorCompetencia({ competencias = [], ativo, aoMudar, rotulo = 'Competência' }) {
   const opcoes = (competencias || [])
     .slice()
     .sort((a, b) => (a.ano === b.ano ? b.mes - a.mes : b.ano - a.ano))

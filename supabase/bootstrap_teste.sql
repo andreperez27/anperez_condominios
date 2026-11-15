@@ -163,33 +163,39 @@ begin
     update public.fundos set nome = 'Manutenção de Pintura', ativo = true where condominio_id = v_cond and codigo = 'PINT';
     update public.fundos set nome = 'Salão de Festas',       ativo = true where condominio_id = v_cond and codigo = 'SAL';
 
-    -- Os demais fundos que o seed traz ficam COMO INATIVOS (não são apagados:
-    -- o histórico pode referenciá-los).
-    --   PA  — PORTA AUTOMÁTICA: o portão eletrônico não faz parte do
-    --         escopo deste ambiente de teste.
-    --   APL — APLICAÇÃO FINANCEIRA: não tem linha no RESUMO FINANCEIRO do
-    --         balancete (que tem 5 fundos), então não entra no saldo total.
+    -- O PORTA AUTOMÁTICA fica COMO INATIVO (não é apagado: o histórico pode
+    -- referenciá-lo). O portão eletrônico não faz parte do escopo deste
+    -- ambiente de teste.
     update public.fundos
        set ativo = false
      where condominio_id = v_cond
-       and codigo in ('PA', 'APL');
+       and codigo = 'PA';
 
-    -- A RUBRICA DE RENDIMENTO DA APLICAÇÃO tem de ficar num fundo ATIVO.
-    -- A rubrica `RENDIMENTO_APLICACAO` (receita) tinha como fundo padrão o
-    -- fundo APLICAÇÃO FINANCEIRA — que acabou de ficar inativo. Uma rubrica
-    -- apontando para um fundo inativo quebraria a classificação por fundo (o
-    -- fundo do lançamento é um dos 5 ativos). O rendimento da aplicação é
-    -- creditado na CONTA CONDOMÍNIO (a conta 1026 REND.APLIC.FINANC já
-    -- aponta para o fundo CC), então a rubrica passa a ter o mesmo fundo.
+    -- A APLICAÇÃO FINANCEIRA (o dinheiro do Fundo de Reserva guardado FORA da
+    -- administradora, na conta de investimento administrada pelo síndico) volta a ser
+    -- ATIVA e fica LIGADA ao seu fundo de origem (o Fundo de Reserva).
+    --
+    -- Ela NÃO entra no saldo do balancete: a soma dos 5 fundos da administradora
+    -- continua igual à linha 'SALDO FINAL'. No painel, ela aparece SEPARADA
+    -- ("Aplicações") e o "Fundo de Reserva total" é a conta da administradora + ela.
+    update public.fundos f
+       set nome             = 'Aplicação Financeira',
+           ativo            = true,
+           fundo_origem_id  = (
+                   select id from public.fundos
+                    where condominio_id = v_cond and codigo = 'FR')
+     where f.condominio_id = v_cond
+       and f.codigo = 'APL';
+
+    -- A RUBRICA DE RENDIMENTO DA APLICAÇÃO volta para o fundo da aplicação
+    -- (é o rendimento DO INVESTIMENTO, não da conta corrente): o rendimento
+    -- fica dentro da aplicação, e a aplicação é a conta do recurso.
     update public.rubricas r
        set fundo_padrao = (
                select id from public.fundos
-                where condominio_id = v_cond and codigo = 'CC')
+                where condominio_id = v_cond and codigo = 'APL')
      where r.condominio_id = v_cond
-       and r.codigo = 'RENDIMENTO_APLICACAO'
-       and exists (
-               select 1 from public.fundos f
-                where f.id = r.fundo_padrao and f.ativo = false);
+       and r.codigo = 'RENDIMENTO_APLICACAO';
 
     -- REGRA DE NEGÓCIO (verificada, não apenas documentada): a rubrica
     -- CAIXA_LOCAL / conta 1723 não pode ter fundo próprio.
@@ -296,6 +302,33 @@ begin
     on conflict (condominio_id, papel) do nothing;
 end
 $bloco$;
+
+-- ---------------------------------------------------------------------------
+-- 4b. CATÁLOGO DE DOCUMENTOS ESPERADOS (por condomínio)
+-- ---------------------------------------------------------------------------
+-- São LINHAS de um catálogo (configuração), não valores fixos no código: um
+-- tipo novo é uma linha nova, sem migration. O checklist de "Pendências e
+-- cobertura" cruza este catálogo com os arquivos que existem em
+-- `fontes_importacao` — o que não chegou aparece como "não recebido".
+--
+--   • `extrato_aplicacao` é o extrato da conta de investimento do Fundo de
+--     Reserva (administrada pelo síndico): não aparece no extrato nem no
+--     balancete da administradora, então a falta dele é PENDÊNCIA DE AUDITORIA.
+insert into public.config_documentos_esperados (
+    condominio_id, tipo, nome, fonte, layouts_aceitos, ordem, pendencia_auditor
+)
+values
+    ('11111111-1111-1111-1111-111111111111', 'extrato',           'Extrato da conta corrente',        'extrato',    array['extrato_v1','extrato_v2','extrato_v3','extrato_xlsx_v1'], 10, false),
+    ('11111111-1111-1111-1111-111111111111', 'balancete',         'Balancete mensal',                  'balancete',  array['balancete_v1'],                                   20, false),
+    ('11111111-1111-1111-1111-111111111111', 'despesas_locais',   'Conta de despesas locais',          'caixa_local',array['caixa_local_v1'],                                 30, false),
+    ('11111111-1111-1111-1111-111111111111', 'extrato_aplicacao', 'Extrato da conta de investimento',  'extrato',    array['extrato_aplicacao_v1'],                             40, true)
+on conflict (condominio_id, tipo) do update
+    set nome             = excluded.nome,
+        fonte            = excluded.fonte,
+        layouts_aceitos   = excluded.layouts_aceitos,
+        ordem             = excluded.ordem,
+        pendencia_auditor = excluded.pendencia_auditor,
+        ativo             = true;
 
 -- ---------------------------------------------------------------------------
 -- 5. USUÁRIOS DE TESTE — vínculo por e-mail

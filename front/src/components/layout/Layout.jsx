@@ -70,14 +70,18 @@ export default function Layout() {
 
         <main className="app__conteudo">
           <div className="app__filtros">
-            <SeletorCondominio
-              condominios={condominios}
-              ativo={condominioAtivo}
-              aoMudar={(id) => {
-                setCondominioAtivo(id)
-                setMenuAberto(false)
-              }}
-            />
+            {/* Com UM so condominio nao ha o que escolher: o seletor some
+                (o nome ja esta no cabecalho). */}
+            {condominios.length > 1 ? (
+              <SeletorCondominio
+                condominios={condominios}
+                ativo={condominioAtivo}
+                aoMudar={(id) => {
+                  setCondominioAtivo(id)
+                  setMenuAberto(false)
+                }}
+              />
+            ) : null}
             <SeletorCompetencia
               competencias={competencias}
               ativo={competenciaAtiva}

@@ -46,7 +46,9 @@ $Testes = @(
     '20_inicializacao_visibilidade.test.sql',
     # Etapa B (15/11/2026): saldo por fundo, composicao do balancete e
     # caixa local (a fixture ficticia entra na transacao do teste)
-    '21_saldos_caixa_local.test.sql'
+    '21_saldos_caixa_local.test.sql',
+    # Etapa C (15/11/2026): aplicacoes financeiras e cobertura de documentos
+    '22_aplicacoes_cobertura.test.sql'
 )
 
 # Verificacoes AUTOCONTIDAS (SQL puro, sem pgtap, sem usuario, sem dado).
@@ -136,7 +138,11 @@ $MigrationsIdempotentes = @(
     # Etapa B (15/11/2026)
     '20261115003100_fase0_saldos_fundos_competencia.sql',
     '20261115003200_fase0_caixa_local.sql',
-    '20261115003300_fase0_composicao_balancete.sql'
+    '20261115003300_fase0_composicao_balancete.sql',
+    # Etapa C (15/11/2026)
+    '20261115003400_fase0_fundo_origem_aplicacao.sql',
+    '20261115003500_fase0_aplicacao_financeira.sql',
+    '20261115003600_fase0_documentos_competencia.sql'
 )
 
 # Snapshot textual de TUDO que vive no schema public (definicoes + grants).

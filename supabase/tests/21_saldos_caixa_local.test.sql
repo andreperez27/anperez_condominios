@@ -83,7 +83,7 @@ select extensions.is(
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
       where escopo = 'total' and ano = 2026 and mes = 10),
-    86700.00,
+    80300.00,
     'S7 (2026-10) o saldo total = a linha SALDO FINAL do resumo do balancete');
 
 -- A INVARIANTE pedida: nos tres meses, a soma dos 5 fundos bate com a linha
@@ -208,7 +208,8 @@ select extensions.is(
     'C2 debitos da Conta Condominio = total de despesas ordinarias (nos 3 meses)');
 
 -- Total de receitas extraordinarias = soma dos creditos dos 4 fundos que nao
--- sao a Conta Condominio.
+-- sao a Conta Condominio, MENOS os resgates da aplicacao (o dinheiro que
+-- VOLTA da conta de investimento e' mudanca de lugar, nao e' receita).
 select extensions.is(
     (select count(*)::int
        from (select ano, mes,
@@ -219,16 +220,21 @@ select extensions.is(
                     (select coalesce(sum(valor), 0)
                        from public.balancete_composicao b
                       where b.secao = 'receitas_extraordinarias'
-                        and b.ano = c.ano and b.mes = c.mes) as receitas_extra
+                        and b.ano = c.ano and b.mes = c.mes) as receitas_extra,
+                    (select coalesce(sum(a.resgates), 0)
+                       from public.aplicacao_financeira_competencia a
+                       join public.competencias c2 on c2.id = a.competencia_id
+                      where c2.ano = c.ano and c2.mes = c.mes) as resgates
                   from public.competencias c
                  where c.condominio_id = '11111111-1111-1111-1111-111111111111'
                    and c.mes in (8, 9, 10)) x
-      where creditos_4 <> receitas_extra),
+      where creditos_4 - resgates <> receitas_extra),
     0,
-    'C3 total de receitas extraordinarias = creditos dos 4 fundos (nao CC)');
+    'C3 receitas extraordinarias = creditos dos 4 fundos MENOS os resgates da aplicacao');
 
 -- Total de despesas extraordinarias = soma dos debitos dos 4 fundos que nao
--- sao a Conta Condominio.
+-- sao a Conta Condominio, MENOS os aportes para a aplicacao (o dinheiro que
+-- SAI para a conta de investimento e' mudanca de lugar, nao e' despesa).
 select extensions.is(
     (select count(*)::int
        from (select ano, mes,
@@ -239,13 +245,17 @@ select extensions.is(
                     (select coalesce(sum(valor), 0)
                        from public.balancete_composicao b
                       where b.secao = 'despesas_extraordinarias'
-                        and b.ano = c.ano and b.mes = c.mes) as despesas_extra
+                        and b.ano = c.ano and b.mes = c.mes) as despesas_extra,
+                    (select coalesce(sum(a.aportes), 0)
+                       from public.aplicacao_financeira_competencia a
+                       join public.competencias c2 on c2.id = a.competencia_id
+                      where c2.ano = c.ano and c2.mes = c.mes) as aportes
                   from public.competencias c
                  where c.condominio_id = '11111111-1111-1111-1111-111111111111'
                    and c.mes in (8, 9, 10)) x
-      where debitos_4 <> despesas_extra),
+      where debitos_4 - aportes <> despesas_extra),
     0,
-    'C4 total de despesas extraordinarias = debitos dos 4 fundos (nao CC)');
+    'C4 despesas extraordinarias = debitos dos 4 fundos MENOS os aportes da aplicacao');
 
 -- A categoria 'CAIXA LOCAL' das despesas ordinarias = os debitos do caixa
 -- local do mes (as despesas locais SAO PARTE das despesas do mes).
@@ -367,8 +377,8 @@ select public.test_set_usuario('auditor@condA.test');
 
 select extensions.is(
     (select count(*)::int from public.v_balancete_composicao),
-    48,
-    'A6 o auditor ve a composicao por categoria (48 linhas: 3 meses x 16)');
+    47,
+    'A6 o auditor ve a composicao por categoria (47 linhas: 16 + 16 + 15)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia),

@@ -2639,3 +2639,145 @@ nenhum `db push`, nenhum `migration repair`, nenhum deploy. O Gate C continua
    hospedado.
 4. **`T-PENDENTE-01`** — validar a convencao de sinal do caixa local com o
    primeiro mes real que tenha adiantamento.
+
+---
+
+## Etapa 21 — ETAPA C: TELAS INICIAIS (DASHBOARD, MENU E COBERTURA) (15/11/2026)
+
+### 1. O que foi feito
+
+| Arquivo | O que e' |
+|---|---|
+| `supabase/migrations/20261115003400_fase0_fundo_origem_aplicacao.sql` | A coluna `fundos.fundo_origem_id`: a aplicacao financeira passa a ter o FUNDO DE ORIGEM (o Fundo de Reserva). Outras aplicacoes no futuro = outra linha em `fundos` (sem migration). |
+| `supabase/migrations/20261115003500_fase0_aplicacao_financeira.sql` | A tabela `aplicacao_financeira_competencia` (espelho do extrato da aplicacao) + a view `v_saldos_aplicacoes` + o filtro de natureza na `v_saldos_fundos_competencia`. |
+| `supabase/migrations/20261115003600_fase0_documentos_competencia.sql` | O catalogo `config_documentos_esperados` + a view `v_documentos_competencia` (o checklist dos 4 documentos por mes). |
+| `supabase/tests/22_aplicacoes_cobertura.test.sql` | 35 assercoes (aplicacoes, transferencias neutras, cobertura, isolamento, grants). |
+| `supabase/fixtures/ambiente_teste.sql` | Reescrita: 4 competencias, as aplicacoes, a transferencia do Fundo de Reserva para a conta de investimento e a entrada que volta dela, o 4o documento por competencia e uma aplicacao que NUNCA recebeu extrato. |
+| `supabase/seed.sql` | A ligacao APL -> FR (a configuracao do condominio). |
+| `supabase/bootstrap_teste.sql` | A APL volta a ser ATIVA e ligada ao FR; a rubrica de rendimento volta para a APL; o catalogo de documentos esperados entra no bootstrap. |
+| `front/src/lib/painel.js` | As regras do painel: saldo total (administradora + aplicacoes), total de um recurso (administradora + aplicacao vinculada), variacao do mes (ordinario + extraordinario + movimentacoes), despesas por categoria, evolucao do saldo. |
+| `front/src/features/painel/Dashboard.jsx` | O Dashboard em 3 linhas. |
+| `front/src/features/pendencias/PendenciasCobertura.jsx` | A tela nova do checklist dos documentos. |
+| `front/src/components/ui/CartaoFundo.jsx` | O cartao de um fundo (saldo final + anterior/creditos/debitos + a aplicacao vinculada). |
+| `front/src/lib/rotas.js`, `App.jsx`, `Layout.jsx`, `context/SessaoContexto.jsx` | Menu com 3 modulos; o seletor de condominio some quando ha so um; o seletor de competencia lista so as que tem dado. |
+| `front/src/styles/painel.css` | O layout responsivo (os cartoes empilham no celular). |
+| `front/tests/painel_etapa_c.test.js`, `front/tests/dashboard_etapa_c.test.jsx` | 23 testes novos (as regras do painel e a tela). |
+
+### 2. A CORRECAO DE ESCOPO — as aplicacoes financeiras
+
+**O fato novo:** o Fundo de Reserva esta dividido em DUAS contas: a conta do
+fundo na administradora e uma conta de investimento no BTG, administrada pelo sindico.
+O BTG nao aparece no extrato nem no balancete da administradora. A saida de
+out/2026 do Fundo de Reserva (conta 3500, "TRANSFERENCIA PARA CONTA
+INVESTIMENTO") e' TRANSFERENCIA, nao despesa; e a entrada "TRANSFERENCIA DA
+CONTA APLICACAO ..." na Manutencao de Pintura e' o dinheiro que volta da
+aplicacao (o balancete a trata como outras receitas). As duas sao
+movimentacoes entre contas do condominio: **neutras para o patrimonio**.
+
+**O que mudou no modelo:**
+- a APL (que a Etapa A tinha inativado) volta a ser ATIVA e ganha o
+  `fundo_origem_id` = Fundo de Reserva; a rubrica de rendimento volta para a
+  APL (e' o rendimento DO INVESTIMENTO);
+- a nova tabela `aplicacao_financeira_competencia` espelha o EXTRATO da
+  aplicacao: `saldo_anterior`, `aportes`, `rendimentos`, `resgates`,
+  `impostos_tarifas` (IR, IOF e tarifas) e `saldo_final` — com CHECK de
+  fechamento (o banco recusa a linha que nao fecha, espelhando o caixa local);
+- **so existe linha da competencia cujo extrato CHEGOU**: competencia sem
+  extrato nao tem linha (posicao desconhecida, nunca zero);
+- a view `v_saldos_aplicacoes` devolve, para cada competencia, a ULTIMA
+  posicao disponivel (com a competencia dela e quantos meses estao em
+  atraso) e o indicador `desatualizada`. Uma posicao desatualizada NUNCA
+  entra no saldo total como se fosse do mes: aparece separada, com alerta.
+
+**As regras de calculo (novas):**
+- "Fundo de Reserva total" = a conta do fundo na administradora + a aplicacao
+  vinculada (R$ 8.300,00 + R$ 4.255,00 = R$ 12.555,00 em out/2026);
+- "Saldo total" = as contas na administradora + as aplicacoes, **SEPARADOS** no card
+  (R$ 80.300,00 + R$ 4.255,00 = R$ 84.555,00) — porque so as contas da
+  administradora conferem com o balancete;
+- a invariante se mantem: a soma dos 5 fundos da administradora = a linha 'SALDO
+  FINAL' do balancete (comparacao, nunca soma);
+- a variacao do mes nas contas da administradora = resultado ordinario + resultado
+  extraordinario + movimentacoes entre contas (neutras):
+  R$ 6.300,00 + (-R$ 1.400,00) + (-R$ 3.800,00) = R$ 1.100,00.
+  As receitas/despesas extraordinarias sao os valores dos 4 fundos MENOS os
+  resgates/aportes da aplicacao (a transferencia nao e' receita nem despesa).
+
+### 3. A COBERTURA DOS DOCUMENTOS
+
+O catalogo `config_documentos_esperados` e' a lista, POR CONDOMINIO, dos
+documentos esperados — cada tipo e' uma LINHA (um tipo novo nao exige
+migration). A view `v_documentos_competencia` cruza o catalogo com as
+competencias e faz LEFT JOIN com `fontes_importacao`: o documento que nao
+chegou aparece como "nao recebido" (nenhum status inventado), com tres
+estados — `recebido`, `recebido_nao_importado` e `nao_recebido`.
+
+Os 4 documentos: extrato da conta corrente, balancete mensal, conta de
+despesas locais e **extrato da conta de investimento** (a falta deste e'
+**pendencia de auditoria**: ele nao aparece no extrato nem no balancete da
+administradora — so o sindico tem).
+
+O leitor ve SO O STATUS: a data de recebimento e a origem do arquivo ficam
+restritas ao papel nominal (auditor, sindico e conselho fiscal). O caminho do
+arquivo nunca e' exposto.
+
+### 4. O DASHBOARD EM 3 LINHAS
+
+1. **Saldo**: o "Saldo total" (as contas na administradora + as aplicacoes, com o
+   detalhe no proprio card e a composicao ao clicar), um cartao por fundo (o
+   saldo final em destaque; saldo anterior, creditos e debitos no detalhe; e
+   a aplicacao vinculada, quando existe) e o "A comprovar (caixa local)" —
+   **neutro** em zero ("tudo comprovado"), **alerta** acima de zero (com
+   ICONE e TEXTO — nunca so cor — e a idade do adiantamento em aberto mais
+   antigo).
+2. **Mes**: Receitas ordinarias (creditos da Conta Condominio), Despesas
+   ordinarias (debitos da Conta Condominio), Despesas locais (os debitos do
+   caixa local, com o % das despesas ordinarias) e o Resultado ordinario; ao
+   lado, a "Variacao do saldo no mes", detalhada em resultado ordinario,
+   resultado extraordinario e movimentacoes entre contas. O selo
+   "provisorio" continua.
+3. **Graficos**: a evolucao do saldo total (3 meses) e as despesas por
+   categoria (da composicao do balancete). Quem nao passa no gate de
+   granularidade ve o **aviso de acesso restrito**, sem nenhum dado.
+
+O resto: o seletor de condominio some quando ha so um; o seletor de
+competencia lista so as que tem dado (padrao: a mais recente); os rotulos
+visiveis passaram a ter acento; os cartoes de "Lancamentos" e "Transferencias
+internas" sairam do Dashboard (ficam na Conciliacao); o menu ficou com
+Dashboard, Conciliacao e Pendencias e cobertura (sem cadastro nem convites).
+
+### 5. Validacoes
+
+| Verificacao | Resultado |
+|---|---|
+| Bateria pgTAP (backend) | **524 verificacoes — BUILD OK** (era 489; **+35** do teste 22) |
+| Idempotencia das 3 migrations novas | OK (reaplicadas sem mudar o estado) |
+| Front `npm test` | **73/73** (era 50; **+23**) |
+| Front `npm run lint` | **0 erros** (1 aviso cosmético) |
+| Front `npm run build` | OK (com `404.html`) |
+| App no navegador — **auditor** | Saldo total R$ 84.555,00 (R$ 80.300,00 na administradora + R$ 4.255,00 em aplicacoes); 5 cartoes de fundo (o do FR mostra as DUAS contas: R$ 12.555,00); "A comprovar" neutro ("tudo comprovado"); grafico de categorias VISIVEL; menu com 3 modulos; seletor de condominio ausente (so ha um) |
+| App no navegador — **leitor** | Os MESMOS totais (o leitor ve os totais por fundo) e o **aviso de acesso restrito** no lugar do grafico de categorias; no checklist, so o STATUS dos documentos (sem data de recebimento) |
+| Responsivo | Validado em **390 px** (os cartoes empilham) e em 1440 px |
+| Codificacao | UTF-8 valido, sem BOM; `.ps1` em ASCII puro |
+
+### 6. Estado do repositorio
+
+**42 migrations** (39 + 3). HEAD local `fee0cdf` (Etapa B) + o commit da
+Etapa C (pendente). **NENHUMA OPERACAO REMOTA** — nenhum SQL remoto,
+nenhum bootstrap remoto, nenhum `db push`, nenhum `migration repair`,
+nenhum deploy. O Gate C continua **bloqueado**.
+
+### 7. Pendencias
+
+1. **O caminho versionado do catalogo** (rubricas, aliases, contas de
+   origem) — o seed nao roda no hospedado (Etapa 19). Agora inclui tambem o
+   vinculo da aplicacao com o fundo de origem e o catalogo de documentos
+   esperados.
+2. **`T-PENDENTE-01`** — a convencao de sinal do caixa local so pode ser
+   confirmada com o primeiro mes real que tenha adiantamento.
+3. **A pendencia de auditoria do extrato da conta de investimento** — a view
+   entrega o "sem extrato desde AAAA-MM" e os meses em atraso; a criacao da
+   linha em `pendencias` depende do importador (que ainda nao existe).
+4. **O grafico por categoria usa a composicao do balancete** (decisao da
+   Etapa C); os lancamentos ficam para quando o importador do extrato
+   existir.

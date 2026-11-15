@@ -1370,6 +1370,11 @@ begin
     delete from public.staging_transacoes;
     delete from public.staging_lancamentos;
     delete from public.importacoes;
+    -- As tabelas da Etapa B/C referenciam a fonte por FK: precisam sair
+    -- ANTES das `fontes_importacao`.
+    delete from public.balancete_composicao;
+    delete from public.aplicacao_financeira_competencia;
+    delete from public.caixa_local_competencia;
     delete from public.fontes_importacao;
     delete from public.status_competencia;
     delete from public.competencias;

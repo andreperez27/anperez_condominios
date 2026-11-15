@@ -1,0 +1,314 @@
+-- ============================================================================
+-- TESTE 22 — ETAPA C: APLICAÇÕES FINANCEIRAS E COBERTURA DOS DOCUMENTOS
+-- ============================================================================
+-- O que este teste prova:
+--
+--   1. A APLICACAO (a conta de investimento administrada pelo sindico) NAO
+--      entra no saldo dos fundos da administradora — ela e' dinheiro de um recurso
+--      guardado fora da administradora.
+--   2. A aplicacao tem FUNDO DE ORIGEM (o Fundo de Reserva).
+--   3. A posicao por competencia espelha o extrato (e o banco recusa a linha
+--      que nao fecha).
+--   4. A competencia SEM extrato mostra a ULTIMA POSICAO conhecida, com a
+--      competencia dela e quantos meses estao em atraso — e NUNCA entra no
+--      saldo do mes como se fosse dele.
+--   5. A aplicacao que NUNCA recebeu extrato tem posicao DESCONHECIDA (nunca
+--      zero).
+--   6. A TRANSFERENCIA entre contas (o aporte para a aplicacao e o resgate
+--      que volta) NAO entra em receita nem em despesa.
+--   7. A COBERTURA: o checklist tem 4 documentos por competencia; o que nao
+--      chegou aparece como "nao recebido" (nunca um status inventado); a
+--      falta do extrato da aplicacao e' pendencia de auditoria.
+--   8. ISOLAMENTO: o leitor ve os totais mas so o STATUS dos documentos; o
+--      condomio alheio ve ZERO linhas.
+--   9. GRANTS e RLS das tabelas e views novas.
+--
+-- A FIXTURE (100% ficticia) e' carregada dentro da transacao do teste e
+-- revertida no fim (rollback): nada sobra no banco.
+-- ============================================================================
+
+begin;
+select extensions.plan(35);
+
+-- A fixture ficticia (4 competencias: 2026-08 a 2026-11).
+\i /tmp/fixtures/ambiente_teste.sql
+
+-- A SESSAO simulada do auditor do condominio A (as views filtram por tenant
+-- a partir do JWT da sessao).
+select public.test_set_usuario('auditor@condA.test');
+
+-- ===========================================================================
+-- 1. A APLICACAO NAO ENTRA NO SALDO DOS FUNDOS DA ADMINISTRADORA
+-- ===========================================================================
+select extensions.is(
+    (select count(*)::int from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and ano = 2026 and mes = 10),
+    5,
+    'P1 a view de saldos traz so os 5 fundos da administradora (a aplicacao nao entra)');
+
+select extensions.is(
+    (select count(*)::int from public.v_saldos_fundos_competencia
+      where escopo = 'total' and ano = 2026 and mes = 10
+        and saldo_final = 80300.00),
+    1,
+    'P2 o saldo total eh a soma dos 5 fundos (80.300,00 em 2026-10)');
+
+select extensions.is(
+    (select count(*)::int from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and fundo_codigo = 'APL'),
+    0,
+    'P3 nenhuma linha da aplicacao aparece na view de saldos');
+
+-- ===========================================================================
+-- 2. A APLICACAO TEM FUNDO DE ORIGEM
+-- ===========================================================================
+select extensions.is(
+    (select count(*)::int from public.fundos f
+      join public.fundos o on o.id = f.fundo_origem_id
+     where f.codigo = 'APL' and o.codigo = 'FR' and f.natureza = 'aplicacao_financeira'),
+    1,
+    'P4 a aplicacao APL tem como fundo de origem o Fundo de Reserva');
+
+select extensions.is(
+    (select count(*)::int from public.fundos f
+     where f.natureza = 'aplicacao_financeira'
+       and f.fundo_origem_id is not null
+       and f.fundo_origem_id = f.id),
+    0,
+    'P5 nenhuma aplicacao eh o proprio fundo de origem');
+
+-- ===========================================================================
+-- 3. A POSICAO POR COMPETENCIA
+-- ===========================================================================
+select extensions.is(
+    (select saldo_atual from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 8 and aplicacao_codigo = 'APL'),
+    205.00,
+    'P6 (2026-08) a posicao da aplicacao = 205,00 (0 + 250 - 45 de tarifas)');
+
+select extensions.is(
+    (select saldo_atual from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 10 and aplicacao_codigo = 'APL'),
+    4255.00,
+    'P7 (2026-10) a posicao da aplicacao = 4.255,00 (205 + 5.000 + 310 - 1.200 - 60)');
+
+-- O banco recusa a linha que nao fecha (CHECK da equacao).
+select extensions.throws_ok(
+    $sql$insert into public.aplicacao_financeira_competencia (
+            condominio_id, competencia_id, aplicacao_id,
+            saldo_anterior, aportes, rendimentos, resgates, impostos_tarifas, saldo_final)
+        select '11111111-1111-1111-1111-111111111111', c.id,
+               (select id from public.fundos where codigo = 'APL'),
+               0.00, 100.00, 0.00, 0.00, 0.00, 999.00
+          from public.competencias c
+         where c.condominio_id = '11111111-1111-1111-1111-111111111111'
+           and c.ano = 2026 and c.mes = 11$sql$,
+    '23514', null,
+    'P8 o banco recusa uma posicao de aplicacao que nao fecha (CHECK da equacao)');
+
+-- ===========================================================================
+-- 4. COMPETENCIA SEM EXTRATO: ULTIMA POSICAO + ALERTA
+-- ===========================================================================
+select extensions.is(
+    (select saldo_atual from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+    null::numeric,
+    'P9 (2026-09, sem extrato) o saldo do mes eh desconhecido (nunca zero)');
+
+select extensions.is(
+    (select saldo_ultima_posicao from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+    205.00,
+    'P10 (2026-09) a ultima posicao conhecida eh a de agosto (205,00)');
+
+select extensions.is(
+    (select competencia_posicao_mes::int from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+    8,
+    'P11 (2026-09) a view informa de que mes eh a posicao (agosto)');
+
+select extensions.is(
+    (select desatualizada from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+    true,
+    'P12 (2026-09) a posicao esta DESATUALIZADA (nao eh do mes)');
+
+select extensions.is(
+    (select meses_atraso from public.v_saldos_aplicacoes
+      where ano = 2026 and mes = 9 and aplicacao_codigo = 'APL'),
+    1,
+    'P13 (2026-09) a view informa quantos meses estao em atraso (1)');
+
+-- A aplicacao que NUNCA recebeu extrato: posicao desconhecida.
+select extensions.is(
+    (select count(*)::int from public.v_saldos_aplicacoes
+      where aplicacao_codigo = 'APL2' and saldo_ultima_posicao is not null),
+    0,
+    'P14 a aplicacao que nunca recebeu extrato tem posicao DESCONHECIDA (nunca zero)');
+
+-- A posicao desatualizada NAO entra no saldo do mes.
+select extensions.is(
+    (select count(*)::int from public.v_saldos_aplicacoes
+      where aplicacao_codigo = 'APL' and ano = 2026 and mes = 9
+        and saldo_atual is not null),
+    0,
+    'P15 a posicao desatualizada nao entra como saldo do mes');
+
+-- ===========================================================================
+-- 5. A TRANSFERENCIA ENTRE CONTAS NAO E' RECEITA NEM DESPESA
+-- ===========================================================================
+-- Em 2026-10 o Fundo de Reserva teve 6.400,00 de debitos, dos quais
+-- 5.000,00 sao a transferencia para a conta de investimento (nao e' despesa):
+-- a composicao do balancete so tem 1.400,00 de despesas extraordinarias do
+-- fundo.
+select extensions.is(
+    (select debitos from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and ano = 2026 and mes = 10 and fundo_codigo = 'FR'),
+    6400.00,
+    'P16 (2026-10) o debito do Fundo de Reserva (6.400,00) inclui a transferencia');
+
+select extensions.is(
+    (select coalesce(sum(valor), 0) from public.balancete_composicao b
+      join public.fundos f on f.id = b.fundo_id
+     where b.secao = 'despesas_extraordinarias'
+       and b.ano = 2026 and b.mes = 10 and f.codigo = 'FR'),
+    1400.00,
+    'P17 a transferencia para a aplicacao NAO entra nas despesas extraordinarias (1.400,00)');
+
+select extensions.is(
+    (select coalesce(sum(valor), 0) from public.balancete_composicao b
+      join public.fundos f on f.id = b.fundo_id
+     where b.secao = 'receitas_extraordinarias'
+       and b.ano = 2026 and mes = 10 and f.codigo = 'PINT'),
+    0.00,
+    'P18 a entrada que veio da aplicacao NAO entra nas receitas extraordinarias (0,00)');
+
+-- ===========================================================================
+-- 6. A COBERTURA DOS DOCUMENTOS
+-- ===========================================================================
+select extensions.is(
+    (select count(*)::int from public.v_documentos_competencia
+      where ano = 2026 and mes = 10),
+    4,
+    'D1 o checklist tem 4 documentos por competencia');
+
+select extensions.is(
+    (select status from public.v_documentos_competencia
+      where ano = 2026 and mes = 10 and tipo_documento = 'balancete'),
+    'recebido',
+    'D2 (2026-10) o balancete foi recebido');
+
+select extensions.is(
+    (select status from public.v_documentos_competencia
+      where ano = 2026 and mes = 10 and tipo_documento = 'extrato'),
+    'recebido_nao_importado',
+    'D3 (2026-10) o extrato chegou mas ainda nao foi importado');
+
+select extensions.is(
+    (select status from public.v_documentos_competencia
+      where ano = 2026 and mes = 11 and tipo_documento = 'balancete'),
+    'nao_recebido',
+    'D4 (2026-11) o balancete que nao chegou aparece como NAO RECEBIDO (nenhum status inventado)');
+
+select extensions.is(
+    (select status from public.v_documentos_competencia
+      where ano = 2026 and mes = 9 and tipo_documento = 'extrato_aplicacao'),
+    'nao_recebido',
+    'D5 (2026-09) o extrato da conta de investimento nao chegou');
+
+select extensions.is(
+    (select count(*)::int from public.v_documentos_competencia
+      where tipo_documento = 'extrato_aplicacao' and pendencia_auditor),
+    4,
+    'D6 a falta do extrato da conta de investimento eh pendencia de auditoria');
+
+-- ===========================================================================
+-- 7. ISOLAMENTO E ACESSO
+-- ===========================================================================
+reset role;
+
+set local role authenticated;
+select public.test_set_usuario('leitor@condA.test');
+
+select extensions.is(
+    (select count(*)::int from public.v_saldos_aplicacoes),
+    8,
+    'A1 o leitor ve a view das aplicacoes (4 competencias x 2 aplicacoes)');
+
+select extensions.is(
+    (select count(*)::int from public.v_documentos_competencia),
+    16,
+    'A2 o leitor ve o checklist de documentos (4 competencias x 4 documentos)');
+
+-- O leitor ve SO O STATUS: a data de recebimento e a origem ficam no papel nominal.
+select extensions.is(
+    (select count(*)::int from public.v_documentos_competencia
+      where data_recebimento is not null),
+    0,
+    'A3 o leitor ve so o status (a data de recebimento fica no papel nominal)');
+
+select extensions.throws_ok(
+    'select count(*) from public.aplicacao_financeira_competencia',
+    '42501', null,
+    'A4 o leitor nao faz SELECT na tabela de aplicacoes (so pela view)');
+
+select extensions.throws_ok(
+    'select count(*) from public.config_documentos_esperados',
+    '42501', null,
+    'A5 o leitor nao faz SELECT no catalogo de documentos (so pela view)');
+
+reset role;
+
+-- O condominio alheio ve ZERO linhas.
+set local role authenticated;
+select public.test_set_usuario('leitor@condB.test');
+
+select extensions.is(
+    (select count(*)::int from public.v_saldos_aplicacoes),
+    0,
+    'A6 o leitor de outro condominio ve 0 linhas nas aplicacoes');
+
+select extensions.is(
+    (select count(*)::int from public.v_documentos_competencia),
+    0,
+    'A7 o leitor de outro condominio ve 0 linhas na cobertura');
+
+reset role;
+
+-- ===========================================================================
+-- 8. GRANTS E RLS
+-- ===========================================================================
+select extensions.is(
+    (select count(*)::int
+       from information_schema.role_table_grants
+      where grantee = 'authenticated'
+        and table_name in ('v_saldos_aplicacoes', 'v_documentos_competencia')
+        and privilege_type = 'SELECT'),
+    2,
+    'G1 as 2 views novas tem SELECT para o autenticado');
+
+select extensions.is(
+    (select count(*)::int
+       from information_schema.role_table_grants
+      where grantee in ('public', 'anon', 'authenticated')
+        and table_name in ('aplicacao_financeira_competencia', 'config_documentos_esperados')),
+    0,
+    'G2 as 2 tabelas novas nao tem nenhum privilegio para public/anon/authenticated');
+
+select extensions.is(
+    (select count(*)::int
+       from pg_class c
+      where c.relname in ('aplicacao_financeira_competencia', 'config_documentos_esperados')
+        and c.relrowsecurity and c.relforcerowsecurity),
+    2,
+    'G3 as 2 tabelas novas tem RLS ligada E forcada');
+
+select extensions.is(
+    (select count(*)::int
+       from public.config_grants_permitidos
+      where objeto_nome in ('v_saldos_aplicacoes', 'v_documentos_competencia')
+        and papel = 'authenticated' and privilegios = 'SELECT'),
+    2,
+    'G4 as 2 views novas estao na lista de grants permitidos (fonte do drift)');
+
+rollback;

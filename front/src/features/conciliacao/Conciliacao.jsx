@@ -84,7 +84,7 @@ export default function Conciliacao({ condominioId, condominio, competencia }) {
     <div className="painel">
       <header className="painel__cabecalho">
         <div>
-          <h1>Conciliacao</h1>
+          <h1>Conciliação</h1>
           <p className="painel__subtitulo">
             {condominio?.nome || 'Condominio'} · {periodo} · tolerancia (R$) {' '}
             {resumo.tolerancia === null ? '—' : moeda(resumo.tolerancia)}
@@ -159,7 +159,7 @@ export default function Conciliacao({ condominioId, condominio, competencia }) {
               <Badge variante="alerta">{resumo.semFonte}</Badge>
             </li>
             <li className="cobertura__item">
-              <span>Sem aplicacao</span>
+              <span>Sem aplicação</span>
               <Badge variante="neutro">{resumo.naoAplicaveis}</Badge>
             </li>
             <li className="cobertura__item">
@@ -329,7 +329,7 @@ export default function Conciliacao({ condominioId, condominio, competencia }) {
                 value={statusEscolhido}
                 onChange={(e) => setStatusEscolhido(e.target.value)}
               >
-                <option value="em_analise">Em analise</option>
+                <option value="em_analise">Em análise</option>
                 <option value="resolvida">Resolvida</option>
                 <option value="ignorada">Ignorada</option>
               </select>

@@ -34,12 +34,14 @@ select extensions.is(
 
 select extensions.is(
     (select creditos::int from public.v_resumo_competencia_fundo
-      where condominio_id = public.test_cond_a() and fundo_nome = 'CONTA CONDOMINIO'),
+      where condominio_id = public.test_cond_a()
+        and fundo_id = public.test_id_fundo(public.test_cond_a(), 'CC')),
     1030, 'V2 fundo CC: creditos 1030 (1000 cotas + 30 multas), celular visivel');
 
 select extensions.is(
     (select suprimido from public.v_resumo_competencia_fundo
-      where condominio_id = public.test_cond_a() and fundo_nome = 'CONTA CONDOMINIO'),
+      where condominio_id = public.test_cond_a()
+        and fundo_id = public.test_id_fundo(public.test_cond_a(), 'CC')),
     false, 'V3 fundo CC nao e suprimido (12 unidades > limiar 5)');
 
 -- V4: o leitor NÃO lê agregados de rubrica (max = fundo) — a célula Multas

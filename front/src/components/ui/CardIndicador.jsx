@@ -58,7 +58,7 @@ export default function CardIndicador({
           </span>
         ) : null}
         {periodo ? <span className="indicador__periodo">{periodo}</span> : null}
-        {provisorio ? <span className="etiqueta etiqueta--provisorio">provisorio</span> : null}
+        {provisorio ? <span className="etiqueta etiqueta--provisorio">provisório</span> : null}
         {observacao ? <span className="indicador__observacao">{observacao}</span> : null}
       </div>
     </article>

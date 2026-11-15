@@ -1,35 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { lerView, chamarRpc, mensagemDeErro } from '../lib/api.js'
-import { agruparPorCompetencia, composicaoDespesas, saldoAcumulado } from '../lib/painel.js'
+import {
+  agruparPorCompetencia,
+  composicaoDespesas,
+  saldoAcumulado,
+  saldosDaCompetencia,
+  aplicacoesDaCompetencia,
+  saldoTotalDoMes,
+  totalDoFundo,
+  variacaoDoMes,
+  despesasPorCategoria,
+  evolucaoDoSaldo,
+  caixaLocalDoMes,
+} from '../lib/painel.js'
 
 /* ============================================================================
-   usePainel — dados do dashboard (Fase 1.3D: painel com dados REAIS).
+   usePainel — dados do dashboard (Fase 1.3D + Etapa C).
    ----------------------------------------------------------------------------
    Decisao de contrato (medida no banco local — ver
    `docs/DIAGNOSTICO_FASE1_3D.md`):
 
-   • Os valores do painel vem de `fn_resumo`, e NAO de
-     `v_resumo_competencia_fundo`: a RPC e' a unica que aplica a
-     GRANULARIDADE maxima do papel (o leitor so pode ver 'fundo'; o auditor
-     ve 'unidade') E o limiar minimo de agregacao. A view nao aplica a
-     granularidade — usar ela mostraria ao leitor mais do que o backend
-     permite.
+   • Os valores do painel vem do BANCO, com o limiar/granularidade do PAPEL.
+     A interface nao recalcula agregado: ela agrupa o que o banco entregou.
 
-   • `fn_resumo` exige `p_competencia_id` UUID. A origem correta do uuid e'
-     `v_cobertura_competencias.competencia_id` (carregada pelo contexto de
-     sessao). A interface NUNCA converte "AAAA-MM" em uuid.
+   • ETAPA C: o dashboard passou a ler TRES superficies novas:
+       - `v_saldos_fundos_competencia` (o saldo por fundo, lado balancete,
+         das contas na administradora) — e a linha `escopo='total'`, que e' a SOMA dos
+         5 fundos (a linha 'SALDO FINAL' do balancete nunca e' somada com
+         eles: serve de comparacao);
+       - `v_saldos_aplicacoes` (o dinheiro de um recurso guardado FORA da
+         administradora, na conta de investimento administrada pelo sindico): a
+         posicao desatualizada (extrato do mes nao chegou) NUNCA entra
+         como saldo do mes — aparece separada, com alerta;
+       - `v_caixa_local` (a conta de despesas locais: o "a comprovar").
 
-   • `p_competencia_id = null` devolve TODAS as competencias de uma vez
-     (a RPC nao tem filtro de periodo). O front agrupa por `competencia_id` —
-     a agregacao por competencia continua sendo a do banco; o front apenas
-     organiza o que o banco ja entregou agregado.
+   • A COMPOSICAO por categoria (`v_balancete_composicao`) tem GATE DE
+     GRANULARIDADE: o leitor (granularidade 'fundo') recebe ZERO linhas. O
+     gate e' perguntado ao BANCO (a RPC `fn_resumo` com granularidade
+     'rubrica' recusa para quem nao pode) — o front nao adivinha pelo papel.
 
    • O saldo ACUMULADO vem de `v_serie_historica`, que tem um gate de
      granularidade: quem so pode ver 'fundo' (o leitor) recebe ZERO linhas.
      Nesse caso o indicador fica vazio — e isso o comportamento correto.
-
-   • Transferencias internas NUNCA sao somadas em receitas/despesas: elas
-     aparecem em indicador proprio, com o valor que o banco devolveu.
    ========================================================================== */
 export function usePainel(condominioId, competenciaId) {
   const [carregando, setCarregando] = useState(false)
@@ -41,6 +53,12 @@ export function usePainel(condominioId, competenciaId) {
     pendencias: [],
     conciliacoes: [],
     cobertura: [],
+    saldos: [],
+    aplicacoes: [],
+    caixaLocal: [],
+    composicao: [],
+    documentos: [],
+    acessoRubricas: false,
   })
 
   const carregar = useCallback(async () => {
@@ -52,50 +70,112 @@ export function usePainel(condominioId, competenciaId) {
         pendencias: [],
         conciliacoes: [],
         cobertura: [],
+        saldos: [],
+        aplicacoes: [],
+        caixaLocal: [],
+        composicao: [],
+        documentos: [],
+        acessoRubricas: false,
       })
       return
     }
     setCarregando(true)
     setErro(null)
     try {
-      const [resumoRpc, resultadoLinhas, serie, pendencias, conciliacoes, cobertura] =
-        await Promise.all([
-          // Agregado do banco, com a granularidade e o limiar do PAPEL.
-          chamarRpc('fn_resumo', {
-            p_condominio_id: condominioId,
-            p_competencia_id: null,
-            p_granularidade: 'fundo',
-          }),
-          lerView(
-            'v_resultado_liquido',
-            'ano, mes, creditos, debitos, resultado, qtd_lancamentos, qtd_unidades, suprimido, transferencias_pendentes, transferencias_confirmadas',
-            { condominioId, limite: 200 },
-          ),
-          // Gate de granularidade: o leitor recebe 0 linhas.
-          // `fundo_id` e `bloco` vem junto porque a serie inclui a linha
-          // 'SALDO FINAL' do resumo (que ja e' a soma dos fundos): sem
-          // filtrar, o saldo acumulado contaria o total duas vezes.
-          lerView(
-            'v_serie_historica',
-            'ano, mes, saldo, creditos, debitos, fundo_id, bloco',
-            { condominioId, limite: 5000 },
-          ),
-          lerView(
-            'v_pendencias_resumo',
-            'tipo, gravidade, status, qtd, mais_antiga, mais_recente',
-            { condominioId, limite: 100 },
-          ),
-          lerView(
-            'v_conciliacao_detalhe',
-            'ano, mes, fundo_id, fundo_nome, status, creditos_extrato, debitos_extrato, creditos_balancete, debitos_balancete, diferenca_creditos, diferenca_debitos, tolerancia_reais, situacao_competencia, pendencias_abertas',
-            { condominioId, limite: 1000 },
-          ),
-          lerView(
-            'v_cobertura_competencias',
-            'ano, mes, competencia_id, data_inicio, data_fim, fonte, status, observacao',
-            { condominioId, limite: 1000 },
-          ),
-        ])
+      const [
+        resumoRpc,
+        resultadoLinhas,
+        serie,
+        pendencias,
+        conciliacoes,
+        cobertura,
+        saldos,
+        aplicacoes,
+        caixaLocal,
+        composicao,
+        documentos,
+      ] = await Promise.all([
+        // Agregado do banco, com a granularidade e o limiar do PAPEL.
+        chamarRpc('fn_resumo', {
+          p_condominio_id: condominioId,
+          p_competencia_id: null,
+          p_granularidade: 'fundo',
+        }),
+        lerView(
+          'v_resultado_liquido',
+          'ano, mes, creditos, debitos, resultado, qtd_lancamentos, qtd_unidades, suprimido, transferencias_pendentes, transferencias_confirmadas',
+          { condominioId, limite: 200 },
+        ),
+        // Gate de granularidade: o leitor recebe 0 linhas.
+        // `fundo_id` e `bloco` vem junto porque a serie inclui a linha
+        // 'SALDO FINAL' do resumo (que ja e' a soma dos fundos): sem
+        // filtrar, o saldo acumulado contaria o total duas vezes.
+        lerView(
+          'v_serie_historica',
+          'ano, mes, saldo, creditos, debitos, fundo_id, bloco',
+          { condominioId, limite: 5000 },
+        ),
+        lerView(
+          'v_pendencias_resumo',
+          'tipo, gravidade, status, qtd, mais_antiga, mais_recente',
+          { condominioId, limite: 100 },
+        ),
+        lerView(
+          'v_conciliacao_detalhe',
+          'ano, mes, fundo_id, fundo_nome, status, creditos_extrato, debitos_extrato, creditos_balancete, debitos_balancete, diferenca_creditos, diferenca_debitos, tolerancia_reais, situacao_competencia, pendencias_abertas',
+          { condominioId, limite: 1000 },
+        ),
+        lerView(
+          'v_cobertura_competencias',
+          'ano, mes, competencia_id, data_inicio, data_fim, fonte, status, observacao',
+          { condominioId, limite: 1000 },
+        ),
+        // ETAPA C: saldo por fundo (o lado balancete das contas da administradora).
+        lerView(
+          'v_saldos_fundos_competencia',
+          'ano, mes, competencia_id, escopo, fundo_id, fundo_codigo, fundo_nome, saldo_anterior, creditos, debitos, saldo_final',
+          { condominioId, limite: 2000 },
+        ),
+        // ETAPA C: as aplicacoes financeiras (fora da administradora).
+        lerView(
+          'v_saldos_aplicacoes',
+          'ano, mes, competencia_id, aplicacao_id, aplicacao_codigo, aplicacao_nome, fundo_origem_id, saldo_atual, saldo_ultima_posicao, competencia_posicao_ano, competencia_posicao_mes, desatualizada, meses_atraso, saldo_anterior, aportes, rendimentos, resgates, impostos_tarifas',
+          { condominioId, limite: 2000 },
+        ),
+        // ETAPA C: a conta de despesas locais ("a comprovar").
+        lerView(
+          'v_caixa_local',
+          'ano, mes, competencia_id, saldo_anterior, creditos_remessas, debitos_despesas, saldo_final, saldo_balancete, a_comprovar, data_adiantamento_aberto_mais_antigo, idade_adiantamento_dias, idade_adiantamento_meses',
+          { condominioId, limite: 1000 },
+        ),
+        // ETAPA C: a composicao por categoria (so para quem passa no gate).
+        lerView(
+          'v_balancete_composicao',
+          'ano, mes, competencia_id, secao, categoria, rubrica_id, natureza, valor, fundo_id',
+          { condominioId, limite: 5000 },
+        ),
+        // ETAPA C: o checklist dos documentos por competencia.
+        lerView(
+          'v_documentos_competencia',
+          'ano, mes, competencia_id, data_inicio, data_fim, tipo_documento, documento_nome, ordem, pendencia_auditor, status, data_recebimento, origem_arquivo',
+          { condominioId, limite: 2000 },
+        ),
+      ])
+
+      // O GATE das categorias e' perguntado ao BANCO: a RPC `fn_resumo` so
+      // aceita a granularidade 'rubrica' para quem tem o direito. Se ela
+      // recusa, o papel nao enxerga a composicao por categoria.
+      let acessoRubricas = false
+      try {
+        await chamarRpc('fn_resumo', {
+          p_condominio_id: condominioId,
+          p_competencia_id: null,
+          p_granularidade: 'rubrica',
+        })
+        acessoRubricas = true
+      } catch {
+        acessoRubricas = false
+      }
 
       setDados({
         resumo: Array.isArray(resumoRpc) ? resumoRpc : [],
@@ -104,6 +184,12 @@ export function usePainel(condominioId, competenciaId) {
         pendencias: pendencias || [],
         conciliacoes: conciliacoes || [],
         cobertura: cobertura || [],
+        saldos: saldos || [],
+        aplicacoes: aplicacoes || [],
+        caixaLocal: caixaLocal || [],
+        composicao: composicao || [],
+        documentos: documentos || [],
+        acessoRubricas,
       })
     } catch (e) {
       setErro(e.message || mensagemDeErro(e))
@@ -163,6 +249,20 @@ export function usePainel(condominioId, competenciaId) {
     // --- cobertura por fonte da competencia -----------------------------
     const coberturaMes = (dados.cobertura || []).filter((c) => c.ano === ano && c.mes === mes)
 
+    // --- ETAPA C: saldos, aplicacoes, caixa local ----------------------
+    const saldosMes = saldosDaCompetencia(dados.saldos || [], competenciaId)
+    const aplicacoesMes = aplicacoesDaCompetencia(dados.aplicacoes || [], competenciaId)
+    const saldoTotal = saldoTotalDoMes(dados.saldos || [], dados.aplicacoes || [], competenciaId)
+    const variacao = variacaoDoMes(dados.saldos || [], dados.aplicacoes || [], competenciaId)
+    const caixaLocal = caixaLocalDoMes(dados.caixaLocal || [], competenciaId)
+    const fundoReserva = totalDoFundo(
+      saldosMes.fundos,
+      aplicacoesMes.ativas.concat(aplicacoesMes.desatualizadas, aplicacoesMes.semPosicao),
+      'FR',
+    )
+    const categorias = despesasPorCategoria(dados.composicao || [], competenciaId)
+    const evolucaoSaldo = evolucaoDoSaldo(dados.saldos || [], dados.aplicacoes || [])
+
     return {
       ...dados,
       totais: {
@@ -181,6 +281,15 @@ export function usePainel(condominioId, competenciaId) {
       suprimidoNoMes,
       conciliacoes: conciliacoesMes,
       cobertura: coberturaMes,
+      // ETAPA C
+      saldos: saldosMes,
+      aplicacoes: aplicacoesMes,
+      saldoTotal,
+      variacao,
+      fundoReserva,
+      caixaLocal,
+      categorias,
+      evolucaoSaldo,
     }
   }, [dados, competenciaId])
 

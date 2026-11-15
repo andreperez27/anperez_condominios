@@ -16,13 +16,13 @@ export const SITUACAO_CONCILIACAO = {
   sem_fonte: { variante: 'alerta', rotulo: 'sem fonte' },
   conciliado: { variante: 'sucesso', rotulo: 'conciliado' },
   divergente: { variante: 'erro', rotulo: 'divergente' },
-  nao_aplicavel: { variante: 'neutro', rotulo: 'nao aplicavel' },
+  nao_aplicavel: { variante: 'neutro', rotulo: 'não aplicável' },
 }
 
 /** Estado da competencia por fonte (`status_fonte`). */
 export const SITUACAO_COMPETENCIA = {
   sem_fonte: { variante: 'alerta', rotulo: 'sem fonte' },
-  importado: { variante: 'provisorio', rotulo: 'importado (nao conciliado)' },
+  importado: { variante: 'provisorio', rotulo: 'importado (não conciliado)' },
   conciliado: { variante: 'sucesso', rotulo: 'conciliado' },
   fechado: { variante: 'neutro', rotulo: 'fechado' },
 }
@@ -30,7 +30,7 @@ export const SITUACAO_COMPETENCIA = {
 /** Estado da pendencia (`status_pendencia`). */
 export const SITUACAO_PENDENCIA = {
   aberta: { variante: 'erro', rotulo: 'aberta' },
-  em_analise: { variante: 'alerta', rotulo: 'em analise' },
+  em_analise: { variante: 'alerta', rotulo: 'em análise' },
   resolvida: { variante: 'sucesso', rotulo: 'resolvida' },
   ignorada: { variante: 'neutro', rotulo: 'ignorada' },
 }
@@ -38,9 +38,9 @@ export const SITUACAO_PENDENCIA = {
 /** Gravidade da pendencia (`gravidade_pendencia`). */
 export const GRAVIDADE_PENDENCIA = {
   baixa: { variante: 'neutro', rotulo: 'baixa' },
-  media: { variante: 'info', rotulo: 'media' },
+  media: { variante: 'info', rotulo: 'média' },
   alta: { variante: 'alerta', rotulo: 'alta' },
-  critica: { variante: 'erro', rotulo: 'critica' },
+  critica: { variante: 'erro', rotulo: 'crítica' },
 }
 
 /** Rotulo legivel de um status desconhecido (nao inventar). */

@@ -219,3 +219,64 @@ convenção documentada, mas ela só pode ser **confirmada com um mês real que
 tenha adiantamento** — por isso há um teste **marcado** (`T-PENDENTE-01`) na
 bateria: ele fica registrado como pendente, sem reprovar o build.
 
+---
+
+## 8. Etapa C — as telas iniciais
+
+### 8.1 O que o Dashboard mostra (3 linhas)
+
+1. **Saldo** — o "Saldo total" (as contas na administradora **+** as aplicações, com
+   o valor de cada parte no rodapé do card e a composição ao clicar), um card
+   por fundo (saldo final em destaque; saldo anterior, créditos e débitos no
+   detalhe) e o "A comprovar (caixa local)": **neutro** com "tudo
+   comprovado" em zero, **alerta** (ícone + texto, nunca só cor) acima de
+   zero, com a idade do adiantamento em aberto mais antigo.
+2. **Mês** — Receitas ordinárias (créditos da Conta Condomínio), Despesas
+   ordinárias (débitos da Conta Condomínio), Despesas locais (os débitos do
+   caixa local, com o % das despesas ordinárias) e o Resultado ordinário; ao
+   lado, a "Variação do saldo no mês" (resultado ordinário + resultado
+   extraordinário + movimentações entre contas, que são neutras).
+3. **Gráficos** — a evolução do saldo total (3 meses) e as Despesas por
+   categoria (da composição do balancete). **Quem não passa no gate de
+   granularidade vê o aviso de acesso restrito, sem nenhum dado.**
+
+### 8.2 A regra do saldo total (e as aplicações)
+
+O Fundo de Reserva tem **duas contas**: a conta do fundo na administradora e uma
+conta de investimento administrada pelo síndico. O BTG não aparece no
+extrato nem no balancete da administradora.
+
+| Card | O que mostra |
+|---|---|
+| Saldo total | **Contas na administradora** (que conferem com o balancete) **+ Aplicações** (que vêm do extrato do síndico) — os dois separados |
+| Fundo de Reserva | As duas contas (administradora + aplicação) e o total |
+| Variação do saldo no mês | Resultado ordinário + resultado extraordinário + movimentações entre contas (neutras) |
+
+A invariante do balancete **segue igual**: a soma dos 5 fundos da administradora é
+comparada com a linha `SALDO FINAL` — nunca somada com ela.
+
+**Uma aplicação cujo extrato do mês não chegou** não entra no saldo do mês:
+o painel mostra a **última posição**, com o mês dela e um alerta ("sem
+extrato desde ago/2026 — N meses em atraso"). Uma aplicação que **nunca**
+recebeu extrato tem posição **desconhecida** (nunca zero).
+
+### 8.3 As telas do menu
+
+| Tela | O que é |
+|---|---|
+| **Dashboard** | o painel de 3 linhas |
+| **Conciliação** | a conciliação por fundo (os Lançamentos e as Transferências internas ficam aqui) |
+| **Pendências e cobertura** | o checklist dos **4 documentos** de cada mês (extrato, balancete, despesas locais e o extrato da conta de investimento) + as pendências abertas |
+
+O checklist é lido do que **realmente existe** em `fontes_importacao`: o
+documento que não chegou aparece como "não recebido" — nenhum status é
+inventado. A falta do **extrato da conta de investimento** é **pendência de
+auditoria**.
+
+O **leitor** vê só o *status* dos documentos (a data de recebimento e a
+origem do arquivo são restritas ao papel nominal).
+
+### 8.4 O seletor de competência
+
+Lista **só as competências que têm dado** (saldo do balancete importado ou
+documentos recebidos); o padrão é a mais recente.

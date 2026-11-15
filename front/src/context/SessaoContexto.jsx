@@ -83,12 +83,15 @@ export function SessaoContexto({ children }) {
     return () => {
       vivo = false
     }
-  }, [sessao])
+  }, [sessao, condominioAtivo])
 
-  // Competencias do condominio ativo (`v_cobertura_competencias`): a view
-  // devolve uma linha por FONTE de cada competencia — aqui ela e' reduzida
-  // a uma linha por competencia (o `status` por fonte fica com a tela de
-  // conciliacao, que e' quem precisa dele).
+  // Competencias do condominio ativo.
+  //
+  // ETAPA C: o seletor lista SO as competencias que TEM DADO — as que tem
+  // saldo (o balancete importado) ou documentos recebidos. A view de
+  // cobertura devolve uma linha por FONTE de cada competencia (e uma linha
+  // 'sem fonte' para o que falta); a view de saldos devolve as competencias
+  // com saldo.
   useEffect(() => {
     let vivo = true
     if (!sessao || !condominioAtivo) {
@@ -98,14 +101,22 @@ export function SessaoContexto({ children }) {
     }
     ;(async () => {
       try {
-        const linhas = await lerView(
-          'v_cobertura_competencias',
-          'ano, mes, competencia_id, data_inicio, data_fim',
-          { condominioId: condominioAtivo, limite: 1000 },
-        )
+        const [cobertura, saldos] = await Promise.all([
+          lerView(
+            'v_cobertura_competencias',
+            'ano, mes, competencia_id, data_inicio, data_fim, status',
+            { condominioId: condominioAtivo, limite: 1000 },
+          ),
+          lerView(
+            'v_saldos_fundos_competencia',
+            'ano, mes, competencia_id',
+            { condominioId: condominioAtivo, limite: 2000 },
+          ),
+        ])
         if (!vivo) return
+
         const vistas = new Map()
-        for (const linha of linhas || []) {
+        for (const linha of cobertura || []) {
           if (!vistas.has(linha.competencia_id)) {
             vistas.set(linha.competencia_id, {
               id: linha.competencia_id,
@@ -113,14 +124,34 @@ export function SessaoContexto({ children }) {
               mes: linha.mes,
               dataInicio: linha.data_inicio,
               dataFim: linha.data_fim,
+              temDocumento: false,
+              temSaldo: false,
             })
           }
+          // Um documento que NAO esta 'sem fonte' e' um documento que chegou.
+          if (linha.status && linha.status !== 'sem_fonte') {
+            vistas.get(linha.competencia_id).temDocumento = true
+          }
         }
-        const lista = [...vistas.values()].sort((a, b) =>
-          a.ano === b.ano ? a.mes - b.mes : a.ano - b.ano,
-        )
+        for (const linha of saldos || []) {
+          const vista = vistas.get(linha.competencia_id)
+          if (vista) vista.temSaldo = true
+        }
+
+        const lista = []
+        for (const vista of vistas.values()) {
+          if (!vista.temDocumento && !vista.temSaldo) continue
+          lista.push({
+            id: vista.id,
+            ano: vista.ano,
+            mes: vista.mes,
+            dataInicio: vista.dataInicio,
+            dataFim: vista.dataFim,
+          })
+        }
+        lista.sort((a, b) => (a.ano === b.ano ? a.mes - b.mes : a.ano - b.ano))
         setCompetencias(lista)
-        // A competencia ativa e a mais RECENTE com dados; se a selecionada
+        // A competencia ativa e' a mais RECENTE com dados; se a selecionada
         // nao existe no novo condominio, troca por ela.
         setCompetenciaAtiva((atual) => {
           if (atual && lista.some((c) => c.id === atual)) return atual

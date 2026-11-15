@@ -128,7 +128,7 @@ select extensions.is(
        from public.v_resumo_competencia_fundo
       where condominio_id = public.test_cond_a()
         and ano = 2026 and mes = 10
-        and fundo_nome = 'BENFEITORIAS'),
+        and fundo_id = public.test_id_fundo(public.test_cond_a(), 'BENF')),
     0::numeric,
     'T-SOMA-ZERO: a celula so com credito tem debito = 0 (e nao NULL)'
 );

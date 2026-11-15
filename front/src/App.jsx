@@ -12,6 +12,9 @@ import { EstadoCarregando, EstadoErro } from './components/ui/Estados.jsx'
    sessao precisa dele desde o primeiro carregamento. */
 const Dashboard = lazy(() => import('./features/painel/Dashboard.jsx'))
 const Conciliacao = lazy(() => import('./features/conciliacao/Conciliacao.jsx'))
+const PendenciasCobertura = lazy(
+  () => import('./features/pendencias/PendenciasCobertura.jsx'),
+)
 
 /* Rotas:
    /login                          → publica
@@ -78,6 +81,14 @@ export default function App() {
             </Suspense>
           }
         />
+        <Route
+          path="controle/pendencias"
+          element={
+            <Suspense fallback={<EstadoCarregando mensagem="Carregando a cobertura..." />}>
+              <TelaPendencias />
+            </Suspense>
+          }
+        />
         <Route path=":grupo/:moduloId" element={<ModuloEmDesenvolvimento />} />
         <Route path="*" element={<ModuloEmDesenvolvimento />} />
       </Route>
@@ -124,4 +135,13 @@ function TelaConciliacao() {
       competencia={competencia}
     />
   )
+}
+
+/* A tela de Pendencias e cobertura usa o mesmo condominio do painel (o
+   contexto e' a unica fonte). A competencia e' a do contexto: a cobertura
+   mostra TODOS os meses que tem documento. */
+function TelaPendencias() {
+  const { condominios, condominioAtivo } = useSessao()
+  const condominio = condominios.find((c) => c.id === condominioAtivo) || null
+  return <PendenciasCobertura condominioId={condominioAtivo} condominio={condominio} />
 }

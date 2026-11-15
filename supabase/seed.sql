@@ -37,15 +37,20 @@ on conflict (id) do nothing;
 -- O prefixo do codigo de conta identifica o fundo. ATENCAO: '1', '10', '15' e
 -- '19' comecam igual - o prefixo e heuristica de FALLBACK; a verdade e o
 -- mapeamento explicito em `contas_origem`.
-insert into public.fundos (id, condominio_id, codigo, nome, natureza, prefixo_conta)
+-- A APLICACAO FINANCEIRA (o dinheiro do Fundo de Reserva guardado FORA da
+-- administradora, na conta de investimento administrada pelo sindico) tem como FUNDO
+-- DE ORIGEM o proprio Fundo de Reserva: e' o mesmo dinheiro, em outro lugar.
+-- Nao entra no saldo do balancete (a soma dos 5 fundos da administradora e' a
+-- comparacao com a linha 'SALDO FINAL').
+insert into public.fundos (id, condominio_id, codigo, nome, natureza, prefixo_conta, fundo_origem_id)
 values
-    ('21111111-1111-1111-1111-111111111101', '11111111-1111-1111-1111-111111111111', 'CC', 'CONTA CONDOMINIO', 'principal', '1'),
-    ('21111111-1111-1111-1111-111111111102', '11111111-1111-1111-1111-111111111111', 'BENF', 'BENFEITORIAS', 'fundo', '2'),
-    ('21111111-1111-1111-1111-111111111103', '11111111-1111-1111-1111-111111111111', 'FR', 'FUNDO DE RESERVA', 'fundo', '3'),
-    ('21111111-1111-1111-1111-111111111104', '11111111-1111-1111-1111-111111111111', 'PINT', 'MANUTENCAO DE PINTURA', 'fundo', '15'),
-    ('21111111-1111-1111-1111-111111111105', '11111111-1111-1111-1111-111111111111', 'SAL', 'SALAO DE FESTAS', 'fundo', '19'),
-    ('21111111-1111-1111-1111-111111111106', '11111111-1111-1111-1111-111111111111', 'PA', 'PORTA AUTOMATICA', 'fundo', '10'),
-    ('21111111-1111-1111-1111-111111111107', '11111111-1111-1111-1111-111111111111', 'APL', 'APLICACAO FINANCEIRA', 'aplicacao_financeira', NULL)
+    ('21111111-1111-1111-1111-111111111101', '11111111-1111-1111-1111-111111111111', 'CC', 'CONTA CONDOMINIO', 'principal', '1', NULL),
+    ('21111111-1111-1111-1111-111111111102', '11111111-1111-1111-1111-111111111111', 'BENF', 'BENFEITORIAS', 'fundo', '2', NULL),
+    ('21111111-1111-1111-1111-111111111103', '11111111-1111-1111-1111-111111111111', 'FR', 'FUNDO DE RESERVA', 'fundo', '3', NULL),
+    ('21111111-1111-1111-1111-111111111104', '11111111-1111-1111-1111-111111111111', 'PINT', 'MANUTENCAO DE PINTURA', 'fundo', '15', NULL),
+    ('21111111-1111-1111-1111-111111111105', '11111111-1111-1111-1111-111111111111', 'SAL', 'SALAO DE FESTAS', 'fundo', '19', NULL),
+    ('21111111-1111-1111-1111-111111111106', '11111111-1111-1111-1111-111111111111', 'PA', 'PORTA AUTOMATICA', 'fundo', '10', NULL),
+    ('21111111-1111-1111-1111-111111111107', '11111111-1111-1111-1111-111111111111', 'APL', 'APLICACAO FINANCEIRA', 'aplicacao_financeira', NULL, '21111111-1111-1111-1111-111111111103')
 on conflict (id) do nothing;
 
 -- --------------------------------------------------------------------------
