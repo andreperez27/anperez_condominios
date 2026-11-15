@@ -8,6 +8,8 @@ import {
   despesasPorCategoria,
   evolucaoDoSaldo,
   caixaLocalDoMes,
+  fundosVisiveis,
+  situacaoDoFundo,
 } from '../src/lib/painel.js'
 
 /* ============================================================================
@@ -186,5 +188,85 @@ describe('painel — caixa local', () => {
     const linha = caixaLocalDoMes(CAIXA_LOCAL, COMP)
     expect(linha.a_comprovar).toBe(0)
     expect(linha.debitos_despesas).toBe(300)
+  })
+})
+
+describe('painel — visibilidade dos fundos (a Porta Automatica)', () => {
+  const FUNDOS = [
+    { fundo_codigo: 'CC', saldo_anterior: 56000, creditos: 19200, debitos: 12900, saldo_final: 62300 },
+    { fundo_codigo: 'PA', saldo_anterior: 0, creditos: 0, debitos: 0, saldo_final: 0 },
+  ]
+
+  it('o fundo com ALGUM valor diferente de zero tem card', () => {
+    const visiveis = fundosVisiveis([
+      { fundo_codigo: 'PA', saldo_anterior: 0, creditos: 0, debitos: 250, saldo_final: -250 },
+    ])
+    expect(visiveis).toHaveLength(1)
+  })
+
+  it('o fundo que o documento traz TODA ZERADA fica sem card (oculto)', () => {
+    const visiveis = fundosVisiveis(FUNDOS)
+    expect(visiveis).toHaveLength(1)
+    expect(visiveis[0].fundo_codigo).toBe('CC')
+  })
+
+  it('a linha vem se algum campo isolado for diferente de zero (so o saldo anterior)', () => {
+    const visiveis = fundosVisiveis([
+      { fundo_codigo: 'PA', saldo_anterior: -250, creditos: 0, debitos: 0, saldo_final: 0 },
+    ])
+    expect(visiveis).toHaveLength(1)
+  })
+
+  it('ocultar o fundo zerado NAO muda a soma do saldo total', () => {
+    const { fundos, total } = saldosDaCompetencia(SALDOS, COMP)
+    const somaVisiveis = fundosVisiveis(fundos).reduce(
+      (s, f) => s + Number(f.saldo_final || 0),
+      0,
+    )
+    const somaTudo = fundos.reduce((s, f) => s + Number(f.saldo_final || 0), 0)
+    expect(somaVisiveis).toBe(somaTudo)
+    expect(total.saldo_final).toBe(somaTudo)
+  })
+
+  it('lista vazia ou nula devolve lista vazia (nunca erro)', () => {
+    expect(fundosVisiveis(null)).toEqual([])
+    expect(fundosVisiveis([])).toEqual([])
+  })
+})
+
+describe('painel — a situacao do fundo (negativo e regularizado)', () => {
+  it('saldo final NEGATIVO e alerta', () => {
+    expect(situacaoDoFundo({ saldo_anterior: 0, saldo_final: -250 })).toEqual({
+      negativo: true,
+      regularizado: false,
+    })
+  })
+
+  it('o fundo que saiu de saldo negativo para ZERO ficou "regularizado no mes"', () => {
+    expect(situacaoDoFundo({ saldo_anterior: -250, saldo_final: 0 })).toEqual({
+      negativo: false,
+      regularizado: true,
+    })
+  })
+
+  it('saldo zero SEM anterior negativo nao e regularizado', () => {
+    expect(situacaoDoFundo({ saldo_anterior: 0, saldo_final: 0 })).toEqual({
+      negativo: false,
+      regularizado: false,
+    })
+  })
+
+  it('saldo ainda negativo NAO e regularizado (o problema continua)', () => {
+    expect(situacaoDoFundo({ saldo_anterior: -250, saldo_final: -300 })).toEqual({
+      negativo: true,
+      regularizado: false,
+    })
+  })
+
+  it('os fundos comuns nao tem alerta nem nota', () => {
+    const { fundos } = saldosDaCompetencia(SALDOS, COMP)
+    for (const f of fundos) {
+      expect(situacaoDoFundo(f)).toEqual({ negativo: false, regularizado: false })
+    }
   })
 })

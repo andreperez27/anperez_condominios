@@ -12,6 +12,7 @@ import { EstadoCarregando, EstadoErro, EstadoVazio, AvisoSuprimido } from '../..
 import { usePainel } from '../../hooks/usePainel.js'
 import { moeda, percentual, competenciaCurta, numero } from '../../lib/formato.js'
 import { rotuloCompetencia } from '../../lib/periodos.js'
+import { fundosVisiveis } from '../../lib/painel.js'
 import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.js'
 
 /* ============================================================================
@@ -196,7 +197,10 @@ function ConteudoDashboard({
               aoClicar={() => setComposicaoAberta(true)}
             />
 
-            {(saldos.fundos || []).map((fundo) => {
+            {/* Um card por fundo COM VALOR: o fundo que o documento traz
+                toda zerado nao tem card (oculto) — mas continua na soma do
+                saldo total, que confere com o 'SALDO FINAL' do balancete. */}
+            {fundosVisiveis(saldos.fundos).map((fundo) => {
               const eFundoDeReserva = fundo.fundo_codigo === 'FR'
               const aplicacao = eFundoDeReserva ? aplicacaoDoFundo : null
               return (

@@ -57,6 +57,11 @@
 .indicador--alerta .indicador__aviso { color: var(--erro); }
 .indicador--neutro .indicador__aviso { color: var(--sucesso); }
 
+/* O aviso do card de FUNDO: saldo negativo (erro) e "regularizado no mes"
+   (sucesso) — sempre com icone e texto, nunca so cor. */
+.indicador__aviso--negativo { color: var(--erro); }
+.indicador__aviso--regularizado { color: var(--sucesso); }
+
 /* ------------------------------------------------------------ os avisos */
 .aviso {
   display: flex;

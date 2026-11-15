@@ -182,6 +182,64 @@ describe('dashboard — linha 3 (graficos)', () => {
   })
 })
 
+describe('dashboard — a Porta Automatica (negativo, regularizado e oculto)', () => {
+  const PA_NEGATIVO = {
+    competencia_id: COMP,
+    escopo: 'fundo',
+    fundo_id: 'f-pa',
+    fundo_codigo: 'PA',
+    fundo_nome: 'Porta Automática',
+    saldo_anterior: 0,
+    creditos: 0,
+    debitos: 250,
+    saldo_final: -250,
+  }
+  const PA_REGULARIZADA = {
+    ...PA_NEGATIVO,
+    saldo_anterior: -250,
+    creditos: 250,
+    debitos: 0,
+    saldo_final: 0,
+  }
+  const PA_ZERADA = {
+    ...PA_NEGATIVO,
+    saldo_anterior: 0,
+    creditos: 0,
+    debitos: 0,
+    saldo_final: 0,
+  }
+
+  function painelComPa(pa) {
+    const base = montarPainel()
+    return {
+      ...base,
+      saldos: {
+        fundos: [...base.saldos.fundos, pa],
+        total: base.saldos.total,
+      },
+    }
+  }
+
+  it('saldo final NEGATIVO: o card vem com o alerta (icone e texto, nunca so cor)', () => {
+    renderizar(painelComPa(PA_NEGATIVO))
+    expect(screen.getByText('Porta Automática')).toBeInTheDocument()
+    expect(screen.getByText('saldo negativo')).toBeInTheDocument()
+  })
+
+  it('o fundo que saiu de negativo para ZERO leva a nota "regularizado no mes"', () => {
+    renderizar(painelComPa(PA_REGULARIZADA))
+    expect(screen.getByText('Porta Automática')).toBeInTheDocument()
+    expect(screen.getByText('regularizado no mês')).toBeInTheDocument()
+    expect(screen.queryByText('saldo negativo')).not.toBeInTheDocument()
+  })
+
+  it('o fundo TODA ZERADA nao tem card (mas o total continua conferindo)', () => {
+    renderizar(painelComPa(PA_ZERADA))
+    expect(screen.queryByText('Porta Automática')).not.toBeInTheDocument()
+    expect(screen.getByText('Saldo total')).toBeInTheDocument()
+  })
+})
+
 describe('dashboard — estado vazio', () => {
   it('sem dados, mostra o estado vazio (e nenhum valor inventado)', () => {
     renderizar(

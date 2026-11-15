@@ -43,15 +43,15 @@ select public.test_set_usuario('auditor@condA.test');
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
       where escopo = 'fundo' and ano = 2024 and mes = 3),
-    5,
-    'P1 a view de saldos traz so os 5 fundos da administradora (a aplicacao nao entra)');
+    6,
+    'P1 a view de saldos traz so os fundos da administradora (6: os 5 de negocio + a Porta Automatica; a aplicacao nao entra)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
       where escopo = 'total' and ano = 2024 and mes = 3
         and saldo_final = 80300.00),
     1,
-    'P2 o saldo total eh a soma dos 5 fundos (80.300,00 em 2024-03)');
+    'P2 o saldo total eh a soma dos fundos (80.300,00 em 2024-03)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia

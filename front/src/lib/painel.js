@@ -161,6 +161,47 @@ export function saldosDaCompetencia(saldos, competenciaId) {
 }
 
 /**
+ * Os fundos com CARD no painel: so o fundo que tem ALGUM valor diferente de
+ * zero (saldo anterior, creditos, debitos ou saldo final). Um fundo que o
+ * documento traz com a linha TODA ZERADA nao tem card (oculto) — mas a linha
+ * dele continua na soma do saldo total (o total do painel confere com o
+ * 'SALDO FINAL' do balancete mesmo com o card escondido, porque ocultar
+ * zero nao muda a soma).
+ *
+ * @param {Array<{saldo_anterior: number|null, creditos: number|null, debitos: number|null, saldo_final: number|null}>} fundos
+ * @returns {Array} os fundos visiveis, na mesma ordem
+ */
+export function fundosVisiveis(fundos) {
+  const numero = (v) => Number(v || 0)
+  return (fundos || []).filter(
+    (f) =>
+      numero(f.saldo_anterior) !== 0 ||
+      numero(f.creditos) !== 0 ||
+      numero(f.debitos) !== 0 ||
+      numero(f.saldo_final) !== 0,
+  )
+}
+
+/**
+ * O ALERTA do fundo: saldo final NEGATIVO (um fundo nao devia ficar negativo;
+ * o painel marca com icone e texto, nunca so cor) e a nota "regularizado no
+ * mes" (o fundo saiu de saldo negativo para zero nesta competencia — a
+ * correcao fica visivel).
+ *
+ * @param {{saldo_anterior: number|null, saldo_final: number|null}} fundo
+ * @returns {{negativo: boolean, regularizado: boolean}}
+ */
+export function situacaoDoFundo(fundo) {
+  if (!fundo) return { negativo: false, regularizado: false }
+  const anterior = Number(fundo.saldo_anterior || 0)
+  const final = Number(fundo.saldo_final || 0)
+  return {
+    negativo: final < 0,
+    regularizado: anterior < 0 && final === 0,
+  }
+}
+
+/**
  * As aplicacoes de uma competencia, separadas em:
  *   • `ativas`         — tem posicao DO MES (o extrato chegou);
  *   • `desatualizadas` — a ultima posicao e' de OUTRO mes (o extrato do mes

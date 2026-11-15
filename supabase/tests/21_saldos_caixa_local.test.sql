@@ -3,9 +3,10 @@
 -- ============================================================================
 -- O que este teste prova:
 --
---   1. INVARIANTE DO SALDO TOTAL: a soma dos saldos finais dos 5 fundos e'
---      igual ao "saldo total" da view, E igual a linha 'SALDO FINAL' do
---      RESUMO FINANCEIRO do balancete (a fixture carrega esse total).
+--   1. INVARIANTE DO SALDO TOTAL: a soma dos saldos finais dos fundos (os 6
+--      exibidos e o oculto) e' igual ao "saldo total" da view, E igual a
+--      linha 'SALDO FINAL' do RESUMO FINANCEIRO do balancete (a fixture
+--      carrega esse total).
 --   2. A LINHA 'SALDO FINAL' NUNCA e' somada junto com os fundos (se fosse,
 --      o total seria o dobro).
 --   3. O CAIXA LOCAL fica fora do saldo total.
@@ -25,7 +26,7 @@
 -- ============================================================================
 
 begin;
-select extensions.plan(41);
+select extensions.plan(45);
 
 -- A fixture ficticia (3 competencias: 2024-01, 2024-02, 2024-03).
 \i /tmp/fixtures/ambiente_teste.sql
@@ -41,8 +42,8 @@ select public.test_set_usuario('auditor@condA.test');
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
       where escopo = 'fundo'),
-    15,
-    'S1 a view traz 5 fundos em cada uma das 3 competencias (15 linhas)');
+    18,
+    'S1 a view traz 6 fundos em cada uma das 3 competencias (18 linhas)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
@@ -52,9 +53,9 @@ select extensions.is(
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia
-      where escopo = 'fundo' and fundo_codigo not in ('CC','BENF','FR','PINT','SAL')),
+      where escopo = 'fundo' and fundo_codigo not in ('CC','BENF','FR','PINT','SAL','PA')),
     0,
-    'S3 so os 5 fundos de negocio aparecem (nenhum fundo inativo)');
+    'S3 so os 6 fundos de negocio aparecem (nenhum fundo inativo)');
 
 -- ===========================================================================
 -- 2. INVARIANTE DO SALDO TOTAL
@@ -65,13 +66,13 @@ select extensions.is(
       where escopo = 'fundo' and ano = 2024 and mes = 1),
     (select saldo_final from public.v_saldos_fundos_competencia
       where escopo = 'total' and ano = 2024 and mes = 1),
-    'S4 (2024-01) a soma dos saldos finais dos 5 fundos = o saldo total da view');
+    'S4 (2024-01) a soma dos saldos finais dos fundos = o saldo total da view');
 
 -- A linha de total tem de ser igual ao 'SALDO FINAL' do balancete.
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
       where escopo = 'total' and ano = 2024 and mes = 1),
-    74000.00,
+    73750.00,
     'S5 (2024-01) o saldo total = a linha SALDO FINAL do resumo do balancete');
 
 select extensions.is(
@@ -86,8 +87,8 @@ select extensions.is(
     80300.00,
     'S7 (2024-03) o saldo total = a linha SALDO FINAL do resumo do balancete');
 
--- A INVARIANTE pedida: nos tres meses, a soma dos 5 fundos bate com a linha
--- 'SALDO FINAL' da fixture.
+-- A INVARIANTE pedida: nos tres meses, a soma dos fundos (exibidos e
+-- ocultos) bate com a linha 'SALDO FINAL' da fixture.
 select extensions.is(
     (select count(*)::int
        from (select ano, mes, sum(saldo_final) as soma
@@ -100,17 +101,51 @@ select extensions.is(
          on r.ano = s.ano and r.mes = s.mes
       where s.soma = r.saldo_final),
     3,
-    'S8 nos 3 meses: soma dos 5 fundos = SALDO FINAL do resumo (a invariante)');
+    'S8 nos 3 meses: soma dos fundos (exibidos e ocultos) = SALDO FINAL do resumo (a invariante)');
+
+-- ===========================================================================
+-- 2b. A PORTA AUTOMATICA (saldo negativo, regularizado e oculto)
+-- ===========================================================================
+-- A PA fica ATIVA: onde o documento traz a linha dela, ela entra no total.
+select extensions.is(
+    (select saldo_final from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and fundo_codigo = 'PA'
+        and ano = 2024 and mes = 1),
+    -250.00,
+    'P1 (2024-01) a Porta Automatica fica com SALDO NEGATIVO (alerta no painel)');
+
+select extensions.is(
+    (select saldo_final from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and fundo_codigo = 'PA'
+        and ano = 2024 and mes = 2),
+    0.00,
+    'P2 (2024-02) a Porta Automatica volta a zero (nota "regularizado no mes")');
+
+select extensions.is(
+    (select coalesce(creditos, 0) from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and fundo_codigo = 'PA'
+        and ano = 2024 and mes = 2),
+    250.00,
+    'P2b (2024-02) o credito de 250,00 e o que regulariza a Porta Automatica');
+
+select extensions.is(
+    (select count(*)::int from public.v_saldos_fundos_competencia
+      where escopo = 'fundo' and fundo_codigo = 'PA'
+        and ano = 2024 and mes = 3
+        and coalesce(saldo_anterior, 0) = 0 and coalesce(creditos, 0) = 0
+        and coalesce(debitos, 0) = 0 and coalesce(saldo_final, 0) = 0),
+    1,
+    'P3 (2024-03) a Porta Automatica existe no banco mas TODA ZERADA (card oculto no painel)');
 
 -- ===========================================================================
 -- 3. A LINHA 'SALDO FINAL' NAO E' SOMADA COM OS FUNDOS
 -- ===========================================================================
 -- Se a view somasse a linha 'SALDO FINAL' junto dos fundos, o total de
--- 2024-01 seria 148.000 (74.000 + 74.000). Tem de ser 74.000.
+-- 2024-01 seria 147.500 (73.750 + 73.750). Tem de ser 73.750.
 select extensions.is(
     (select saldo_final from public.v_saldos_fundos_competencia
       where escopo = 'total' and ano = 2024 and mes = 1),
-    74000.00,
+    73750.00,
     'S9 a linha SALDO FINAL do resumo NAO entra na soma do saldo total');
 
 select extensions.is(
@@ -118,8 +153,8 @@ select extensions.is(
       where escopo = 'fundo' and ano = 2024 and mes = 1)
     + (select count(*)::int from public.v_saldos_fundos_competencia
          where escopo = 'total' and ano = 2024 and mes = 1),
-    6,
-    'S10 a view tem exatamente 6 linhas por competencia (5 fundos + 1 total)');
+    7,
+    'S10 a view tem exatamente 7 linhas por competencia (6 fundos + 1 total)');
 
 -- ===========================================================================
 -- 4. O CAIXA LOCAL FICA FORA DO SALDO TOTAL
@@ -207,9 +242,10 @@ select extensions.is(
     0,
     'C2 debitos da Conta Condominio = total de despesas ordinarias (nos 3 meses)');
 
--- Total de receitas extraordinarias = soma dos creditos dos 4 fundos que nao
--- sao a Conta Condominio, MENOS os resgates da aplicacao (o dinheiro que
--- VOLTA da conta de investimento e' mudanca de lugar, nao e' receita).
+-- Total de receitas extraordinarias = soma dos creditos dos fundos que nao
+-- sao a Conta Condominio (inclui a Porta Automatica), MENOS os resgates da
+-- aplicacao (o dinheiro que VOLTA da conta de investimento e' mudanca de
+-- lugar, nao e' receita).
 select extensions.is(
     (select count(*)::int
        from (select ano, mes,
@@ -232,9 +268,10 @@ select extensions.is(
     0,
     'C3 receitas extraordinarias = creditos dos 4 fundos MENOS os resgates da aplicacao');
 
--- Total de despesas extraordinarias = soma dos debitos dos 4 fundos que nao
--- sao a Conta Condominio, MENOS os aportes para a aplicacao (o dinheiro que
--- SAI para a conta de investimento e' mudanca de lugar, nao e' despesa).
+-- Total de despesas extraordinarias = soma dos debitos dos fundos que nao
+-- sao a Conta Condominio (inclui a Porta Automatica), MENOS os aportes para
+-- a aplicacao (o dinheiro que SAI para a conta de investimento e' mudanca
+-- de lugar, nao e' despesa).
 select extensions.is(
     (select count(*)::int
        from (select ano, mes,
@@ -346,8 +383,8 @@ select public.test_set_usuario('leitor@condA.test');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia),
-    18,
-    'A1 o leitor ve a view de saldos (18 linhas: 15 fundos + 3 totais)');
+    21,
+    'A1 o leitor ve a view de saldos (21 linhas: 18 fundos + 3 totais)');
 
 select extensions.is(
     (select count(*)::int from public.v_caixa_local),
@@ -377,12 +414,12 @@ select public.test_set_usuario('auditor@condA.test');
 
 select extensions.is(
     (select count(*)::int from public.v_balancete_composicao),
-    47,
-    'A6 o auditor ve a composicao por categoria (47 linhas: 16 + 16 + 15)');
+    49,
+    'A6 o auditor ve a composicao por categoria (49 linhas: 17 + 17 + 15)');
 
 select extensions.is(
     (select count(*)::int from public.v_saldos_fundos_competencia),
-    18,
+    21,
     'A7 o auditor ve a view de saldos');
 
 reset role;

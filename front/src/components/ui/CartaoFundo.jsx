@@ -1,11 +1,16 @@
 import { moeda } from '../../lib/formato.js'
+import Icone from './Icone.jsx'
+import { situacaoDoFundo } from '../../lib/painel.js'
 
 /* Cartão de um FUNDO (Etapa C).
    - o valor em destaque é o saldo final (do fundo na administradora; no Fundo de
      Reserva, o total com a aplicação vinculada);
    - o detalhe é o saldo anterior, os créditos e os débitos do mês;
    - a aplicação vinculada (quando existe) aparece SEPARADA: ela nao esta
-     nas contas da administradora e não confere com o balancete. */
+     nas contas da administradora e não confere com o balancete;
+   - saldo final NEGATIVO gera ALERTA (ícone e texto, nunca só cor);
+   - o fundo que saiu de saldo negativo para zero na competência leva a nota
+     "regularizado no mês" (a correção fica visível, sem apagar o histórico). */
 export default function CartaoFundo({
   fundo,
   aplicacao = null,
@@ -17,10 +22,11 @@ export default function CartaoFundo({
   const valor = total === null || total === undefined ? fundo.saldo_final : total
   const temAplicacao = Boolean(aplicacao)
   const aplicacaoSemPosicao = temAplicacao && aplicacao.saldo_atual === null
+  const { negativo, regularizado } = situacaoDoFundo(fundo)
 
   return (
     <article
-      className="indicador indicador--fundo"
+      className={`indicador indicador--fundo${negativo ? ' indicador--alerta' : ''}`}
       onClick={aoClicar}
       role={aoClicar ? 'button' : undefined}
       tabIndex={aoClicar ? 0 : undefined}
@@ -37,6 +43,17 @@ export default function CartaoFundo({
     >
       <p className="rotulo">{fundo.fundo_nome}</p>
       <p className="indicador__valor num">{moeda(valor)}</p>
+      {negativo ? (
+        <p className="indicador__aviso indicador__aviso--negativo" role="alert">
+          <Icone nome="alerta" tamanho={16} />
+          <span>saldo negativo</span>
+        </p>
+      ) : regularizado ? (
+        <p className="indicador__aviso indicador__aviso--regularizado">
+          <Icone nome="check" tamanho={16} />
+          <span>regularizado no mês</span>
+        </p>
+      ) : null}
       <dl className="indicador__detalhe">
         <div>
           <dt>Anterior</dt>

@@ -27,7 +27,8 @@
 --   • saldo anterior + creditos - debitos = saldo final, em cada fundo;
 --   • a cadeia de saldos atravessa as competencias (o saldo final de um mes e'
 --     o saldo anterior do seguinte);
---   • a soma dos 5 fundos = a linha 'SALDO FINAL' do balancete;
+--   • a soma de todos os fundos (a CC, os 4 de negocio e a Porta
+--     Automatica, exibidos ou ocultos) = a linha 'SALDO FINAL' do balancete;
 --   • creditos da Conta Condominio = total de receitas ordinarias;
 --   • debitos da Conta Condominio = total de despesas ordinarias;
 --   • total de receitas extraordinarias = soma dos creditos dos 4 fundos que
@@ -179,7 +180,7 @@ select v.id::uuid,
 on conflict do nothing;
 
 -- ----------------------------------------------------------------------------
--- 5. RESUMO FINANCEIRO DO BALANCETE (5 fundos + a linha 'SALDO FINAL')
+-- 5. RESUMO FINANCEIRO DO BALANCETE (5 fundos + Porta Automatica + 'SALDO FINAL')
 -- ----------------------------------------------------------------------------
 -- A linha 'SALDO FINAL' e' o TOTAL do balancete. A view de saldos NUNCA a
 -- soma com os fundos: ela serve de COMPARACAO.
@@ -219,8 +220,13 @@ select v.id::uuid,
     ('44444444-5555-4666-8777-000000000003', 2024, 1, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   12000.00,  2500.00,  1000.00, 13500.00, '22222222-3333-4444-8555-000000000001'::uuid, 12),
     ('44444444-5555-4666-8777-000000000004', 2024, 1, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  5000.00,     0.00,  1500.00,  3500.00, '22222222-3333-4444-8555-000000000001'::uuid, 13),
     ('44444444-5555-4666-8777-000000000005', 2024, 1, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2000.00,   600.00,   200.00,  2400.00, '22222222-3333-4444-8555-000000000001'::uuid, 14),
-    -- SALDO FINAL do balancete: 67.000 + 22.800 - 15.800 = 74.000
-    ('44444444-5555-4666-8777-000000000006', 2024, 1, 'SALDO FINAL',          NULL,               NULL,  67000.00, 22800.00, 15800.00, 74000.00, '22222222-3333-4444-8555-000000000001'::uuid, 15),
+    -- PORTA AUTOMATICA: o debito de 250 e' a saida que o balancete mostra, e
+    -- o fundo fica com SALDO NEGATIVO (achado de auditoria; causa a
+    -- verificar no extrato).
+    ('44444444-5555-4666-8777-000000000007', 2024, 1, 'PORTA AUTOMATICA',      NULL,               'PA',      0.00,     0.00,   250.00,  -250.00, '22222222-3333-4444-8555-000000000001'::uuid, 16),
+    -- SALDO FINAL do balancete: 67.000 + 22.800 - 16.050 = 73.750
+    -- (15.800 de despesas dos 5 fundos + 250 da Porta Automatica)
+    ('44444444-5555-4666-8777-000000000006', 2024, 1, 'SALDO FINAL',          NULL,               NULL,  67000.00, 22800.00, 16050.00, 73750.00, '22222222-3333-4444-8555-000000000001'::uuid, 15),
     -- ============================ 2024-02 =============================
     -- CC:   51.200 + 17.900 - 13.100 = 56.000
     ('44444444-5555-4666-8777-000000000011', 2024, 2, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   51200.00, 17900.00, 13100.00, 56000.00, '22222222-3333-4444-8555-000000000002'::uuid, 10),
@@ -228,8 +234,13 @@ select v.id::uuid,
     ('44444444-5555-4666-8777-000000000013', 2024, 2, 'FUNDO DE RESERVA',      'FUNDO_RESERVA',    'FR',   13500.00,  2400.00,  1200.00, 14700.00, '22222222-3333-4444-8555-000000000002'::uuid, 12),
     ('44444444-5555-4666-8777-000000000014', 2024, 2, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  3500.00,     0.00,   900.00,  2600.00, '22222222-3333-4444-8555-000000000002'::uuid, 13),
     ('44444444-5555-4666-8777-000000000015', 2024, 2, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2400.00,   450.00,   150.00,  2700.00, '22222222-3333-4444-8555-000000000002'::uuid, 14),
-    -- SALDO FINAL: 74.000 + 21.650 - 16.450 = 79.200
-    ('44444444-5555-4666-8777-000000000016', 2024, 2, 'SALDO FINAL',          NULL,               NULL,  74000.00, 21650.00, 16450.00, 79200.00, '22222222-3333-4444-8555-000000000002'::uuid, 15),
+    -- PORTA AUTOMATICA: volta a zerar (o credito de 250 regulariza o saldo
+    -- negativo do mes anterior) — o card deve mostrar a nota "regularizado
+    -- no mes".
+    ('44444444-5555-4666-8777-000000000017', 2024, 2, 'PORTA AUTOMATICA',      NULL,               'PA',   -250.00,   250.00,     0.00,     0.00, '22222222-3333-4444-8555-000000000002'::uuid, 16),
+    -- SALDO FINAL: 73.750 + 21.900 - 16.450 = 79.200
+    -- (73.750 de anterior inclui a PA negativa; 21.900 inclui o credito de 250)
+    ('44444444-5555-4666-8777-000000000016', 2024, 2, 'SALDO FINAL',          NULL,               NULL,  73750.00, 21900.00, 16450.00, 79200.00, '22222222-3333-4444-8555-000000000002'::uuid, 15),
     -- ============================ 2024-03 =============================
     -- CC:   56.000 + 19.200 - 12.900 = 62.300
     ('44444444-5555-4666-8777-000000000021', 2024, 3, 'CONTA CONDOMINIO',      'COTA_CONDOMINIAL', 'CC',   56000.00, 19200.00, 12900.00, 62300.00, '22222222-3333-4444-8555-000000000003'::uuid, 10),
@@ -242,6 +253,9 @@ select v.id::uuid,
     --     outras receitas, mas nao e' receita do condominio)
     ('44444444-5555-4666-8777-000000000024', 2024, 3, 'MANUTENCAO DE PINTURA', 'MANUT_PINTURA',    'PINT',  2600.00,  1200.00,  1200.00,  2600.00, '22222222-3333-4444-8555-000000000003'::uuid, 13),
     ('44444444-5555-4666-8777-000000000025', 2024, 3, 'SALAO DE FESTAS',       'SALAO_FESTAS',     'SAL',   2700.00,   700.00,   300.00,  3100.00, '22222222-3333-4444-8555-000000000003'::uuid, 14),
+    -- PORTA AUTOMATICA: o documento traz a linha, mas TODA ZERADA — o fundo
+    -- aparece no banco, mas o card fica OCULTO (nenhum campo diferente de zero).
+    ('44444444-5555-4666-8777-000000000027', 2024, 3, 'PORTA AUTOMATICA',      NULL,               'PA',      0.00,     0.00,     0.00,     0.00, '22222222-3333-4444-8555-000000000003'::uuid, 16),
     -- SALDO FINAL: 79.200 + 22.600 - 21.500 = 80.300
     ('44444444-5555-4666-8777-000000000026', 2024, 3, 'SALDO FINAL',          NULL,               NULL,  79200.00, 22600.00, 21500.00, 80300.00, '22222222-3333-4444-8555-000000000003'::uuid, 15)
   ) as v(id, ano, mes, alias, rubrica, fundo, saldo_anterior, creditos, debitos, saldo, fonte, linha)
@@ -252,11 +266,12 @@ on conflict do nothing;
 -- ----------------------------------------------------------------------------
 -- RECEITAS ORDINARIAS  = creditos da Conta Condominio
 -- DESPESAS  ORDINARIAS  = debitos da Conta Condominio (inclui CAIXA LOCAL)
--- RECEITAS EXTRAORDINARIAS = creditos dos 4 fundos que nao sao a CC, MENOS
---                             os resgates da aplicacao (a entrada que volta
---                             da aplicacao nao e' receita)
--- DESPESAS EXTRAORDINARIAS = debitos dos 4 fundos que nao sao a CC, MENOS
---                             os aportes para a aplicacao (a saida para a
+-- RECEITAS EXTRAORDINARIAS = creditos dos fundos que nao sao a CC (inclui a
+--                             Porta Automatica), MENOS os resgates da
+--                             aplicacao (a entrada que volta da aplicacao
+--                             nao e' receita)
+-- DESPESAS EXTRAORDINARIAS = debitos dos fundos que nao sao a CC (inclui a
+--                             Porta Automatica), MENOS os aportes para a aplicacao (a saida para a
 --                             aplicacao nao e' despesa)
 insert into public.balancete_composicao (
     id, condominio_id, competencia_id, ano, mes, secao, categoria, rubrica_id,
@@ -298,11 +313,12 @@ select v.id::uuid,
     ('55555555-6666-4777-8888-000000000010', 2024, 1, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',  1200.00, 'BENF', '22222222-3333-4444-8555-000000000001'::uuid, 35),
     ('55555555-6666-4777-8888-000000000011', 2024, 1, 'receitas_extraordinarias', 'COTAS DO FUNDO DE RESERVA',   'FUNDO_RESERVA',      'credito',  2500.00, 'FR',   '22222222-3333-4444-8555-000000000001'::uuid, 36),
     ('55555555-6666-4777-8888-000000000012', 2024, 1, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   600.00, 'SAL',  '22222222-3333-4444-8555-000000000001'::uuid, 37),
-    -- despesas extraordinarias: 1.500 + 800 + 1.000 + 200 = 3.500
+    -- despesas extraordinarias: 1.500 + 800 + 1.000 + 200 + 250 (PA) = 3.750
     ('55555555-6666-4777-8888-000000000013', 2024, 1, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',  1500.00, 'PINT', '22222222-3333-4444-8555-000000000001'::uuid, 40),
     ('55555555-6666-4777-8888-000000000014', 2024, 1, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',   800.00, 'BENF', '22222222-3333-4444-8555-000000000001'::uuid, 41),
     ('55555555-6666-4777-8888-000000000015', 2024, 1, 'despesas_extraordinarias', 'RESERVA PARA OBRAS',          'DIVERSOS',           'debito',  1000.00, 'FR',   '22222222-3333-4444-8555-000000000001'::uuid, 42),
     ('55555555-6666-4777-8888-000000000016', 2024, 1, 'despesas_extraordinarias', 'SERVICOS DO SALAO DE FESTAS', 'DIVERSOS',           'debito',   200.00, 'SAL',  '22222222-3333-4444-8555-000000000001'::uuid, 43),
+    ('55555555-6666-4777-8888-000000000017', 2024, 1, 'despesas_extraordinarias', 'PORTA AUTOMATICA',            'DIVERSOS',           'debito',   250.00, 'PA',   '22222222-3333-4444-8555-000000000001'::uuid, 44),
     -- ============================ 2024-02 =============================
     -- receitas ordinarias: 14.500 + 1.750 + 750 + 900 = 17.900
     ('55555555-6666-4777-8888-000000000021', 2024, 2, 'receitas_ordinarias',     'COTAS CONDOMINIAIS',          'COTA_CONDOMINIAL',   'credito', 14500.00, 'CC',   '22222222-3333-4444-8555-000000000002'::uuid, 5),
@@ -319,6 +335,7 @@ select v.id::uuid,
     ('55555555-6666-4777-8888-000000000030', 2024, 2, 'receitas_extraordinarias', 'COTAS DE BENFEITORIAS',       'BENFEITORIAS',       'credito',   900.00, 'BENF', '22222222-3333-4444-8555-000000000002'::uuid, 35),
     ('55555555-6666-4777-8888-000000000031', 2024, 2, 'receitas_extraordinarias', 'COTAS DO FUNDO DE RESERVA',   'FUNDO_RESERVA',      'credito',  2400.00, 'FR',   '22222222-3333-4444-8555-000000000002'::uuid, 36),
     ('55555555-6666-4777-8888-000000000032', 2024, 2, 'receitas_extraordinarias', 'COTAS DO SALAO DE FESTAS',    'SALAO_FESTAS',       'credito',   450.00, 'SAL',  '22222222-3333-4444-8555-000000000002'::uuid, 37),
+    ('55555555-6666-4777-8888-000000000037', 2024, 2, 'receitas_extraordinarias', 'PORTA AUTOMATICA',            'DIVERSOS',           'credito',   250.00, 'PA',   '22222222-3333-4444-8555-000000000002'::uuid, 38),
     -- despesas extraordinarias: 900 + 1.100 + 1.200 + 150 = 3.350
     ('55555555-6666-4777-8888-000000000033', 2024, 2, 'despesas_extraordinarias', 'MANUTENCAO DE PINTURA',       'MANUT_PINTURA',      'debito',   900.00, 'PINT', '22222222-3333-4444-8555-000000000002'::uuid, 40),
     ('55555555-6666-4777-8888-000000000034', 2024, 2, 'despesas_extraordinarias', 'MATERIAIS P/CONSERV. E MANUT.','CONCESSAO_SERVICOS', 'debito',  1100.00, 'BENF', '22222222-3333-4444-8555-000000000002'::uuid, 41),

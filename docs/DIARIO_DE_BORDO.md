@@ -2997,3 +2997,100 @@ nenhum deploy. O Gate C continua **bloqueado**.
 4. **A ETAPA E**: o parser do extrato `.xls`, a conciliacao, a classificacao
    das transferencias entre contas (quando existirem, o aviso some), os
    comprovantes e o OCR.
+
+---
+
+## Etapa 24 - PORTA AUTOMATICA ATIVA: REGRA DE EXIBICAO, ALERTA DE SALDO NEGATIVO E NOTA "REGULARIZADO NO MES" (15/11/2026)
+
+### 1. O que foi feito
+
+A decisao da **Porta Automatica** (PA): ela volta a ser fundo ATIVO e o painel
+passa a seguir as regras de exibicao e alerta decididas.
+
+**Ambiente de teste:**
+
+| Arquivo | Mudanca |
+|---|---|
+| `supabase/bootstrap_teste.sql` | A PA deixa de ser desativada no bootstrap (fica ATIVA, como no seed). |
+| `supabase/fixtures/ambiente_teste.sql` | A serie ficticia ganha as linhas da PA: 2024-01 com debito de 250,00 e saldo **negativo**; 2024-02 com credito de 250,00 e saldo **zero** (o mes da regularizacao); 2024-03 com a linha **toda zerada** (o card oculto). Os SALDO FINAL de 2024-01 e 2024-02 foram ajustados para a soma fechar (a fixture continua 100% ficticia e coerente). A composicao do balancete ganhou as linhas da PA nas secoes extraordinarias de 2024-01 e 2024-02 (2024-03 nao tem linha zerada: documento nao lista valor zero). |
+
+**Testes:**
+
+- O teste 21 teve as contagens atualizadas (a view traz **6 fundos** por
+  competencia: 18 linhas de fundo; 7 linhas por competencia com o total; a
+  composicao tem **49** linhas) e **4 testes novos** (P1 a P3): o saldo
+  negativo da PA, o credito que regulariza, a linha toda zerada presente no
+  banco. A invariante S8 passou a dizer o que a regra exige: **a soma dos
+  fundos (exibidos e ocultos) = a linha SALDO FINAL em todos os meses** —
+  ocultar o card zerado nao pode mudar o total.
+- O teste 22 ajustou a contagem de fundos da view (os 5 de negocio + a PA).
+
+**Front:**
+
+- `painel.js`: duas funcoes puras novas. `fundosVisiveis` (card so para o
+  fundo com ALGUM campo diferente de zero) e `situacaoDoFundo` (o saldo final
+  NEGATIVO e a saida de negativo para zero — a regularizacao).
+- `CartaoFundo.jsx`: alerta **"saldo negativo"** (icone + texto, nunca so cor,
+  com a borda e o fundo do estado de alerta) e a nota **"regularizado no
+  mes"** (icone + texto) na competencia em que o fundo saiu de negativo para
+  zero. A correcao fica VISIVEL sem apagar o historico.
+- `Dashboard.jsx`: a lista de cards usa `fundosVisiveis`; a composicao do
+  modal e as buscas de fundo continuam na lista COMPLETA.
+- `painel.css`: as variantes de aviso do card (negativo = erro; regularizado
+  = sucesso).
+
+### 2. O ACHADO DE AUDITORIA (sem concluir a causa)
+
+A Porta Automatica aparece nos documentos reais apenas em **abr/2026 e
+mai/2026** (ausente nos demais meses): com saldo negativo de **R$ 250,00** em
+abr/2026 (debito de 250,00 no balancete), zerado em **mai/2026** (credito de
+250,00). **Causa a verificar no extrato de abril e de maio** — a ETAPA E. O
+painel nao chama isso de erro de lancamento: mostra o ALERTA no mes do saldo
+negativo e a NOTA "regularizado no mes" na competencia da correcao. Este
+registro fica como achado em aberto; o diario nao conclui a causa.
+
+### 3. As regras decididas
+
+1. A PA fica **ATIVA** no cadastro (seed e bootstrap); o painel tem de bater
+   com o SALDO FINAL em TODOS os meses — a PA entra no total quando tiver valor.
+2. O card de um fundo so aparece se **algum** dos quatro campos (saldo
+   anterior, creditos, debitos ou saldo final) for diferente de zero; o fundo
+   com a linha toda zerada fica **sem card**, mas a linha dele continua no
+   banco e na soma do total.
+3. Fundo com saldo final **negativo** gera alerta no painel (icone e texto,
+   nunca so cor).
+4. Na competencia em que o fundo sai de saldo negativo para **zero**, o card
+   mostra a nota **"regularizado no mes"**.
+
+### 4. O que foi validado
+
+| Verificacao | Resultado |
+|---|---|
+| `python -m pytest scripts/testes -q` | 40 passed (sem mudanca no importador) |
+| Bateria do backend (pgTAP) | **528 - BUILD OK** (eram 524; +4 da PA) |
+| Front (vitest) | **86/86** (eram 73; +9 de visibilidade/situacao, +4 do Dashboard) |
+| Front (lint) | 0 erros |
+| Reset + reimportacao | 17/17 competencias reais promovidas de novo |
+| App (auditor) | abr/2026: saldo total = a linha SALDO FINAL do documento, card da PA em ALERTA com -250,00; mai/2026: card da PA com 0,00 e a nota "regularizado no mes"; set/2026: sem card da PA (mes sem a linha) e saldo total = o documento |
+
+### 5. Estado do repositorio
+
+**Nenhuma migration nova** (as mudancas ficam no bootstrap, na fixture, nos
+testes e no front). NENHUMA OPERACAO REMOTA - nada no Supabase hospedado,
+nenhum `db push`, nenhum deploy. O Gate C continua **bloqueado**.
+
+### 6. Pendencias
+
+1. **(nova) O `saldo_anterior` da linha SALDO REAL**: o `promocao.py` grava
+   nessa linha, como saldo anterior, a SOMA dos saldos finais dos fundos do
+   PROPRIO mes (e nao o saldo do mes anterior). O painel nao usa esse campo (a
+   linha de total da view so expoe o saldo final), mas vale corrigir na ETAPA E
+   para a serie ficar auditavel campo a campo.
+2. (mantida) A `planilha_resumo.xlsx` recusada pelo D1 — parser da ETAPA E.
+3. (mantida) O extrato da conta de investimento (BTG) nao existe na pasta
+   real: a aplicacao fica "sem extrato recebido ate agora".
+4. (mantida) A linha da aplicacao no RESUMO FINANCEIRO de jun/2025 — avaliar
+   na ETAPA E.
+5. (mantida) A ETAPA E: parser do extrato `.xls`, conciliacao, classificacao
+   das transferencias, comprovantes e OCR (inclui verificar a causa do saldo
+   negativo da PA nos extratos de abril e maio).

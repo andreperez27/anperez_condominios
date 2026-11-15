@@ -163,11 +163,13 @@ begin
     update public.fundos set nome = 'Manutenção de Pintura', ativo = true where condominio_id = v_cond and codigo = 'PINT';
     update public.fundos set nome = 'Salão de Festas',       ativo = true where condominio_id = v_cond and codigo = 'SAL';
 
-    -- O PORTA AUTOMÁTICA fica COMO INATIVO (não é apagado: o histórico pode
-    -- referenciá-lo). O portão eletrônico não faz parte do escopo deste
-    -- ambiente de teste.
+    -- O PORTA AUTOMÁTICA fica ATIVO (o painel precisa bater com o SALDO FINAL
+    -- em todos os meses: onde o documento traz a linha da PA, ela entra no
+    -- total quando tiver valor). O card dela segue a regra de exibição:
+    -- só aparece se tiver saldo anterior, credito, debito ou saldo final
+    -- diferentes de zero.
     update public.fundos
-       set ativo = false
+       set ativo = true
      where condominio_id = v_cond
        and codigo = 'PA';
 
@@ -175,8 +177,9 @@ begin
     -- administradora, na conta de investimento administrada pelo síndico) volta a ser
     -- ATIVA e fica LIGADA ao seu fundo de origem (o Fundo de Reserva).
     --
-    -- Ela NÃO entra no saldo do balancete: a soma dos 5 fundos da administradora
-    -- continua igual à linha 'SALDO FINAL'. No painel, ela aparece SEPARADA
+    -- Ela NÃO entra no saldo do balancete: a soma dos fundos da administradora
+    -- (incluindo a Porta Automática) continua igual à linha 'SALDO FINAL'. No
+    -- painel, ela aparece SEPARADA
     -- ("Aplicações") e o "Fundo de Reserva total" é a conta da administradora + ela.
     update public.fundos f
        set nome             = 'Aplicação Financeira',
