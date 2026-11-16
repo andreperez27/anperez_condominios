@@ -178,6 +178,22 @@ insert into cobertura_casos values
  'select public.fn_atualizar_visibilidade(''11111111-1111-1111-1111-111111111111'', ''leitor''::public.papel_membro, ''fundo'', 5)',
  'erro', '42501', 'leitor'),
 
+-- Envio de documentos pelo app (ETAPA F2)
+('fn_listar_tipos_envio',
+ 'select public.fn_listar_tipos_envio(''11111111-1111-1111-1111-111111111111'')', 'sem_erro',
+ 'select public.fn_listar_tipos_envio(''11111111-1111-1111-1111-111111111111'')',
+ 'erro', '42501', 'leitor'),
+
+('fn_consultar_envio_documento',
+ 'select public.fn_consultar_envio_documento(''11111111-1111-1111-1111-111111111111'', ''balancete'', repeat(''c'', 64), 2026, 10)', 'sem_erro',
+ 'select public.fn_consultar_envio_documento(''11111111-1111-1111-1111-111111111111'', ''balancete'', repeat(''c'', 64), 2026, 10)',
+ 'erro', '42501', 'leitor'),
+
+('fn_registrar_envio_documento',
+ 'select public.fn_registrar_envio_documento(''11111111-1111-1111-1111-111111111111'', ''balancete'', ''balancete.pdf'', repeat(''d'', 64), 1024::bigint, ''11111111-1111-1111-1111-111111111111/2026-10/balancete/'' || repeat(''d'', 64) || ''.pdf'', 2026, 10)', 'sem_erro',
+ 'select public.fn_registrar_envio_documento(''11111111-1111-1111-1111-111111111111'', ''balancete'', ''balancete.pdf'', repeat(''d'', 64), 1024::bigint, ''11111111-1111-1111-1111-111111111111/2026-10/balancete/'' || repeat(''d'', 64) || ''.pdf'', 2026, 10)',
+ 'erro', '42501', 'leitor'),
+
 -- Logs
 ('fn_auditoria_log',
  'select public.fn_auditoria_log(''11111111-1111-1111-1111-111111111111'', null, null, 5)', 'sem_erro',

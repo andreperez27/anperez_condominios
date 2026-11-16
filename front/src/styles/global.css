@@ -1,6 +1,7 @@
 @import './tokens.css';
 @import './componentes.css';
 @import './painel.css';
+@import '/src/styles/envio.css';
 
 *,
 *::before,

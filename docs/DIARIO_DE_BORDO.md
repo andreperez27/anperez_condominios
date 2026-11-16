@@ -3133,3 +3133,75 @@ Nota: o browser do sandbox trabalha em ~687 px de largura; as larguras 390 e 144
 ## Pendências
 
 1. (nova) A F2 depende da confirmação da proposta de back-end (bucket `documentos`, RPC de registro de envio, `--pendentes` no importador). A F1 foi para commit local; **a F2 ficou na proposta**, como combinado.
+
+---
+
+# Etapa 26 (F2) — Envio de documentos pelo aplicativo
+
+Data: 15/11/2026. Escopo: o envio de documentos pelo app (front + Storage + RPC + importador). Nada no Supabase remoto; commit local, sem push.
+
+## Decisões do usuário (ajustes aprovados antes de codar)
+
+1. `ALTER TYPE ... ADD VALUE ('recebido','recusado')` em migration própria, anterior às que usam os valores.
+2. Coluna `versao` explícita, com default 1.
+3. Deduplicação por `(condomínio, hash)` — independente de layout (o layout só é conhecido pelo importador); índice parcial único `fontes_hash_unico_envio` garante no banco.
+4. Upload ANTES do registro; caminho determinístico → re-envio seguro; objeto existente = sucesso; se o registro falhar, erro e reenvio; no importador, objeto ausente no bucket (404) → `recusado` com mensagem, sem derrubar os demais.
+5. Extrato da conta de investimento fica como `recebido` com a mensagem "leitura de conteúdo ainda não implementada" — NUNCA `importado`. Rótulo na tela: "recebido (leitura pendente)".
+6. Chave de serviço só em `.env.local` (fora do Git, fora de VITE_*); importador filtra sempre pelo condomínio; checagem automática que falha o build se a chave aparecer no front ou no repositório (`scripts/verificar_chaves.py`, rodada pelo pytest).
+7. crypto.subtle só em HTTPS/localhost; fora disso, mensagem "o envio exige conexão segura" em vez de falhar em silêncio.
+8. `tipo_envio` restrito aos tipos do catálogo — FK (condominio_id, tipo_envio) → config_documentos_esperados(condominio_id, tipo), não texto livre.
+
+## O que foi construído
+
+### Back-end (5 migrations novas, locais)
+
+- `20261115010000_fase0_enum_status_recebido_recusado.sql` — `status_fonte_arquivo` ganha `recebido` e `recusado` (ALTER TYPE em migration própria).
+- `20261115010100_fase0_documentos_bucket.sql` — bucket privado `documentos`, 20 MB, apenas PDF/XLS/XLSX/CSV; policies: select e insert SÓ para auditor do próprio condomínio (caminho prefixo = condomínio do usuário); sem UPDATE nem DELETE (versão 2 = objeto novo; o recusado fica para correção); leitor nada.
+- `20261115010200_fase0_fontes_importacao_envio.sql` — colunas `tipo_envio` (FK para o catálogo do condomínio), `caminho_storage`, `versao` (default 1); índice único parcial `fontes_hash_unico_envio` (condominio_id, hash_sha256) onde tipo_envio não é nulo; `config_documentos_esperados.extensoes_aceitas` (o catálogo passa a carregar as extensões por tipo).
+- `20261115010300_fase0_rpc_envio_documento.sql` — as três RPCs (SECURITY DEFINER, donas app_owner, search_path fixo, REVOKE triplo + grant a authenticated):
+  `fn_listar_tipos_envio`, `fn_consultar_envio_documento` (antes do upload: `nao_enviado` | `duplicata` (com data e situação anterior) | `versao_n`), `fn_registrar_envio_documento` (confere tudo de novo: papel, hash, tamanho 1 B–20 MB, nome original válido, caminho determinístico `{cond}/{AAAA-MM}/{tipo}/{sha256}.{ext}` com a extensão do tipo, competencia localizada ou criada no próprio condomínio (mês livre); dedup atomico — o mesmo arquivo não registra duas vezes; se o envio anterior deste hash ficou `recusado`, o reenvio volta para 'recebido' com `reprocessado: true` — o arquivo volta para a fila).
+- `20261115010400_fase0_view_documentos_competencia.sql` — a cobertura passa a casar também por `tipo_envio` (o arquivo enviado pela web com layout provisório `enviado:<tipo>` aparece na cobertura); o `recusado` tem ramo próprio ('recusado').
+
+O `config_grants_permitidos` segue o contrato: só relações (tabelas/views/sequences) — nenhuma função entrou nele (a segurança das RPCs é a tríade REVOKE triplo + T44/T45 + 07/08). O seed ganhou `extensoes_aceitas` para os 4 tipos (extrato: xls,xlsx; balancete: pdf; despesas_locais: pdf; extrato_aplicacao: pdf,xls,xlsx,csv).
+
+### Front
+
+- `lib/envioDocumentos.js` — puros: sha256 via `crypto.subtle` (com fallback `FileReader` para navegadores sem `File.arrayBuffer`), montarCaminho, validação de tipo/tamanho/20 MB, `periodoPadrao` (o mês seguinte ao último com dados).
+- `lib/uploadObjeto.js` — XHR com progresso real por arquivo (supabase-js não expõe progresso); `x-upsert: false`; "já existe" = sucesso idempotente (reenvio seguro).
+- `components/envio/PainelEnvioDocumentos.jsx` — painel (tela cheia no celular): seletor de competência (qualquer mês, padrão = o mês seguinte ao último com dados); 4 campos sincronizados com o catálogo (`fn_listar_tipos_envio`), drag-and-drop + toque; nome original mantido; SHA-256 antes de qualquer envio; distingue `duplicata` (nada a reenviar, mostra a data), `versao_n` (avisa "será a versão N" e pede confirmação) e recusados; propaga a competência escolhida livremente; "recebido (leitura pendente)" para o extrato de investimento e "recebido, aguardando importação" para os demais (a cobertura e a tela respeitam o rótulo).
+- Dashboard: botão "Enviar documentos" visível SÓ para auditor no topo (faixa superior). Pendências: atalho "Enviar" em cada documento faltante (só auditor), que abre o painel com a competência do card e o campo destacado; rótulos atualizados ("recebido, aguardando importação" e "recebido (leitura pendente)").
+- `styles/envio.css` — painel responsivo, progresso por arquivo, campo destacado.
+
+### Importador
+
+- Novo modo `pendentes`: baixa de `documentos` os registros `recebido`, verifica pelo conteúdo (hash igual, tipo detectado = tipo do envio, período interno = competência escolhida); divergente (e 404) → `recusado` com motivo, arquivo mantido no bucket; extrato e extrato de investimento nunca são lidos (ficam `recebido`; o extrato diz "leitura do extrato ainda não implementada (ETAPA E)"); balancete + despesas válidos seguem o fluxo existente (validar → promover, com as mesmas travas); nada é apagado do bucket; nenhuma linha de conteúdo vai para log.
+- `.env.local` com `SUPABASE_SERVICE_ROLE_KEY` (fora do Git); ambiente filtra sempre pelo condomínio (`--condominio-id` obrigatório). `scripts/verificar_chaves.py` varre o Git todo: se a chave aparecer em arquivo rastreado, no front, ou como JWT de service_role — o build falha. Roda pelo pytest (teste_chaves) e junto da bateria.
+
+## O que foi validado
+
+| Verificação | Resultado |
+|---|---|
+| pgTAP (novo teste 23) | 25/25 (RPCs: listar, consultar, registrar, duplicata, versão 2, hash inválido, competência alheia, leitor 42501, cobertura mostra "recebido aguardando importação", reenvio de recusado volta para a fila) |
+| e2e Storage (`e2e_storage_documentos.py`) | 12/12 (auditor sobe no próprio condomínio; re-envio do mesmo caminho recusado e o objeto intacto; leitor não grava nem cria URL assinada; alheio não escreve; anon nada; sem update/delete) |
+| Bateria completa (run_tests.ps1) | **BUILD OK — 571** |
+| Front (vitest) | **114/114** (era 93; +19 do envio +2 do atalho em Pendências); lint 0 erros |
+| Importador (pytest) | 43 passed (+2 novos) |
+| App (auditor, em out/2026 e fora dela) | Dashboard mostra "Enviar documentos" para o auditor; o painel abre na faixa; campos e tipos conferem; Pendências mostra o atalho só nos faltantes; o auditor pode abrir e enviar; a leitura pendente aparece |
+| App (leitor) | sem botão de envio em lugar nenhum; as rotas de Pendências/Conciliação nem aparecem no menu do papel |
+| Ciclo real | uma tentativa inicial silenciosa registrou as 4 fontes no banco+bucket (a página crashou por um erro de ordem de declaração — corrigido); o `pendentes` recusou as três com "período interno ≠ competência escolhida" e marcou o investimento "recebido; leitura pendente" — nada alterado no painel; os artefatos sintéticos foram removidos do banco e do bucket ao final |
+| Checagem de chave | testes verdes; nenhuma chave no repositório (git ls-files) |
+
+## Incidentes e decisões registradas
+
+1. **O clique "Enviar documentos" registrou as 4 fontes silenciosamente** e a tela vazou com `eAuditor is not defined` (erro de ordem de declaração no componente). Corrigido; o envio em si funcionou (upload, hash, RPC, registro — provado em pgTAP e no e2e). As 4 fontes foram apagadas do banco e do bucket ao fim do teste; nenhuma sobra de dado sintético permanece.
+2. **`envio.css` falhou no postcss-import do Vite** com o path absoluto resolvendo para a raiz do projeto (ENOENT); troquei para `/src/styles/envio.css` — a resolução por URL funciona.
+3. **Storage não permite DELETE direto** de `storage.objects` (a API); a limpeza dos objetos sintéticos foi feita pela Storage API com a chave de serviço, como mandado.
+4. **`config_grants_permitidos` só rastreia relações** (nenhuma função até hoje) — minhas inserções de RPCs ali quebrariam o drift; removi e mantive o contrato (REVOKE triplo + T44/T45 protegem as funções).
+5. **EOL**: `.gitignore` e `.gitattributes` preservam o EOL misto; nenhum arquivo convertido sem necessidade. O commit preserva a mensagem em UTF-8 sem BOM.
+
+## Pendências
+
+1. (nova) A **F2 não tem E2E de Promoção completa** contra dados reais (injetar um balancete sintético válido em 2026-10 promoveria para o painel; o caminho feliz foi validado por código + testes unitários + os 17 meses promovidos da ETAPA D; não foi executado contra o banco real para não alterar saldos).
+2. (nova) O plano para `pendentes` em 2026-11/2026-12 (quando o auditor subir os documentos reais) é: rodar `python -m scripts.importador pendentes --condominio-id …` com a chave no .env.local; extrato corrente continua para a ETAPA E (não promove, só registra).
+3. (mantida) `saldo_anterior` da linha SALDO REAL no `promocao.py` (soma do mês, não o saldo do mês anterior) — corrigir na ETAPA E.
+4. (mantida) A `planilha_resumo.xlsx` recusada; o extrato da conta de investimento ainda ausente na pasta real.

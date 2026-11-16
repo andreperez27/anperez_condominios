@@ -148,6 +148,30 @@ no cadastro. É por isso que o `seed.sql` traz os **nomes de exibição**.
 
 ---
 
+### 3.3b Pendentes (F2): os documentos enviados pelo aplicativo
+
+O auditor pode enviar os documentos do mês pelo app (botão **Enviar documentos** no Dashboard, visível só para ele, ou o atalho **Enviar** em cada documento faltante da tela Pendências). O envio apenas **guarda** os documentos no bucket privado `documentos` — ele não processa nada: quem lê o conteúdo é o importador:
+
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+python -m scripts.importador pendentes `
+    --condominio-id "11111111-1111-1111-1111-111111111111"
+```
+
+O que ele faz:
+
+1. Lista as fontes com status `recebido` (os envios pela web) — e só elas.
+2. Baixa cada objeto do bucket `documentos` no caminho `{condominio}/{AAAA-MM}/{tipo}/{sha256}.{ext}`.
+3. Confere pelo **conteúdo** (nunca pelo nome): o hash SHA-256 tem de bater; o tipo detectado tem de casar com o campo do envio; o período interno tem de casar com a competência escolhida.
+4. Em qualquer divergência (ou se o objeto não existe no bucket) → status `recusado` com o motivo; o arquivo **continua no bucket** para correção.
+5. Balancete e despesas locais válidos seguem o fluxo existente (validar → promover, na mesma transação e com as mesmas travas).
+6. **Extrato da conta corrente e extrato da conta de investimento**: o conteúdo não é lido (o extrato é da ETAPA E). Ficam como `recebido`, com a mensagem clara no registro; o de investimento aparece na cobertura como "recebido (leitura pendente)" — nunca como importado.
+7. O importador NÃO apaga objetos do bucket, não loga conteúdo de arquivo e falha em um arquivo não perde os demais.
+
+**A chave de serviço** (`SUPABASE_SERVICE_ROLE_KEY`), que ignora o RLS, fica só no `.env.local` (fora do Git e **fora de qualquer `VITE_`** — a checagem automática `python scripts/verificar_chaves.py` falha o build se ela aparecer no front ou no repositório). O importador filtra sempre pelo condomínio explicitamente (`--condominio-id`, obrigatório).
+
+**Para a chave assinada de leitura** (o auditor abrir o documento): a leitura é pela URL assinada de curta duração — gerada pela Storage API a partir de uma sessão do auditor; a API pública não lê o bucket; o leitor não grava nem lê.
+
 ## 4. Os tipos reconhecidos
 
 | Tipo | Como é reconhecido | `fonte` no banco | `layout` |

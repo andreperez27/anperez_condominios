@@ -18,6 +18,10 @@ import {
    painel montado com os numeros da FIXTURE (100% ficticia). */
 vi.mock('../src/hooks/usePainel.js', () => ({ usePainel: vi.fn() }))
 
+vi.mock('../src/context/SessaoContexto.jsx', () => ({
+  useSessao: () => ({ papeis: ['auditor'] }),
+}))
+
 const COMP = 'comp-2026-10'
 
 const SALDOS = [

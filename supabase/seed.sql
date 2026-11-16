@@ -242,18 +242,23 @@ on conflict (condominio_id) do nothing;
 -- O 'extrato_aplicacao' e' o extrato da conta de investimento administrada
 -- pelo sindico: nao aparece no extrato nem no balancete da administradora, e
 -- a FALTA dele e' pendencia de auditoria (pendencia_auditor = true).
+-- As EXTENSOES aceitas por tipo sao usadas pelo botao "Enviar documentos"
+-- (seletor de arquivo) e validadas pela RPC no registro:
+--   extrato (.xls/.xlsx); balancete (PDF); despesas_locais (PDF);
+--   extrato_aplicacao (PDF, XLS, XLSX ou CSV).
 insert into public.config_documentos_esperados (
-    condominio_id, tipo, nome, fonte, layouts_aceitos, ordem, pendencia_auditor
+    condominio_id, tipo, nome, fonte, layouts_aceitos, ordem, pendencia_auditor, extensoes_aceitas
 )
 values
-    ('11111111-1111-1111-1111-111111111111', 'extrato',           'Extrato da conta corrente',       'extrato',     array['extrato_v1','extrato_v2','extrato_v3','extrato_xlsx_v1'], 10, false),
-    ('11111111-1111-1111-1111-111111111111', 'balancete',         'Balancete mensal',                'balancete',   array['balancete_v1'],                                   20, false),
-    ('11111111-1111-1111-1111-111111111111', 'despesas_locais',   'Conta de despesas locais',        'caixa_local', array['caixa_local_v1'],                                 30, false),
-    ('11111111-1111-1111-1111-111111111111', 'extrato_aplicacao', 'Extrato da conta de investimento', 'extrato',     array['extrato_aplicacao_v1'],                             40, true)
+    ('11111111-1111-1111-1111-111111111111', 'extrato',           'Extrato da conta corrente',       'extrato',     array['extrato_v1','extrato_v2','extrato_v3','extrato_xlsx_v1'], 10, false, array['xls','xlsx']),
+    ('11111111-1111-1111-1111-111111111111', 'balancete',         'Balancete mensal',                'balancete',   array['balancete_v1'],                                   20, false, array['pdf']),
+    ('11111111-1111-1111-1111-111111111111', 'despesas_locais',   'Conta de despesas locais',        'caixa_local', array['caixa_local_v1'],                                 30, false, array['pdf']),
+    ('11111111-1111-1111-1111-111111111111', 'extrato_aplicacao', 'Extrato da conta de investimento', 'extrato',     array['extrato_aplicacao_v1'],                             40, true,  array['pdf','xls','xlsx','csv'])
 on conflict (condominio_id, tipo) do update
     set nome             = excluded.nome,
         fonte            = excluded.fonte,
         layouts_aceitos   = excluded.layouts_aceitos,
         ordem             = excluded.ordem,
         pendencia_auditor = excluded.pendencia_auditor,
+        extensoes_aceitas = excluded.extensoes_aceitas,
         ativo             = true;

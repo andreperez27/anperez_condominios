@@ -21,6 +21,7 @@ from .identificacao import detectar_competencia, identificar
 from .modelos import DocumentoIdentificado
 from .organizacao import calcular_hash_sha256, organizar
 from .registro import registrar_fonte
+from .pendentes import comando_pendentes
 
 LOG = logging.getLogger("importador")
 
@@ -253,6 +254,25 @@ def construir_parser() -> argparse.ArgumentParser:
     processar.add_argument("--registros", default="", help="pasta do registro da operacao")
     processar.add_argument("--json", action="store_true", help="saida em JSON")
     processar.set_defaults(func=comando_processar)
+
+    pendentes = sub.add_parser(
+        "pendentes",
+        help="baixa do bucket os documentos enviados pelo app e processa",
+    )
+    pendentes.add_argument(
+        "--condominio-id",
+        required=True,
+        help="id do condominio (o importador filtra SEMPRE por ele)",
+    )
+    pendentes.add_argument("--dsn", default="", help="conexao do Postgres (ou $DATABASE_URL)")
+    pendentes.add_argument(
+        "--ignorar",
+        action="append",
+        default=[],
+        help="competencia a ignorar (ex.: 2026-10) — pode repetir",
+    )
+    pendentes.add_argument("--registros", default="", help="pasta do registro da operacao")
+    pendentes.set_defaults(func=comando_pendentes)
 
     return parser
 

@@ -48,7 +48,9 @@ $Testes = @(
     # caixa local (a fixture ficticia entra na transacao do teste)
     '21_saldos_caixa_local.test.sql',
     # Etapa C (15/11/2026): aplicacoes financeiras e cobertura de documentos
-    '22_aplicacoes_cobertura.test.sql'
+    '22_aplicacoes_cobertura.test.sql',
+    # Etapa F2 (15/11/2026): envio de documentos pelo app
+    '23_envio_documentos.test.sql'
 )
 
 # Verificacoes AUTOCONTIDAS (SQL puro, sem pgtap, sem usuario, sem dado).
@@ -142,7 +144,13 @@ $MigrationsIdempotentes = @(
     # Etapa C (15/11/2026)
     '20261115003400_fase0_fundo_origem_aplicacao.sql',
     '20261115003500_fase0_aplicacao_financeira.sql',
-    '20261115003600_fase0_documentos_competencia.sql'
+    '20261115003600_fase0_documentos_competencia.sql',
+    # Etapa F2 (15/11/2026)
+    '20261115010000_fase0_enum_status_recebido_recusado.sql',
+    '20261115010100_fase0_documentos_bucket.sql',
+    '20261115010200_fase0_fontes_importacao_envio.sql',
+    '20261115010300_fase0_rpc_envio_documento.sql',
+    '20261115010400_fase0_view_documentos_competencia.sql'
 )
 
 # Snapshot textual de TUDO que vive no schema public (definicoes + grants).
@@ -449,6 +457,42 @@ if (-not $python) {
         Write-Host "FALHOU: $notOkSt verificacao(oes) no e2e de storage" -ForegroundColor Red
     } elseif ($codigoSt -eq 0) {
         Write-Host "OK: $okSt verificacao(oes) no e2e de storage" -ForegroundColor Green
+    }
+}
+
+# ----------------------------------------------------------------------------
+# TESTE DE STORAGE (Etapa F2) - bucket `documentos`
+# ----------------------------------------------------------------------------
+# O envio de documentos pelo app: auditor grava no proprio condominio, leitor
+# nao grava nem cria URL assinada, alheio nao escreve, reenvio do mesmo caminho
+# nao sobrescreve, anon nao ve nada.
+Write-Host ''
+Write-Host '=== e2e: storage documentos (API real) ===' -ForegroundColor Cyan
+
+if (-not $python) {
+    Write-Host 'FALHOU: python nao encontrado - e2e STORAGE DOCUMENTOS NAO EXECUTADO' -ForegroundColor Red
+    $total++
+    $falhas++
+} else {
+    $saidaDoc = & $python (Join-Path $PSScriptRoot 'e2e_storage_documentos.py') 2>&1
+    $codigoDoc = $LASTEXITCODE
+    $saidaDoc | ForEach-Object { Write-Host $_ }
+
+    $textoDoc = ($saidaDoc | Out-String)
+    $okDoc    = ([regex]::Matches($textoDoc, '(?m)^\s*ok\s+\d+\.')).Count
+    $notOkDoc = ([regex]::Matches($textoDoc, '(?m)^\s*NOT OK\s+\d+\.')).Count
+    $total += $okDoc
+    $falhas += $notOkDoc
+
+    if ($codigoDoc -ne 0) {
+        $falhas++
+        Write-Host "FALHOU: e2e de storage documentos saiu com codigo $codigoDoc" -ForegroundColor Red
+    }
+
+    if ($notOkDoc -gt 0) {
+        Write-Host "FALHOU: $notOkDoc verificacao(oes) no e2e de storage documentos" -ForegroundColor Red
+    } elseif ($codigoDoc -eq 0) {
+        Write-Host "OK: $okDoc verificacao(oes) no e2e de storage documentos" -ForegroundColor Green
     }
 }
 

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card from '../../components/ui/Card.jsx'
 import Badge from '../../components/ui/Badge.jsx'
+import Botao from '../../components/ui/Botao.jsx'
 import Icone from '../../components/ui/Icone.jsx'
 import Tabela from '../../components/ui/Tabela.jsx'
 import SeletorCompetencia from '../../components/layout/SeletorCompetencia.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio } from '../../components/ui/Estados.jsx'
 import { lerView, mensagemDeErro } from '../../lib/api.js'
+import { useSessao } from '../../context/SessaoContexto.jsx'
+import PainelEnvioDocumentos from '../../components/envio/PainelEnvioDocumentos.jsx'
 import { competenciaCurta, data as dataBr, numero } from '../../lib/formato.js'
 import { SITUACAO_PENDENCIA, GRAVIDADE_PENDENCIA } from '../../lib/situacoes.js'
 
@@ -31,6 +34,24 @@ const STATUS_DOCUMENTO = {
   nao_recebido: { variante: 'erro', rotulo: 'não recebido' },
 }
 
+/* O rotulo do documento na tela (ETAPA F2): o "recebido" do envio pelo app
+   e' aguardando a importacao (nunca lido); o do extrato de investimento e'
+   "recebido (leitura pendente)" — o importador so recebe e registra. Um
+   arquivo recusado pelo importador aparece como "recusado — reenvie o
+   arquivo", nunca como recebido. */
+function rotuloDocumento(d) {
+  if (d.status === 'recebido') return STATUS_DOCUMENTO.recebido
+  if (d.status === 'recebido_nao_importado') {
+    return d.tipo_documento === 'extrato_aplicacao'
+      ? { variante: 'alerta', rotulo: 'recebido (leitura pendente)' }
+      : { variante: 'alerta', rotulo: 'recebido, aguardando importação' }
+  }
+  if (d.status === 'recusado') {
+    return { variante: 'erro', rotulo: 'recusado — reenvie o arquivo' }
+  }
+  return STATUS_DOCUMENTO.nao_recebido
+}
+
 export default function PendenciasCobertura({
   condominioId,
   condominio,
@@ -42,6 +63,10 @@ export default function PendenciasCobertura({
   const [erro, setErro] = useState(null)
   const [documentos, setDocumentos] = useState([])
   const [pendencias, setPendencias] = useState([])
+  const { papeis } = useSessao()
+  const eAuditor = papeis.includes('auditor')
+  // atalho "Enviar" por documento faltante (ETAPA F2)
+  const [envio, setEnvio] = useState(null) // { mes, campo } | null
 
   const carregar = useCallback(async () => {
     if (!condominioId) {
@@ -152,7 +177,8 @@ export default function PendenciasCobertura({
             >
               <ul className="cobertura">
                 {c.documentos.map((d) => {
-                  const s = STATUS_DOCUMENTO[d.status] || STATUS_DOCUMENTO.nao_recebido
+                  const s = rotuloDocumento(d)
+                  const periodoDoMes = `${c.ano}-${String(c.mes).padStart(2, '0')}`
                   return (
                     <li key={`${d.tipo_documento}`} className="cobertura__item">
                       <span className="cobertura__documento">
@@ -168,6 +194,17 @@ export default function PendenciasCobertura({
                           <Badge variante="erro">pendência de auditoria</Badge>
                         ) : null}
                       </span>
+                      {eAuditor && d.status === 'nao_recebido' ? (
+                        <button
+                          type="button"
+                          className="cobertura__enviar"
+                          aria-label={`Enviar ${d.documento_nome}`}
+                          onClick={() => setEnvio({ mes: periodoDoMes, campo: d.tipo_documento })}
+                        >
+                          <Icone nome="download" tamanho={14} />
+                          Enviar
+                        </button>
+                      ) : null}
                       {d.data_recebimento ? (
                         <span className="cobertura__extra">
                           recebido em {dataBr(d.data_recebimento)}
@@ -230,6 +267,19 @@ export default function PendenciasCobertura({
           )}
         </Card>
       </div>
+
+      {/* O painel de ENVIO de documentos (Etapa F2). O botao aparece em cada
+          documento faltante; o envio apenas guarda — nada e processado nem
+          alterado. */}
+      {envio ? (
+        <PainelEnvioDocumentos
+          aberto
+          aoFechar={() => setEnvio(null)}
+          mesInicial={envio.mes}
+          campoInicial={envio.campo}
+          depoisDeEnvio={carregar}
+        />
+      ) : null}
     </div>
   )
 }

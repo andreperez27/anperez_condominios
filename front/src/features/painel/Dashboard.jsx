@@ -7,14 +7,18 @@ import SeletorCompetencia from '../../components/layout/SeletorCompetencia.jsx'
 import Badge from '../../components/ui/Badge.jsx'
 import Icone from '../../components/ui/Icone.jsx'
 import Modal from '../../components/ui/Modal.jsx'
+import Botao from '../../components/ui/Botao.jsx'
 import Tabela from '../../components/ui/Tabela.jsx'
 import GraficoLinha from '../../components/graficos/GraficoLinha.jsx'
 import GraficoBarra from '../../components/graficos/GraficoBarra.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio, AvisoSuprimido } from '../../components/ui/Estados.jsx'
 import { usePainel } from '../../hooks/usePainel.js'
+import { useSessao } from '../../context/SessaoContexto.jsx'
+import PainelEnvioDocumentos from '../../components/envio/PainelEnvioDocumentos.jsx'
 import { moeda, percentual, competenciaCurta, numero } from '../../lib/formato.js'
 import { rotuloCompetencia } from '../../lib/periodos.js'
 import { fundosVisiveis } from '../../lib/painel.js'
+import { periodoPadrao } from '../../lib/envioDocumentos.js'
 import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.js'
 
 /* ============================================================================
@@ -91,6 +95,10 @@ function ConteudoDashboard({
   carregar,
 }) {
   const [composicaoAberta, setComposicaoAberta] = useState(false)
+  const [envioAberto, setEnvioAberto] = useState(false)
+  const { papeis } = useSessao()
+  const eAuditor = papeis.includes('auditor')
+  const mesEnvioPadrao = periodoPadrao(evolucaoSaldo)
 
   const pendenciasAbertas = useMemo(
     () => (pendencias || []).filter((p) => p.status === 'aberta' || p.status === 'em_analise'),
@@ -201,6 +209,16 @@ function ConteudoDashboard({
             ativo={competencia?.id}
             aoMudar={aoMudarCompetencia}
           />
+          {eAuditor ? (
+            <Botao
+              variante="primario"
+              icone="download"
+              className="faixa__enviar"
+              onClick={() => setEnvioAberto(true)}
+            >
+              Enviar documentos
+            </Botao>
+          ) : null}
         </div>
         <CartaoSaldoTotal
           saldoTotal={saldoTotal}
@@ -449,6 +467,15 @@ function ConteudoDashboard({
           da administradora — nunca é somada junto com os fundos.
         </p>
       </Modal>
+
+      {/* O painel de ENVIO de documentos (Etapa F2). O envio apenas guarda o
+          documento — nada aqui processa nem altera saldo. */}
+      <PainelEnvioDocumentos
+        aberto={envioAberto}
+        aoFechar={() => setEnvioAberto(false)}
+        mesInicial={mesEnvioPadrao}
+        depoisDeEnvio={carregar}
+      />
     </div>
   )
 }
