@@ -3233,6 +3233,28 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 ---
 
+## Verificação do motivo da recusa de setembro/2026 (pedido do usuário)
+
+O usuário apontou o arquivo em `~\Desktop\condominio\app condominial\` e pediu para verificar o motivo da recusa. **O arquivo é o mesmo** que está no bucket (sha256 `44be555e…`, 2.084.671 bytes) — a recusa é desse arquivo mesmo.
+
+A comparação página a página com o extrato de outubro (legível) mostra o que o arquivo tem de fato:
+
+| Página | Outubro (legível) | Setembro (o arquivo recusado) |
+|---|---|---|
+| 0-1 (capa/índice) | 319-429 caracteres (o título, o período, o nome) | **45 caracteres** (só a linha do SAC) + 440/476 **curvas** — os rótulos desenhados |
+| 2 (**Sumário**) | rótulos + números como texto | os **números** como texto (fonte Moderat-Mono), os **rótulos** como curvas |
+| 3-4 (fundos) | rótulos + números como texto | os **números** como texto, os rótulos como curvas |
+| 5 (**Conta corrente — Movimentação**) | 657 caracteres: os créditos, os débitos, os saldos | **ZERO caracteres** (só o SAC) + 700 curvas — **os números também vieram desenhados** |
+| 6-8 (perfil/disclaimers) | texto | 3.787/3.792/596 curvas (texto desenhado) |
+
+Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida", em que o BTG desenhou os rótulos (e, na página da conta corrente, os próprios números) como curvas. **O que falta é justamente o que diz o que entrou e o que saiu da conta** — sem isso não há como separar aporte de resgate, e a conta não fecha.
+
+**A prova de que os números que sobraram estão certos:** o Sumário de setembro (lido só pelos números) dá o total líquido de **99.428,81** e o saldo dos fundos de **99.400,23** — e o extrato de **outubro** diz, nas próprias linhas legíveis, que o saldo anterior da conta era **99.428,81** e o dos fundos **99.400,23**. Bate exatamente. O arquivo está correto; é o **formato de emissão** que impede a leitura.
+
+**Conclusão:** a recusa está correta e a mensagem ficou mais precisa ("os rotulos vieram VETORIZADOS ... e, com eles, os numeros que dizem o que entrou e o que saiu da conta corrente tambem nao da' para ler"). Sem OCR (que o projeto não tem e não pode enviar para serviço externo), a única saída é **uma nova emissão do BTG com texto selecionável** — ou um extrato em outro formato (Excel/HTML), que o parser também leria.
+
+---
+
 # Etapa 33 (pós-F2) — ETAPA E (parte): a leitura do extrato do BTG alimenta o card da conta
 
 Data: 16/11/2026. Pedido: "a leitura destes extratos devem alimentar o card da conta btg, mes que nao tiver o extrato deve mostrar o ultimo saldo enviado com a data da ultima atualizacao" + "no mes de outubro deve mostrar o saldo anterior e o valor de aporte ou retirada".

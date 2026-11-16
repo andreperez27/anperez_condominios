@@ -138,10 +138,12 @@ def _garantir_legivel(linhas: list[str]) -> None:
 
     if len("".join(linhas)) < 1500:
         raise ExtratoAplicacaoLegivelError(
-            "o PDF do extrato nao tem camada de texto legivel (os rotulos vieram "
-            "vetorizados): sem OCR nao da' para ler os valores com seguranca. "
-            "Peca uma NOVA EMISSAO do extrato ao BTG (PDF com texto selecionavel) "
-            "e envie o arquivo de novo."
+            "o PDF do extrato nao tem camada de texto utilizavel: os rotulos vieram "
+            "VETORIZADOS (desenhados, nao escritos) e, com eles, os numeros que dizem "
+            "o que entrou e o que saiu da conta corrente tambem nao da' para ler. "
+            "Sem OCR nao e' possivel ler os valores com seguranca: peca uma NOVA "
+            "EMISSAO do extrato ao BTG (PDF com texto selecionavel) e envie o "
+            "arquivo de novo."
         )
     raise ExtratoAplicacaoLegivelError(
         "o arquivo nao parece um extrato da conta de investimento do BTG "
