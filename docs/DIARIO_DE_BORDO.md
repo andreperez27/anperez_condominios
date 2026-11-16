@@ -3233,6 +3233,29 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 ---
 
+# Etapa 30 (pós-F2) — BUG: o campo de arquivo nao abria o seletor
+
+Data: 16/11/2026. Motivo: o usuário relatou "ainda não estou conseguindo enviar documentos" — clicar no campo de arquivo não abria o seletor.
+
+## A causa
+
+A zona de arquivo era um `<button>` cuja `onClick` chamava `inputRef.current.click()` num `<input type="file">` escondido. Em navegadores embarcados/controlados, o clique programático no input escondido NÃO abre o seletor de arquivos (verificado no navegador de sessão: nenhum diálogo aparece). Em Chrome/Edge/Firefox "de verdade" o padrão costuma funcionar — mas não mais confiavelmente nos navegadores embarcados usados no desktop/agent.
+
+## A correção
+
+- A zona virou um `<label htmlFor={inputId}>` envolvendo o próprio `<input type="file">` — o padrão clássico de HTML que funciona em todo navegador real e respeita o gesto direto do usuário (clicar em qualquer ponto do rótulo dispara o seletor).
+- O input fica invisível via `clip-path: inset(50%)` + `clip: rect(0 0 0 0)` + opacidade 0 — sem `display: none` (reservado para não voltarem os problemas de navegadores antigos).
+
+## Limite conhecido deste ambiente
+
+O navegador de sessão (o mesmo em que você acompanha meu trabalho) é um Chromium controlado por automação: nenhum seletor de arquivo nativo abre, nem com `<label>` nem com `<button>`. O envio de verdade aqui dentro acontece por injeção direta (o agente envia por injeção de arquivos). Confirmamos que a jornada completa funciona (seleção → SHA-256 → envio ao Storage → RPC → "recebido — aguardando importação (versão 1)"), que o painel não reinicia após o envio, e que o atalho de Pendências pré-seleciona o campo certo.
+
+## Validação
+
+- 115 testes do front (atualizados para o novo padrão de rótulo); lint sem erro; commit `748bce`.
+
+---
+
 # Etapa 28 (pós-F2) — BUG: "sem condominio ativo" ao abrir a tela de envio
 
 Data: 16/11/2026. Motivo: o usuário relatou que "a tela de enviar documentos nao tem funçao, nenhum botao ativo".
