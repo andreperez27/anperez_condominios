@@ -473,13 +473,20 @@ export default function PainelEnvioDocumentos({
             {fase === 'resumo' ? 'Fechar' : 'Cancelar'}
           </Botao>
           {fase !== 'resumo' ? (
-            <Botao
-              desabilitado={!envioDisponivel || totalPronto === 0 || fase === 'enviando' || fase === 'confirmando'}
-              carregando={fase === 'enviando'}
-              onClick={enviar}
-            >
-              Enviar documentos
-            </Botao>
+            <>
+              {envioDisponivel && totalPronto === 0 ? (
+                <p className="envio__dica-rodape">
+                  Escolha ao menos um arquivo acima para ativar o envio.
+                </p>
+              ) : null}
+              <Botao
+                desabilitado={!envioDisponivel || totalPronto === 0 || fase === 'enviando' || fase === 'confirmando'}
+                carregando={fase === 'enviando'}
+                onClick={enviar}
+              >
+                Enviar documentos
+              </Botao>
+            </>
           ) : null}
         </footer>
       </div>

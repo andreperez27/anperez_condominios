@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout.jsx'
 import Login from './pages/Login.jsx'
@@ -100,22 +100,13 @@ function Painel() {
   const {
     condominios,
     condominioAtivo,
-    setCondominioAtivo,
     competencias,
     competenciaAtiva,
     setCompetenciaAtiva,
   } = useSessao()
 
-  // Primeiro acesso: escolhe o primeiro condominio (o banco e a autoridade
-  // sobre a lista; o front apenas escolhe o inicial). A escolha acontece
-  // em um efeito — mudar estado DURANTE o render de outro componente
-  // dispara o erro do React ("cannot update a component while rendering").
-  useEffect(() => {
-    if (!condominioAtivo && condominios.length > 0) {
-      setCondominioAtivo(condominios[0].id)
-    }
-  }, [condominioAtivo, condominios, setCondominioAtivo])
-
+  // O condominio inicial ja vem escolhido pelo contexto (SessaoContexto) —
+  // nenhuma rota precisa refazer essa escolha.
   const condominio = condominios.find((c) => c.id === condominioAtivo) || null
   const competencia = competencias.find((c) => c.id === competenciaAtiva) || null
   return (

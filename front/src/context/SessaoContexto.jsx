@@ -66,14 +66,21 @@ export function SessaoContexto({ children }) {
           { limite: 100 },
         )
         if (!vivo) return
-        setCondominios(
-          (dados || []).map((c) => ({
-            id: c.condominio_id,
-            nome: c.nome,
-            cidade: c.cidade,
-            uf: c.uf,
-          })),
-        )
+        const lista = (dados || []).map((c) => ({
+          id: c.condominio_id,
+          nome: c.nome,
+          cidade: c.cidade,
+          uf: c.uf,
+        }))
+        setCondominios(lista)
+        // Primeiro acesso (ou recarregamento direto numa rota que NAO e o
+        // painel): escolhe o primeiro condominio — o bando e' a autoridade
+        // sobre a lista; o front apenas escolhe o inicial. A escolha
+        // acontece AQUI, no contexto (e nao numa tela), para que TODAS as
+        // rotas encontrem o condominio ja escolhido.
+        if (lista.length > 0) {
+          setCondominioAtivo((atual) => atual ?? lista[0].id)
+        }
       } catch (e) {
         if (vivo) setErro(e)
       } finally {
