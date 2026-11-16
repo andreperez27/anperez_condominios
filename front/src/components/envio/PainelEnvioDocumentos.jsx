@@ -50,6 +50,28 @@ const STATUS = {
   erro: 'erro',
 }
 
+const MESES_PT = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+]
+
+/** As competencias do envio: do ultimo mes do ano que vem ate 5 anos atras,
+    mais novas primeiro. O <select> nativo funciona em todo navegador (um
+    input type="month" depende do seletor nativo, que NAO abre em
+    navegadores embarcados). */
+function opcoesCompetencia() {
+  const agora = new Date()
+  const anoAtual = agora.getFullYear()
+  const lista = []
+  for (let ano = anoAtual + 1; ano >= anoAtual - 5; ano -= 1) {
+    for (let mes = 12; mes >= 1; mes -= 1) {
+      const valor = `${ano}-${String(mes).padStart(2, '0')}`
+      lista.push({ valor, rotulo: `${MESES_PT[mes - 1]} de ${ano}` })
+    }
+  }
+  return lista
+}
+
 const ROTULO_STATUS = {
   [STATUS.enviando]: 'enviando…',
   [STATUS.registrando]: 'registrando…',
@@ -209,7 +231,8 @@ export default function PainelEnvioDocumentos({
 
   async function enviar() {
     if (!periodo.match(/^\d{4}-(0[1-9]|1[0-2])$/)) {
-      setResultados({ erroGeral: 'Informe a competência no formato AAAA-MM.' })
+      setResultados({ erroGeral: 'Escolha uma competência válida.' })
+      setFase('resumo')
       return
     }
     setResultados(null)
@@ -218,8 +241,12 @@ export default function PainelEnvioDocumentos({
       consulta = await consultarTudo()
     } catch (e) {
       setResultados({ erroGeral: e.message || mensagemDeErro(e) })
+      setFase('resumo')
       return
     }
+    // quando NAO ha confirmacao pendente (versao_n), processar direto —
+    // o resultado aparece no resumo com o estado de cada arquivo
+    // (enviado / duplicata / erro), nunca em silencio
     const versoes = []
     for (const campo of visiveis) {
       const r = consulta[campo.tipo]
@@ -392,15 +419,16 @@ export default function PainelEnvioDocumentos({
             <>
               <div className="envio__linha-periodo">
                 <label className="rotulo" htmlFor="envio-competencia">Competência</label>
-                <input
+                <select
                   id="envio-competencia"
                   className="envio__periodo"
-                  type="month"
                   value={periodo}
-                  min="2020-01"
-                  max="2100-12"
                   onChange={(e) => setPeriodo(e.target.value)}
-                />
+                >
+                  {opcoesCompetencia().map((op) => (
+                    <option key={op.valor} value={op.valor}>{op.rotulo}</option>
+                  ))}
+                </select>
               </div>
 
               {erroTipos ? (

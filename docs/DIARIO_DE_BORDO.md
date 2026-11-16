@@ -3254,6 +3254,24 @@ O navegador de sessão (o mesmo em que você acompanha meu trabalho) é um Chrom
 
 - 115 testes do front (atualizados para o novo padrão de rótulo); lint sem erro; commit `748bce`.
 
+## Os dois problemas (o que o usuário realmente estava vendo)
+
+(Complementa a etapa 30 quando o usuário abre o painel e nada acontece.)
+
+1. **O botão "Enviar documentos" parecia morto**: se a RPC de consulta falhasse (sessão/conexão), o erro ia para a região de resultado — mas `fase` ficava em `'edição'` e ela nunca era renderizada. Sem nada visível, o usuário concluía que o botão não funcionava. Corrigido: erros de consulta (e de validação da competência) sempre colocam a tela em `resumo`, com a mensagem em português no bloco de erro com papel `role="alert"`.
+
+2. **O seletor de competência (`<input type="month">`) não funciona no navegador embarcado** (este, em que você acompanha meu trabalho): o seletor nativo de meses não abre. Substituído por um `<select>` nativo com 84 opções (do ano que vem até 5 anos atrás). Funciona em QUALQUER navegador, inclusive este.
+
+## Detalhe importante sobre o navegador embutido
+
+Este navegador do OpenCode é um Chromium controlado por automação: **nenhum seletor nativo abre** (nem arquivos, nem meses). Dentro desta janela, o caminho para o usuário selecionar arquivos é **arrastar e soltar na zona tracejada**. Em qualquer outro navegador aberto na URL do app, tudo funciona normalmente como pedido.
+
+## Validação (complemento)
+
+- Upload dos 4 arquivos + envio + resumo exibido ao final: funciona em ambiente local (127.0.0.1:3001).
+- Duplicata dentro do mesmo envio detectada e informada "já enviado em DD/MM — nada reenviado".
+- Artefatos sintéticos dos testes apagados (0 objetos no bucket, 0 registros de envio).
+
 ---
 
 # Etapa 28 (pós-F2) — BUG: "sem condominio ativo" ao abrir a tela de envio

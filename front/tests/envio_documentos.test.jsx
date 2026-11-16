@@ -1,6 +1,6 @@
 /* Testes do ENVIO DE DOCUMENTOS (ETAPA F2) — as partes puras e o painel. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../src/context/SessaoContexto.jsx', () => ({
   useSessao: () => ({
