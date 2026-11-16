@@ -177,8 +177,8 @@ describe('painel de envio — acesso e avisos', () => {
     await screen.findByText('Balancete mensal')
 
     const campo = screen.getByText('Balancete mensal').closest('.envio__campo')
-    const input = within(campo).getByRole('button', { name: /toque para escolher/i }).closest('.envio__campo')
-      .querySelector('input[type="file"]')
+    const zona = campo.querySelector('.envio__zona')
+    const input = zona.querySelector('input[type="file"]')
     const arquivo = new File(['conteudo'], 'balancete.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
     fireEvent.change(input, { target: { files: [arquivo] } })
 

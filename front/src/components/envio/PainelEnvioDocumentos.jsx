@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useId } from 'react'
 import Icone from '../ui/Icone.jsx'
 import Botao from '../ui/Botao.jsx'
 import { useSessao } from '../../context/SessaoContexto.jsx'
@@ -497,6 +497,7 @@ export default function PainelEnvioDocumentos({
 function CampoArquivo({ campo, estado, aoSelecionar, aoRemover, destaque }) {
   const inputRef = useRef(null)
   const [arrasto, setArrasto] = useState(false)
+  const inputId = useId()
 
   const extensoes = (campo.extensoes || []).map((e) => String(e).toLowerCase())
   const accept = extensoes.map((e) => `.${e}`).join(',')
@@ -535,28 +536,24 @@ function CampoArquivo({ campo, estado, aoSelecionar, aoRemover, destaque }) {
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          className="envio__zona"
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click() } }}
-        >
+        <label className="envio__zona" htmlFor={inputId}>
           <Icone nome="download" tamanho={22} />
           <span>Toque para escolher ou arraste aqui</span>
           <span className="envio__zona-sub">o nome do arquivo é mantido — ninguém precisa renomear</span>
-        </button>
+          <input
+            id={inputId}
+            ref={inputRef}
+            type="file"
+            className="envio__input"
+            accept={accept}
+            onChange={(e) => {
+              const arquivo = e.target.files?.[0]
+              if (arquivo) aoSelecionar(campo.tipo, arquivo)
+              e.target.value = '' // o mesmo arquivo pode ser escolhido de novo
+            }}
+          />
+        </label>
       )}
-      <input
-        ref={inputRef}
-        type="file"
-        className="envio__input"
-        accept={accept}
-        onChange={(e) => {
-          const arquivo = e.target.files?.[0]
-          if (arquivo) aoSelecionar(campo.tipo, arquivo)
-          e.target.value = '' // o mesmo arquivo pode ser escolhido de novo
-        }}
-      />
 
       {estado.status === STATUS.calculando ? (
         <p className="envio__campo-estado">calculando assinatura do arquivo…</p>
