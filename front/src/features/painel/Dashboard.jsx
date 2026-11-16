@@ -37,8 +37,9 @@ import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.
       saldo total NÃO se repete na grade de cards.
    1. SALDO: um card por
       fundo (saldo final em destaque; saldo anterior, créditos e débitos no
-      detalhe) e o "A comprovar (caixa local)" — neutro em zero ("tudo
-      comprovado"), alerta acima de zero (com ÍCONE e texto, nunca só cor).
+      detalhe) e o card da "Conta Investimento BTG" (a posição consolidada da
+      conta de investimento, extrato do mês em destaque; sem extrato, "—" com
+      ÍCONE e texto — nunca 0,00).
    2. MÊS: Receitas ordinárias, Despesas ordinárias, Despesas locais (parte
       das despesas ordinárias) e o Resultado ordinário — e, ao lado, a
       "Variação do saldo no mês", detalhada em resultado ordinário, resultado
@@ -256,7 +257,7 @@ function ConteudoDashboard({
               )
             })}
 
-            <CartaoAComprovar caixaLocal={caixaLocal} periodo={periodoCurto} />
+            <CartaoContaInvestimento aplicacao={aplicacaoDoFundo} periodo={periodoCurto} />
           </section>
 
           {/* O alerta das aplicações desatualizadas (fora do card, para nao
@@ -487,34 +488,46 @@ function ConteudoDashboard({
 }
 
 /* ---------------------------------------------------------------------------
-   O "A COMPROVAR" (caixa local)
+   A CONTA INVESTIMENTO BTG
    ---------------------------------------------------------------------------
-   Zero = NEUTRO, com "tudo comprovado". Acima de zero = ALERTA, com ÍCONE e
-   TEXTO (nunca só cor) e a idade do adiantamento em aberto mais antigo.
+   O card da conta de investimento (o extrato do BTG, consolidado na
+   aplicação vinculada ao Fundo de Reserva). Três estados, SEM INVENTAR
+   número:
+     • com extrato do mês   — o saldo em destaque (neutro);
+     • extrato desatualizado — "—" com o alerta (o saldo antigo NUNCA
+       aparece como se fosse do mês);
+     • sem extrato algum     — "—" com o aviso.
+   O alerta detalhado continua no aviso abaixo da linha (AvisoAplicacoes).
    ------------------------------------------------------------------------ */
-function CartaoAComprovar({ caixaLocal, periodo }) {
-  const valor = caixaLocal ? Number(caixaLocal.a_comprovar || 0) : null
-  const emAberto = valor !== null && valor > 0
-  const meses = caixaLocal?.idade_adiantamento_meses
-  const dias = caixaLocal?.idade_adiantamento_dias
+function CartaoContaInvestimento({ aplicacao, periodo }) {
+  const temNumero = (v) => v !== null && v !== undefined && !Number.isNaN(Number(v))
+  const ativa = Boolean(aplicacao) && temNumero(aplicacao.saldo_atual)
+  const desatualizada = !ativa && Boolean(aplicacao) && temNumero(aplicacao.saldo_ultima_posicao)
+  const valor = ativa ? Number(aplicacao.saldo_atual) : null
+  const meses = aplicacao?.meses_atraso
 
   return (
-    <article className={`indicador ${emAberto ? 'indicador--alerta' : 'indicador--neutro'}`}>
-      <p className="rotulo">A comprovar (caixa local)</p>
-      <p className="indicador__valor num">{caixaLocal ? moeda(valor) : '—'}</p>
+    <article className={`indicador ${ativa ? 'indicador--neutro' : 'indicador--alerta'}`}>
+      <p className="rotulo">Conta Investimento BTG</p>
+      <p className="indicador__valor num">{moeda(valor)}</p>
       <p className="indicador__aviso">
-        {emAberto ? (
+        {ativa ? (
+          <>
+            <Icone nome="check" tamanho={16} />
+            <span>extrato do mês no lugar</span>
+          </>
+        ) : desatualizada ? (
           <>
             <Icone nome="alerta" tamanho={16} />
             <span>
-              {meses ? `${numero(meses)} mes(es) em aberto` : 'adiantamento em aberto'}
-              {dias ? ` (${numero(dias)} dias)` : ''}
+              sem extrato do BTG neste mês
+              {meses ? ` — ${numero(meses)} mes(es) em atraso` : ''}
             </span>
           </>
         ) : (
           <>
-            <Icone nome="check" tamanho={16} />
-            <span>{caixaLocal ? 'tudo comprovado' : 'sem dados do caixa local'}</span>
+            <Icone nome="alerta" tamanho={16} />
+            <span>{aplicacao ? 'extrato ainda não enviado' : 'sem aplicação cadastrada'}</span>
           </>
         )}
       </p>

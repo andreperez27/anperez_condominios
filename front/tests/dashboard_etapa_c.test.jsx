@@ -185,8 +185,16 @@ describe('dashboard — linha 1 (saldo)', () => {
   })
 })
 
-describe('dashboard — o "a comprovar" (caixa local)', () => {
-  it('em zero e\' NEUTRO, com "tudo comprovado"', () => {
+describe('dashboard — o card Conta Investimento BTG', () => {
+  it('com extrato do mes, mostra o saldo da conta de investimento', () => {
+    renderizar(montarPainel())
+    expect(screen.getByText('Conta Investimento BTG')).toBeInTheDocument()
+    expect(screen.getByText('extrato do mês no lugar')).toBeInTheDocument()
+    // APL: 4.255,00 (getAllByText: o total do Fundo de Reserva tambem o usa)
+    expect(screen.getAllByText(/4\.255,00/).length).toBeGreaterThan(0)
+  })
+
+  it('o card do caixa local ("a comprovar") NAO existe mais', () => {
     renderizar(
       montarPainel({
         caixaLocal: {
@@ -199,26 +207,39 @@ describe('dashboard — o "a comprovar" (caixa local)', () => {
         },
       }),
     )
-    expect(screen.getByText('tudo comprovado')).toBeInTheDocument()
+    expect(screen.queryByText('A comprovar (caixa local)')).not.toBeInTheDocument()
+    expect(screen.queryByText('tudo comprovado')).not.toBeInTheDocument()
   })
 
-  it('acima de zero e\' ALERTA, com texto e a idade do adiantamento', () => {
+  it('sem extrato algum: "—" com aviso — nunca 0,00 nem saldo inventado', () => {
     renderizar(
       montarPainel({
-        caixaLocal: {
-          competencia_id: COMP,
-          debitos_despesas: 1500,
-          a_comprovar: 500,
-          saldo_final: 500,
-          idade_adiantamento_meses: 2,
-          idade_adiantamento_dias: 56,
-        },
+        aplicacoes: [{ ...APLICACOES[0], saldo_atual: null, saldo_ultima_posicao: null }],
       }),
     )
-    expect(screen.getAllByText(/em aberto/).length).toBeGreaterThan(0)
-    expect(screen.getByText(/2 mes\(es\) em aberto/)).toBeInTheDocument()
-    // o alerta NUNCA e' so cor: ha texto.
-    expect(screen.queryByText('tudo comprovado')).not.toBeInTheDocument()
+    expect(screen.getByText('Conta Investimento BTG')).toBeInTheDocument()
+    expect(screen.getByText('extrato ainda não enviado')).toBeInTheDocument()
+  })
+
+  it('extrato desatualizado: "—" com o aviso de atraso (o saldo antigo NUNCA vira saldo do mes)', () => {
+    renderizar(
+      montarPainel({
+        aplicacoes: [
+          {
+            ...APLICACOES[0],
+            saldo_atual: null,
+            saldo_ultima_posicao: 4100,
+            competencia_posicao_ano: 2026,
+            competencia_posicao_mes: 9,
+            desatualizada: true,
+            meses_atraso: 1,
+          },
+        ],
+      }),
+    )
+    expect(screen.getByText(/sem extrato do BTG neste mês/)).toBeInTheDocument()
+    // o aviso detalhado aparece NO CARD e no AvisoAplicacoes (abaixo da linha)
+    expect(screen.getAllByText(/1 mes\(es\) em atraso/).length).toBeGreaterThan(1)
   })
 })
 

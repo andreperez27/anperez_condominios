@@ -3233,6 +3233,23 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 ---
 
+# Etapa 32 (pós-F2) — o dashboard troca o card do caixa local pelo da Conta Investimento BTG
+
+Data: 16/11/2026. Pedido: "retire o card de caixa local do dashboard e coloque um novo chamado Conta Investimento BTG, com o saldo da conta btg".
+
+## A mudança
+
+- O card "A comprovar (caixa local)" SAIU da linha 1 do saldo (`CartaoAComprovar` removido do `Dashboard.jsx`). O indicador "Despesas locais" da linha 2 (o mês) continua — ele é outro dado (a despesa do mês, não o adiantamento em aberto), e a leitura `v_caixa_local` segue no hook.
+- Entrou o card **"Conta Investimento BTG"**, alimentado pela posição consolidada da conta de investimento (a aplicação vinculada ao Fundo de Reserva — a mesma linha que a decisão da sessão anterior consolida: a conta BTG inteira vira UMA linha em `aplicacao_financeira_competencia`). Três estados, sem inventar número: com extrato do mês → saldo em destaque + "extrato do mês no lugar"; extrato desatualizado → "—" + "sem extrato do BTG neste mês — N mes(es) em atraso"; sem extrato algum → "—" + "extrato ainda não enviado". O alerta detalhado continua no aviso coletivo abaixo da linha (`AvisoAplicacoes`).
+- Hoje o card mostra "—" para todos os meses: `aplicacao_financeira_competencia` ainda está vazia (a leitura do extrato do BTG é a pendência da ETAPA E, em implementação). Quando o parser existir e o `processar_envios.bat` rodar, o card acende sozinho — nada no front precisa mudar.
+
+## Validação
+
+- `dashboard_etapa_c.test.jsx`: os 2 testes do card antigo deram lugar a 5 novos (saldo visível, card antigo ausente, "—" sem extrato, "—" desatualizado com meses em atraso). Detalhe de teste: o texto de atraso aparece 2x (card + aviso coletivo) — o teste usa `getAllByText`.
+- Front: 119/119 testes (eram 116); lint 0 erros (1 warning antigo aceito).
+
+---
+
 # Etapa 31 (pós-F2) — envio validado de ponta a ponta; botão nunca mais fica mudo
 
 ## Complemento: trocar a competência limpa os arquivos / atalho .bat do importador
