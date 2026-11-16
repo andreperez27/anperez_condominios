@@ -190,7 +190,7 @@ def _registrar_mensagem(conexao, fonte_id: str, mensagem: str, layout: str | Non
 
 def comando_pendentes(args) -> int:
     from .db import ErroConexao, com_conexao
-    from .config import PASTA_REGISTROS, PASTA_STAGING
+    from .config import PASTA_REGISTROS, PASTA_STAGING, VARIAVEL_DSN
 
     if not args.condominio_id:
         LOG.error("--condominio-id e obrigatorio (o importador filtra SEMPRE pelo condominio)")
@@ -207,11 +207,14 @@ def comando_pendentes(args) -> int:
             "Adicione ao .env.local: SUPABASE_SERVICE_ROLE_KEY=..."
         )
         return 2
+    # a conexao do Postgres tambem pode ficar no .env.local (ignorado pelo
+    # Git) — o --dsn explícito ganha de tudo
+    dsn = args.dsn or _obter(env_local, VARIAVEL_DSN)
 
     ignorar = {c.strip() for c in (args.ignorar or []) if c.strip()}
 
     try:
-        with com_conexao(args.dsn) as conexao:
+        with com_conexao(dsn) as conexao:
             fontes = _listar_recebidos(conexao, args.condominio_id)
     except ErroConexao as erro:
         LOG.error("nao foi possivel listar os documentos recebidos: %s", erro)
@@ -250,7 +253,7 @@ def comando_pendentes(args) -> int:
                 resultado["mensagem"] = "competencia ignorada por parametro"
                 continue
             if not caminho:
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _recusar(conexao, fonte["id"], resultado,
                              "o registro nao tem caminho no bucket")
                 continue
@@ -258,7 +261,7 @@ def comando_pendentes(args) -> int:
             destino = pasta_temp / f"fonte_{fonte['id']}{Path(nome).suffix.lower()}"
             status_download, mensagem_download = _baixar(url, caminho, chave, destino)
             if not 200 <= status_download < 300:
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _recusar(
                         conexao, fonte["id"], resultado,
                         "objeto nao encontrado no bucket (404) — reenvie o arquivo"
@@ -269,7 +272,7 @@ def comando_pendentes(args) -> int:
 
             # hash sha-256: o arquivo tem que ser EXATAMENTE o enviado
             if _hash_do_arquivo(destino) != fonte["hash_sha256"]:
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _recusar(
                         conexao, fonte["id"], resultado,
                         "hash sha-256 divergente — o objeto do bucket nao corresponde ao enviado",
@@ -282,7 +285,7 @@ def comando_pendentes(args) -> int:
                 resultado["mensagem"] = (
                     "recebido; leitura de conteudo ainda nao implementada"
                 )
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _registrar_mensagem(
                         conexao, fonte["id"],
                         "recebido; leitura de conteudo ainda nao implementada",
@@ -297,7 +300,7 @@ def comando_pendentes(args) -> int:
                     "balancete": "um balancete mensal (PDF)",
                     "despesas_locais": "a conta de despesas locais (PDF)",
                 }.get(tipo, f"um arquivo do tipo '{tipo}'")
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _recusar(
                         conexao, fonte["id"], resultado,
                         f"o arquivo do campo '{tipo}' nao e {esperado} "
@@ -307,14 +310,14 @@ def comando_pendentes(args) -> int:
 
             competencia_detectada, mensagem_periodo = detectar_competencia(destino)
             if competencia_detectada is None:
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _recusar(
                         conexao, fonte["id"], resultado,
                         mensagem_periodo or "nao foi possivel ler a competencia do documento",
                     )
                 continue
             if competencia_detectada != competencia:
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _recusar(
                         conexao, fonte["id"], resultado,
                         f"o periodo interno do documento ({competencia_detectada}) "
@@ -328,7 +331,7 @@ def comando_pendentes(args) -> int:
                 resultado["mensagem"] = (
                     "conteudo conferido; leitura do extrato ainda nao implementada (ETAPA E)"
                 )
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     _registrar_mensagem(
                         conexao, fonte["id"],
                         "conteudo conferido; leitura do extrato ainda nao implementada (ETAPA E)",
@@ -351,7 +354,7 @@ def comando_pendentes(args) -> int:
                 continue
             ano, mes = (int(parte) for parte in competencia.split("-"))
             try:
-                with com_conexao(args.dsn) as conexao:
+                with com_conexao(dsn) as conexao:
                     from .parsers.balancete import parse_balancete
                     from .parsers.despesas_locais import parse_despesas_locais
                     from .promocao import (

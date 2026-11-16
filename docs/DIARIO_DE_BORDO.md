@@ -3235,7 +3235,11 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 # Etapa 31 (pós-F2) — envio validado de ponta a ponta; botão nunca mais fica mudo
 
-## Complemento: trocar a competência limpa os arquivos
+## Complemento: trocar a competência limpa os arquivos / atalho .bat do importador
+
+- `processar_envios.bat` na raiz: roda `pendentes` sem precisar de terminal (lê as credenciais do `.env.local`, que agora também alimenta `DATABASE_URL` — ajuste em `pendentes.py`: `_obter(env_local, VARIAVEL_DSN)`, com `--dsn` explícito sempre ganhando). O `.bat` não tem credencial nenhuma dentro.
+- Primeira execução de verdade pelo auditor: 5 envios reais processados — balancete e despesas locais de out/2026 **promovidos** (out/2026 ficou com 14 lançamentos e 3 fontes importadas); extratos (conta corrente e BTG) ficam `recebido` com "leitura pendente", como projetado (leitura de extrato é a pendência da ETAPA E).
+- E a regra de competência: trocar o mês no painel limpa os arquivos anexados (pedido: "cada mudança de competência deve limpar os arquivos").
 
 Pedido do usuário: "cada mudança de competência deve limpar os arquivos, pois se for lançar mais de um mês, não vai funcionar". Correto — o arquivo anexado vale para a competência da vez; manter os arquivos ao trocar o mês registraria o documento no mês errado. Implementado: `trocarCompetencia()` limpa `campos`, sai do resumo/confirmação e volta para a edição. O painel explica a regra numa nota abaixo do seletor: "Os arquivos anexados valem para a competência escolhida — trocar o mês limpa a seleção." Teste de regressão novo (anexar → trocar mês → enviar deve avisar "escolha ao menos um arquivo" e NUNCA chamar a RPC de registro). 21/21 testes do painel; validado ao vivo (anexo → troca → 4 campos vazios).
 

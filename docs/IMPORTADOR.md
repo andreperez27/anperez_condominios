@@ -153,10 +153,17 @@ no cadastro. É por isso que o `seed.sql` traz os **nomes de exibição**.
 O auditor pode enviar os documentos do mês pelo app (botão **Enviar documentos** no Dashboard, visível só para ele, ou o atalho **Enviar** em cada documento faltante da tela Pendências). O envio apenas **guarda** os documentos no bucket privado `documentos` — ele não processa nada: quem lê o conteúdo é o importador:
 
 ```powershell
-$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 python -m scripts.importador pendentes `
     --condominio-id "11111111-1111-1111-1111-111111111111"
 ```
+
+Ou pelo atalho pronto (na raiz do repositório, dá dois cliques e aguarda tecla no fim):
+
+```bat
+processar_envios.bat
+```
+
+O `.bat` não tem credencial: o importador lê `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `DATABASE_URL` do `.env.local` na raiz (ou do ambiente, que ganha). O `--dsn` explícito, quando informado, tem prioridade sobre tudo.
 
 O que ele faz:
 
