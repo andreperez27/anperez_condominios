@@ -15,11 +15,12 @@ O que ele faz
    - a competencia lida do documento tem de casar com a do envio.
    Divergente (incluindo 404 no bucket) -> ``recusado`` com o motivo; o
    objeto NAO e apagado do bucket (fica para correcao).
-4. O extrato da conta de investimento NAO e lido: fica como ``recebido``,
-   com a mensagem "leitura de conteudo ainda nao implementada" — nunca
-   vira ``importado`` (a cobertura nao pode mostrar como lido um documento
-   que ninguem leu). O extrato nao e promovido: o conteudo e conferido,
-   mas o extrato ainda nao tem fluxo de promocao (ETAPA E).
+4. O extrato da CONTA DE INVESTIMENTO (o BTG) tem leitura propria: o
+   documento e' lido, conferido (as equacoes da conta, dentro do
+   proprio PDF) e promovido para a aplicacao (a posicao da conta de
+   investimento). Um PDF sem texto legivel (os rotulos vetorizados) e'
+   RECUSADO com o motivo — o importador nunca computa numero de
+   documento que nao leu.
 5. Balancete e despesas locais VALIDOS seguem o fluxo existente
    (validar -> promover), com as mesmas regras do ``processar``; se a
    validacao falhar, NADA e escrito no painel (a competencia fica em
@@ -188,6 +189,107 @@ def _registrar_mensagem(conexao, fonte_id: str, mensagem: str, layout: str | Non
         LOG.error("nao foi possivel atualizar a fonte %s: %s", fonte_id, erro)
 
 
+def _gravar_staging_extrato(competencia: str, mensagem: str) -> None:
+    """Grava o que reprovou no staging (com o motivo)."""
+    from .config import PASTA_STAGING
+
+    try:
+        PASTA_STAGING.mkdir(parents=True, exist_ok=True)
+        (PASTA_STAGING / f"{competencia}-extrato_aplicacao.json").write_text(
+            json.dumps(
+                {
+                    "competencia": competencia,
+                    "situacao": "reprovada",
+                    "origem": "pendentes",
+                    "documento": "extrato_aplicacao",
+                    "mensagem": mensagem,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+    except OSError as erro:
+        LOG.warning("nao foi possivel gravar o staging: %s", erro)
+
+
+def _ler_extrato_aplicacao(
+    dsn: str,
+    condominio_id: str,
+    fonte: dict,
+    destino: Path,
+    competencia: str,
+) -> tuple[str, str]:
+    """Le o extrato da conta de investimento (o BTG) e promove a aplicacao.
+
+    Devolve ``(situacao, mensagem)``. As situacoes:
+      * ``promovido``  — o documento confere e a posicao foi gravada;
+      * ``reprovado``  — o documento leu, mas os numeros nao fecham (o
+        arquivo fica na fila, com o motivo, e o motivo vai para o staging);
+      * ``recusado``   — o documento NAO pode ser lido (PDF sem texto
+        legivel, competencia diferente, ou o condominio sem a aplicacao).
+    """
+    from .competencia import validar_mes_cheio
+    from .parsers.extrato_aplicacao import (
+        ExtratoAplicacaoLegivelError,
+        parse_extrato_aplicacao,
+    )
+    from .promocao import (
+        aplicacao_btg,
+        promover_extrato_aplicacao,
+        saldo_anterior_da_aplicacao,
+    )
+    from .validacoes import reprovou, validar_extrato_aplicacao
+
+    try:
+        dados = parse_extrato_aplicacao(destino)
+    except ExtratoAplicacaoLegivelError as erro:
+        return "recusado", str(erro)
+    except Exception as erro:  # arquivo quebrado, pdf que nao abre...
+        return "recusado", f"nao foi possivel ler o extrato da conta de investimento: {erro}"
+
+    if not dados.competencia:
+        return "recusado", "o extrato da conta de investimento nao informa um periodo legivel"
+    if dados.competencia != competencia:
+        return "recusado", (
+            f"o periodo interno do documento ({dados.competencia}) "
+            f"nao corresponde a competencia escolhida ({competencia})"
+        )
+    ok, motivo = validar_mes_cheio(dados.periodo)
+    if not ok:
+        return "recusado", f"periodo recusado: {motivo}"
+
+    # --- as validacoes cruzadas DENTRO do documento ---
+    falhas = reprovou(validar_extrato_aplicacao(dados))
+    if falhas:
+        return "reprovado", "; ".join(r.mensagem for r in falhas)
+
+    from .db import com_conexao
+
+    with com_conexao(dsn) as conexao:
+        aplicacao = aplicacao_btg(conexao, condominio_id)
+        if aplicacao is None:
+            return "recusado", (
+                "o condominio nao tem a aplicacao 'Aplicação Financeira' (a conta "
+                "de investimento do BTG) — cadastre-a antes de promover o extrato"
+            )
+
+        ano, mes = (int(parte) for parte in competencia.split("-"))
+        anterior = saldo_anterior_da_aplicacao(conexao, condominio_id, ano, mes)
+        if anterior is not None and abs(anterior - float(dados.saldo_anterior or 0)) > 0.01:
+            return "reprovado", (
+                f"o saldo anterior do documento ({float(dados.saldo_anterior or 0):.2f}) "
+                f"nao bate com o saldo final da ultima posicao importada ({anterior:.2f})"
+            )
+
+        promover_extrato_aplicacao(
+            conexao, condominio_id, dados, aplicacao, str(fonte["id"])
+        )
+        conexao.commit()
+
+    return "promovido", "validado e promovido"
+
+
 def comando_pendentes(args) -> int:
     from .db import ErroConexao, com_conexao
     from .config import PASTA_REGISTROS, PASTA_STAGING, VARIAVEL_DSN
@@ -279,17 +381,25 @@ def comando_pendentes(args) -> int:
                     )
                 continue
 
-            # extrato da conta de investimento: NUNCA lido
+            # o EXTRATO DA CONTA DE INVESTIMENTO (o BTG): a leitura e' propria
+            # (o PDF nao passa pelo detector generico) — e o documento pode ser
+            # RECUSADO por nao ter texto legivel (rotulos vetorizados).
             if tipo == "extrato_aplicacao":
-                resultado["situacao"] = "pendente_leitura"
-                resultado["mensagem"] = (
-                    "recebido; leitura de conteudo ainda nao implementada"
+                situacao, mensagem = _ler_extrato_aplicacao(
+                    dsn, args.condominio_id, fonte, destino, competencia
                 )
-                with com_conexao(dsn) as conexao:
-                    _registrar_mensagem(
-                        conexao, fonte["id"],
-                        "recebido; leitura de conteudo ainda nao implementada",
-                    )
+                resultado["situacao"] = situacao
+                resultado["mensagem"] = mensagem
+                if situacao == "recusado":
+                    with com_conexao(dsn) as conexao:
+                        _recusar(conexao, fonte["id"], resultado, mensagem)
+                elif situacao == "reprovado":
+                    _gravar_staging_extrato(competencia, mensagem)
+                    with com_conexao(dsn) as conexao:
+                        _registrar_mensagem(
+                            conexao, fonte["id"],
+                            f"reprovado na validacao: {mensagem}",
+                        )
                 continue
 
             # o CONTEUDO diz o que o arquivo e

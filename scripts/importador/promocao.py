@@ -16,13 +16,19 @@ O que e' gravado:
 
 from __future__ import annotations
 
-from .modelos import DadosBalancete, DadosDespesasLocais
+from .config import LAYOUT_ARQUIVO, TIPO_EXTRATO_APLICACAO
+from .modelos import DadosBalancete, DadosDespesasLocais, DadosExtratoAplicacao
 from .texto import para_casamento
 
 SECAO_RECEITAS = "receitas_ordinarias"
 SECAO_DESPESAS = "despesas_ordinarias"
 SECAO_RECEITAS_EXTRA = "receitas_extraordinarias"
 SECAO_DESPESAS_EXTRA = "despesas_extraordinarias"
+
+#: O nome (normalizado) da aplicacao que recebe a conta do BTG. A conta de
+#: investimento e' UMA conta: ela entra inteira nessa aplicacao (a
+#: vinculada ao Fundo de Reserva).
+NOME_APLICACAO_BTG = "APLICACAO FINANCEIRA"
 
 
 def fundos_do_condominio(conexao, condominio_id: str) -> list[dict]:
@@ -296,3 +302,120 @@ def _soma_creditos(balancete: DadosBalancete) -> float:
 
 def _soma_debitos(balancete: DadosBalancete) -> float:
     return round(sum(l.debitos for l in balancete.resumo_financeiro), 2)
+
+
+# ===========================================================================
+# A CONTA DE INVESTIMENTO (o extrato do BTG)
+# ===========================================================================
+
+
+def aplicacao_btg(conexao, condominio_id: str) -> dict | None:
+    """A aplicacao que recebe a conta de investimento do BTG.
+
+    A conta do BTG e' UMA conta (conta corrente + fundos): ela entra
+    inteira na aplicacao "Aplicacao Financeira" — a vinculada ao Fundo de
+    Reserva. Se o condominio nao tem essa aplicacao, devolve ``None`` (o
+    documento NAO e' promovido: nao se inventa onde o dinheiro esta).
+    """
+    with conexao.cursor() as cursor:
+        cursor.execute(
+            "select id, codigo, nome from public.fundos "
+            " where condominio_id = %s and natureza = 'aplicacao_financeira' and ativo "
+            " order by codigo",
+            (condominio_id,),
+        )
+        linhas = cursor.fetchall()
+
+    for linha in linhas:
+        if para_casamento(linha[2]) == NOME_APLICACAO_BTG:
+            return {"id": str(linha[0]), "codigo": linha[1], "nome": linha[2]}
+    for linha in linhas:
+        if para_casamento(linha[1]) == "APL":
+            return {"id": str(linha[0]), "codigo": linha[1], "nome": linha[2]}
+    return None
+
+
+def saldo_anterior_da_aplicacao(
+    conexao, condominio_id: str, ano: int, mes: int
+) -> float | None:
+    """O saldo final da ULTIMA posicao anterior desta aplicacao.
+
+    Serve para conferir o saldo anterior do documento com o que o banco
+    ja sabe (a conta do BTG e' a mesma de um mes para o outro).
+    """
+    with conexao.cursor() as cursor:
+        cursor.execute(
+            "select ac.saldo_final from public.aplicacao_financeira_competencia ac "
+            "  join public.competencias c on c.id = ac.competencia_id "
+            " where ac.condominio_id = %s "
+            "   and (c.ano, c.mes) < (%s, %s) "
+            " order by c.ano desc, c.mes desc limit 1",
+            (condominio_id, ano, mes),
+        )
+        linha = cursor.fetchone()
+    if not linha or linha[0] is None:
+        return None
+    return float(linha[0])
+
+
+def promover_extrato_aplicacao(
+    conexao,
+    condominio_id: str,
+    dados: DadosExtratoAplicacao,
+    aplicacao: dict,
+    fonte_id: str | None,
+) -> dict:
+    """Grava a posicao da conta de investimento na tabela das aplicacoes.
+
+    UMA linha por (competencia, aplicacao) — a conta do BTG inteira. A
+    equacao da aplicacao e' garantida pelo proprio banco (a constraint
+    `aplicacao_financeira_equacao`).
+
+    O `status_competencia` NAO e' tocado: a fonte 'extrato' (no enum do
+    banco) pertence ao extrato da CONTA CORRENTE — marcar o extrato do
+    BTG como importado ali seria dizer que o documento da conta corrente
+    foi lido.
+    """
+    ano, mes = (int(parte) for parte in dados.competencia.split("-"))
+    competencia_id = id_competencia(conexao, condominio_id, ano, mes)
+
+    with conexao.cursor() as cursor:
+        cursor.execute(
+            "insert into public.aplicacao_financeira_competencia ("
+            " condominio_id, competencia_id, aplicacao_id, saldo_anterior, aportes,"
+            " rendimentos, resgates, impostos_tarifas, saldo_final, fonte_id, linha_origem"
+            ") values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0)"
+            " on conflict (competencia_id, aplicacao_id) do update set"
+            "   saldo_anterior = excluded.saldo_anterior,"
+            "   aportes = excluded.aportes,"
+            "   rendimentos = excluded.rendimentos,"
+            "   resgates = excluded.resgates,"
+            "   impostos_tarifas = excluded.impostos_tarifas,"
+            "   saldo_final = excluded.saldo_final,"
+            "   fonte_id = excluded.fonte_id",
+            (
+                condominio_id,
+                competencia_id,
+                aplicacao["id"],
+                round(float(dados.saldo_anterior or 0), 2),
+                round(float(dados.aportes or 0), 2),
+                round(float(dados.rendimentos or 0), 2),
+                round(float(dados.resgates or 0), 2),
+                round(float(dados.impostos_tarifas or 0), 2),
+                round(float(dados.saldo_final or 0), 2),
+                fonte_id,
+            ),
+        )
+        if fonte_id:
+            cursor.execute(
+                "update public.fontes_importacao "
+                "   set status = 'importado', layout = %s, mensagem = null "
+                " where id = %s",
+                (LAYOUT_ARQUIVO[TIPO_EXTRATO_APLICACAO], fonte_id),
+            )
+
+    return {
+        "competencia_id": competencia_id,
+        "aplicacao_id": aplicacao["id"],
+        "saldo_final": round(float(dados.saldo_final or 0), 2),
+    }

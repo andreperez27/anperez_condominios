@@ -31,7 +31,12 @@ contas nao estiverem classificadas (a etapa E).
 
 from __future__ import annotations
 
-from .modelos import DadosBalancete, DadosDespesasLocais, ResultadoValidacao
+from .modelos import (
+    DadosBalancete,
+    DadosDespesasLocais,
+    DadosExtratoAplicacao,
+    ResultadoValidacao,
+)
 from .texto import para_casamento
 
 #: O nome (normalizado) da categoria que e' a conta de despesas locais.
@@ -223,3 +228,178 @@ def validar(
 def reprovou(resultados: list[ResultadoValidacao]) -> list[ResultadoValidacao]:
     """As validacoes que FALHARAM."""
     return [r for r in resultados if not r.passou]
+
+
+# ===========================================================================
+# O EXTRATO DA CONTA DE INVESTIMENTO (o BTG)
+# ===========================================================================
+#
+# O documento tem DUAS partes (a conta corrente e os fundos) e o painel
+# trata as DUAS como UMA conta (a aplicacao). As validacoes:
+#
+#   E1  o Sumario fecha: conta corrente + fundos = total (liquido) — no
+#       inicio e no fim do mes;
+#   E2  a conta corrente fecha: saldo anterior + creditos - debitos = saldo
+#       final;
+#   E3  a posicao da conta corrente = o saldo final da movimentacao;
+#   E4  os resgates INTERNOS (vistos na conta corrente) = o total de
+#       resgates dos fundos;
+#   E5  as aplicacoes INTERNAS (vistas na conta corrente) = o total de
+#       aplicacoes dos fundos;
+#   E6  a EQUACAO DA APLICACAO: saldo_final = saldo_anterior + aportes +
+#       rendimentos - resgates - impostos.
+#
+# Nenhuma delas depende do banco: sao todas conferencias DENTRO do
+# documento (o cruzamento com a competencia anterior fica na promocao).
+
+
+def validar_extrato_aplicacao(
+    dados: DadosExtratoAplicacao,
+) -> list[ResultadoValidacao]:
+    """Roda as validacoes cruzadas do extrato da conta de investimento."""
+    resultados: list[ResultadoValidacao] = []
+
+    def adicionar(nome: str, passou: bool, mensagem: str, esperado=None, encontrado=None):
+        resultados.append(
+            ResultadoValidacao(
+                nome=nome,
+                passou=passou,
+                mensagem=mensagem,
+                valor_esperado=esperado,
+                valor_encontrado=encontrado,
+            )
+        )
+
+    totais = dados.totais_impressos
+
+    def numero(chave: str) -> float | None:
+        valor = totais.get(chave)
+        return None if valor is None else float(valor)
+
+    # --- E1: o Sumario fecha (conta corrente + fundos = total) ---
+    for momento, rotulo in (("anterior", "inicio"), ("atual", "fim")):
+        conta = numero(f"sumario_conta_corrente_{momento}")
+        fundos = numero(f"sumario_fundos_{momento}")
+        total = numero(f"sumario_total_{momento}")
+        if conta is None or fundos is None or total is None:
+            adicionar(
+                f"E1 Sumario fecha ({rotulo} do mes)",
+                False,
+                f"o Sumario nao tem os saldos {rotulo}s do mes",
+            )
+            continue
+        soma = round(conta + fundos, 2)
+        passou = abs(soma - total) <= 0.01
+        adicionar(
+            f"E1 Sumario fecha ({rotulo} do mes)",
+            passou,
+            "" if passou else (
+                f"a conta corrente ({conta:.2f}) + os fundos ({fundos:.2f}) = {soma:.2f} "
+                f"nao bate com o total do Sumario ({total:.2f})"
+            ),
+            esperado=total,
+            encontrado=soma,
+        )
+
+    # --- E2: a conta corrente fecha (saldo anterior + creditos - debitos) ---
+    if dados.saldo_movimentacao_anterior is None or dados.saldo_movimentacao_final is None:
+        adicionar("E2 a conta corrente fecha", False,
+                  "a movimentacao da conta corrente nao tem saldo anterior e final")
+    elif dados.creditos_conta_corrente is None or dados.debitos_conta_corrente is None:
+        adicionar("E2 a conta corrente fecha", False,
+                  "a movimentacao da conta corrente nao tem os totais de creditos e debitos")
+    else:
+        esperado = round(
+            float(dados.saldo_movimentacao_anterior)
+            + float(dados.creditos_conta_corrente)
+            + float(dados.debitos_conta_corrente),
+            2,
+        )
+        encontrado = round(float(dados.saldo_movimentacao_final), 2)
+        passou = abs(esperado - encontrado) <= 0.01
+        adicionar(
+            "E2 a conta corrente fecha",
+            passou,
+            "" if passou else (
+                f"o saldo anterior ({dados.saldo_movimentacao_anterior:.2f}) + os creditos "
+                f"({dados.creditos_conta_corrente:.2f}) + os debitos "
+                f"({dados.debitos_conta_corrente:.2f}) = {esperado:.2f} nao bate com o "
+                f"saldo final ({encontrado:.2f})"
+            ),
+            esperado=esperado,
+            encontrado=encontrado,
+        )
+
+    # --- E3: a posicao da conta corrente = o saldo final da movimentacao ---
+    posicao = numero("conta_corrente_posicao")
+    if posicao is None or dados.saldo_movimentacao_final is None:
+        adicionar("E3 a posicao da conta corrente", False,
+                  "o documento nao tem a posicao final da conta corrente")
+    else:
+        esperado = round(float(dados.saldo_movimentacao_final), 2)
+        passou = abs(posicao - esperado) <= 0.01
+        adicionar(
+            "E3 a posicao da conta corrente",
+            passou,
+            "" if passou else (
+                f"a posicao da conta corrente ({posicao:.2f}) nao bate com o saldo final "
+                f"da movimentacao ({esperado:.2f})"
+            ),
+            esperado=esperado,
+            encontrado=posicao,
+        )
+
+    # --- E4/E5: o que se viu na conta corrente = o total dos fundos ---
+    for nome, chave_conta, chave_fundos in (
+        ("E4 resgates internos = total dos fundos", "resgates_internos", "resgates_internos_fundos"),
+        ("E5 aplicacoes internas = total dos fundos", "aplicacoes_internas", "aplicacoes_internas_fundos"),
+    ):
+        da_conta = float(totais.get(chave_conta) or 0.0)
+        dos_fundos = numero(chave_fundos)
+        if dos_fundos is None:
+            adicionar(nome, False, "o documento nao tem o total dos fundos")
+            continue
+        passou = abs(da_conta - dos_fundos) <= 0.01
+        adicionar(
+            nome,
+            passou,
+            "" if passou else (
+                f"o total visto na conta corrente ({da_conta:.2f}) nao bate com o total "
+                f"dos fundos ({dos_fundos:.2f})"
+            ),
+            esperado=dos_fundos,
+            encontrado=da_conta,
+        )
+
+    # --- E6: a EQUACAO DA APLICACAO ---
+    if dados.saldo_anterior is None or dados.saldo_final is None:
+        adicionar("E6 equacao da aplicacao", False,
+                  "o Sumario nao tem o saldo total do inicio e do fim do mes")
+    elif dados.aportes is None or dados.resgates is None or dados.rendimentos is None:
+        adicionar("E6 equacao da aplicacao", False,
+                  "o documento nao permite separar aportes, resgates e rendimentos")
+    else:
+        esperado = round(
+            float(dados.saldo_anterior)
+            + float(dados.aportes)
+            + float(dados.rendimentos)
+            - float(dados.resgates)
+            - float(dados.impostos_tarifas or 0.0),
+            2,
+        )
+        encontrado = round(float(dados.saldo_final), 2)
+        passou = abs(esperado - encontrado) <= 0.01
+        adicionar(
+            "E6 equacao da aplicacao",
+            passou,
+            "" if passou else (
+                f"saldo anterior ({dados.saldo_anterior:.2f}) + aportes ({dados.aportes:.2f}) "
+                f"+ rendimentos ({dados.rendimentos:.2f}) - resgates ({dados.resgates:.2f}) "
+                f"- impostos ({dados.impostos_tarifas or 0.0:.2f}) = {esperado:.2f} nao bate "
+                f"com o saldo final ({encontrado:.2f})"
+            ),
+            esperado=esperado,
+            encontrado=encontrado,
+        )
+
+    return resultados

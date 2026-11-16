@@ -274,11 +274,27 @@ def gerar_extrato(destino: Path, competencia: str = "2026-10") -> Path:
 
 
 def gerar_extrato_aplicacao(destino: Path, competencia: str = "2026-10") -> Path:
-    """Um extrato da conta de investimento (sintetico)."""
+    """Um extrato da conta de investimento SINTETICO, no formato do BTG.
+
+    A estrutura e' a do documento real (Sumario, Movimentacao dos fundos,
+    Movimentacao da conta corrente com os totais). Os valores sao FICTICIOS
+    e fecham as MESMAS equacoes do extrato de verdade:
+
+      * a conta corrente: saldo anterior + creditos - debitos = saldo final
+        (1.000 + 7.000 - 3.000 = 5.000);
+      * o Sumario: conta corrente + fundos = total
+        (1.000 + 9.000 = 10.000 e 5.000 + 7.100 = 12.100);
+      * a aplicacao: saldo_anterior + aportes + rendimentos - resgates =
+        saldo_final (10.000 + 5.000 + 100 - 3.000 = 12.100).
+    """
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
 
     ano, mes = competencia.split("-")
+    ultimo_dia = "31" if mes in ("01", "03", "05", "07", "08", "10", "12") else "30"
+    periodo = f"Período de 01/{mes}/{ano[-2:]} a {ultimo_dia}/{mes}/{ano[-2:]}"
+    data_final = f"{ultimo_dia}/{mes}/{ano[-2:]}"
+
     destino.parent.mkdir(parents=True, exist_ok=True)
     pdf = canvas.Canvas(str(destino), pagesize=A4)
     largura, altura = A4
@@ -289,13 +305,160 @@ def gerar_extrato_aplicacao(destino: Path, competencia: str = "2026-10") -> Path
         pdf.setFont(fonte, tamanho)
         pdf.drawString(40, y, texto)
 
+    def cabecalho(y):
+        linha(y, "Extrato da Conta Investimento")
+        y -= 16
+        linha(y, periodo)
+        return y
+
+    # ---------------- pagina 1: a capa ----------------
     y = altura - 60
-    linha(y, "Extrato Conta de Aplicação")
+    linha(y, "Extrato da Conta Investimento")
     y -= 16
-    linha(y, f"Período 01/{mes}/{ano} até 31/{mes}/{ano}")
-    y -= 24
-    linha(y, "SALDO ANTERIOR")
-    linha(y, "205,00")
+    linha(y, "Informações detalhadas sobre investimentos")
+    y -= 16
+    linha(y, NOME_CONDOMINIO_AMOSTRA)
+    y -= 16
+    linha(y, "Conta investimento 000000001")
+    y -= 16
+    linha(y, periodo)
+    y -= 16
+    linha(y, "Emitido em 04/11/26 10:00")
+    pdf.showPage()
+
+    # ---------------- pagina 2: o Sumario ----------------
+    y = cabecalho(altura - 60)
+    y -= 16
+    linha(y, "Distribuição da Carteira")
+    y -= 14
+    linha(y, "CONTA CORRENTE 41,67%")
+    y -= 14
+    linha(y, "FUNDOS DE INVESTIMENTO 58,33%")
+    y -= 20
+    linha(y, f"Sumário - Distribuição em {data_final}")
+    y -= 14
+    linha(
+        y,
+        "Mercados Saldo Bruto R$ 30/09/26 Saldo Líquido R$ 30/09/26 "
+        "Saldo Bruto R$ 31/10/26 Saldo Líquido R$ 31/10/26",
+    )
+    y -= 14
+    linha(y, f"{'Conta Corrente':<25}{'1.000,00':>15}{'1.000,00':>15}{'5.000,00':>15}{'5.000,00':>15}")
+    y -= 14
+    linha(y, f"{'Fundos de Investimento':<25}{'9.000,00':>15}{'9.000,00':>15}{'7.100,00':>15}{'7.100,00':>15}")
+    y -= 14
+    linha(y, f"{'Total':<25}{'10.000,00':>15}{'10.000,00':>15}{'12.100,00':>15}{'12.100,00':>15}")
+    pdf.showPage()
+
+    # ---------------- pagina 3: os fundos ----------------
+    y = cabecalho(altura - 60)
+    y -= 16
+    linha(y, "Distribuição - Fundos de Investimento")
+    y -= 14
+    linha(y, "FUNDO DE EXEMPLO FIRF CRPR 100.00%")
+    y -= 20
+    linha(y, "Fundo de Investimento - Posição - Portfólio de fundos")
+    y -= 14
+    linha(
+        y,
+        "Data Referência Saldo Líquido R$ Quantidade de Cotas Cotação Atual R$ "
+        "Saldo Bruto R$ Provisão de IR R$ Provisão de IOF R$ Saldo Líquido R$ "
+        "Variação Nominal R$",
+    )
+    y -= 14
+    linha(y, f"{data_final} 7.100,00 100,00000000 71,00000000 7.100,00 0,00 - 7.100,00 100,00")
+    y -= 14
+    linha(y, "Total em fundos 7.100,00 0,00 - 7.100,00 100,00")
+    y -= 20
+    linha(y, "Fundo de Investimento - Movimentação - Fundo de Exemplo FIRF CrPr")
+    y -= 14
+    linha(
+        y,
+        "Data Transação Quantidade de Cotas Valor da Cota R$ Valor Bruto R$ "
+        "IR R$ IOF R$ Valor Líquido R$",
+    )
+    y -= 14
+    linha(y, f"02/10/26 RESGATE TOTAL 2.000,00000000 1,00000000 2.000,00 0,00 - 2.000,00")
+    y -= 14
+    linha(y, "Total de")
+    y -= 14
+    linha(y, "- - - - -")
+    y -= 14
+    linha(y, "Aplicações")
+    y -= 14
+    linha(y, "Total de")
+    y -= 14
+    linha(y, "2.000,00000000 2.000,00 0,00 - 2.000,00")
+    y -= 14
+    linha(y, "Resgates")
+    pdf.showPage()
+
+    # ---------------- pagina 4: a conta corrente ----------------
+    y = cabecalho(altura - 60)
+    y -= 16
+    linha(y, "Conta corrente - Posição")
+    y -= 14
+    linha(y, "Data Valor financeiro R$")
+    y -= 14
+    linha(y, f"{data_final} 5.000,00")
+    y -= 20
+    linha(y, "Conta corrente - Movimentação")
+    y -= 14
+    linha(y, "Data Descrição Movimentação R$ Saldo conta investimentos R$")
+    y -= 14
+    linha(y, f"01/{mes}/{ano[-2:]} Saldo Anterior 1.000,00")
+    y -= 14
+    linha(y, "03/10/26 000000001 - RESGATE DE COTAS NO FUNDO FUNDO DE EXEMPLO PCO 2.000,00 3.000,00")
+    y -= 14
+    linha(y, f"05/{mes}/{ano[-2:]} DEPOSITO EM C/C VIA RESERVA - CONDOMINIO DE TESTE 5.000,00 8.000,00")
+    y -= 14
+    linha(y, f"10/{mes}/{ano[-2:]} DEBITO EM C/C VIA CIP - CONDOMINIO DE TESTE -3.000,00 5.000,00")
+    y -= 14
+    linha(y, f"{data_final} Saldo Final + Rendimento Provisionado de Saldo Remunerado - 5.000,00")
+    y -= 14
+    linha(y, "Total de")
+    y -= 14
+    linha(y, "7.000,00")
+    y -= 14
+    linha(y, "Créditos")
+    y -= 14
+    linha(y, "Total de")
+    y -= 14
+    linha(y, "-3.000,00")
+    y -= 14
+    linha(y, "Débitos")
+    pdf.showPage()
+    pdf.save()
+    return destino
+
+
+def gerar_extrato_aplicacao_ilegivel(destino: Path) -> Path:
+    """Um PDF de extrato SEM os rotulos (como a emissao vetorizada do BTG).
+
+    So' os numeros saem (o texto do PDF vem desenhado, nao escrito): e' o
+    caso que o importador tem de recusar, com o motivo, em vez de chutar
+    os valores.
+    """
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    pdf = canvas.Canvas(str(destino), pagesize=A4)
+    largura, altura = A4
+    fonte = registrar_fonte()
+
+    def linha(y, texto, tamanho=9):
+        pdf.setFont(fonte, tamanho)
+        pdf.drawString(40, y, texto)
+
+    y = altura - 60
+    linha(y, "99,97%")
+    y -= 20
+    linha(y, "99.511,09 98.507,25 100.593,49 99.400,23")
+    y -= 20
+    linha(y, "28,58 28,58 28,58 28,58")
+    y -= 20
+    linha(y, "99.539,67 98.535,83 100.622,07 99.428,81")
     pdf.showPage()
     pdf.save()
     return destino

@@ -23,8 +23,10 @@ from .texto import para_casamento
 RE_COMPETENCIA = re.compile(r"COMPETENCIA\s*:?\s*(\d{2})/(\d{4})")
 
 #: "Periodo [de:] DD/MM/AAAA ate DD/MM/AAAA" (com ou sem o "de:").
+#: O BTG escreve "Periodo de 01/10/26 a 31/10/26": o ano com DOIS digitos
+#: e o "a" no lugar do "ate" — as duas formas sao aceitas.
 RE_PERIODO = re.compile(
-    r"PERIODO\s*(?:DE\s*:?\s*)?(\d{2}/\d{2}/\d{4})\s*ATE\s*(\d{2}/\d{2}/\d{4})",
+    r"PERIODO\s*(?:DE\s*:?\s*)?(\d{2}/\d{2}/\d{2,4})\s*(?:ATE|A)\s*(\d{2}/\d{2}/\d{2,4})",
 )
 
 #: Qualquer data em dd/mm/aaaa (usada no extrato, que traz o periodo em
@@ -33,6 +35,9 @@ RE_DATA = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 
 
 def _para_data(dia: str, mes: str, ano: str) -> date | None:
+    """Uma data de dd/mm/aaaa (ou dd/mm/aa — o ano vira 20xx)."""
+    if len(ano) == 2:
+        ano = "20" + ano
     try:
         return date(int(ano), int(mes), int(dia))
     except ValueError:

@@ -46,6 +46,7 @@ const APLICACOES = [
     competencia_posicao_mes: 10,
     desatualizada: false,
     meses_atraso: 0,
+    saldo_anterior: 3545,
     aportes: 5000,
     rendimentos: 310,
     resgates: 1200,
@@ -62,6 +63,7 @@ function montarPainel({
   caixaLocal = null,
   acessoRubricas = true,
   aplicacoes = APLICACOES,
+  documentos = [],
 } = {}) {
   const saldos = saldosDaCompetencia(SALDOS, COMP)
   const aplicacoesPainel = aplicacoesDaCompetencia(aplicacoes, COMP)
@@ -83,6 +85,7 @@ function montarPainel({
     categorias: despesasPorCategoria(COMPOSICAO, COMP),
     evolucaoSaldo: evolucaoDoSaldo(SALDOS, aplicacoes),
     caixaLocal: caixaLocal || caixaLocalDoMes([], COMP),
+    documentos,
     acessoRubricas,
     carregando: false,
     erro: null,
@@ -218,10 +221,10 @@ describe('dashboard — o card Conta Investimento BTG', () => {
       }),
     )
     expect(screen.getByText('Conta Investimento BTG')).toBeInTheDocument()
-    expect(screen.getByText('extrato ainda não enviado')).toBeInTheDocument()
+    expect(screen.getByText('sem extrato recebido até agora')).toBeInTheDocument()
   })
 
-  it('extrato desatualizado: "—" com o aviso de atraso (o saldo antigo NUNCA vira saldo do mes)', () => {
+  it('sem extrato no mes: mostra o ULTIMO saldo, com a data da ultima atualizacao', () => {
     renderizar(
       montarPainel({
         aplicacoes: [
@@ -237,9 +240,41 @@ describe('dashboard — o card Conta Investimento BTG', () => {
         ],
       }),
     )
-    expect(screen.getByText(/sem extrato do BTG neste mês/)).toBeInTheDocument()
+    // o valor mostrado e' o ULTIMO saldo conhecido (4.100,00) — e a data dele
+    expect(screen.getAllByText(/4\.100,00/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/última posição: set\/2026/)).toBeInTheDocument()
     // o aviso detalhado aparece NO CARD e no AvisoAplicacoes (abaixo da linha)
     expect(screen.getAllByText(/1 mes\(es\) em atraso/).length).toBeGreaterThan(1)
+  })
+
+  it('com o extrato do mes, mostra o MOVIMENTO: saldo anterior, aportes e resgates', () => {
+    renderizar(montarPainel())
+    // os rotulos tambem aparecem nos cards de fundo: getAllByText
+    expect(screen.getAllByText('Saldo anterior').length).toBeGreaterThan(0)
+    expect(screen.getByText('Aportes')).toBeInTheDocument()
+    expect(screen.getByText('Rendimentos')).toBeInTheDocument()
+    expect(screen.getByText('Resgates')).toBeInTheDocument()
+    expect(screen.getAllByText(/3\.545,00/).length).toBeGreaterThan(0) // saldo anterior
+    expect(screen.getAllByText(/\+ R\$ 5\.000,00/).length).toBeGreaterThan(0) // aporte
+    expect(screen.getAllByText(/− R\$ 1\.200,00/).length).toBeGreaterThan(0) // resgate
+  })
+
+  it('extrato RECUSADO (PDF ilegivel): o card explica o motivo', () => {
+    renderizar(
+      montarPainel({
+        aplicacoes: [{ ...APLICACOES[0], saldo_atual: null, saldo_ultima_posicao: null }],
+        documentos: [
+          {
+            competencia_id: COMP,
+            tipo_documento: 'extrato_aplicacao',
+            documento_nome: 'Extrato da conta de investimento',
+            status: 'recusado',
+          },
+        ],
+      }),
+    )
+    expect(screen.getByText(/extrato recusado/)).toBeInTheDocument()
+    expect(screen.queryByText('sem extrato recebido até agora')).not.toBeInTheDocument()
   })
 })
 

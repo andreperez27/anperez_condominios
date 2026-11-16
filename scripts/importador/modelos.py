@@ -127,6 +127,60 @@ class DadosDespesasLocais:
 
 
 @dataclass
+class DadosExtratoAplicacao:
+    """O que o parser do extrato da conta de investimento (BTG) extrai.
+
+    A conta do BTG tem DUAS partes — a conta corrente remunerada e os
+    fundos de investimento — e o painel trata as DUAS como UMA conta (a
+    aplicacao). O que entra de fora e' APORTE, o que sai para fora e'
+    RESGATE, e a variacao nominal dos fundos e' o RENDIMENTO do mes.
+
+    Os valores do documento sao LIQUIDOS (ja sem IR/IOF): por isso
+    `impostos_tarifas` e' zero e a equacao da aplicacao fecha exatamente.
+    """
+
+    competencia: str = ""
+    periodo: Periodo | None = None
+
+    #: O saldo LIQUIDO total da conta no inicio do mes (a linha 'Total' do
+    #: Sumario) e no fim do mes.
+    saldo_anterior: float | None = None
+    saldo_final: float | None = None
+
+    #: A parte da conta que e' conta corrente remunerada (a soma do Sumario).
+    saldo_conta_corrente_anterior: float | None = None
+    saldo_conta_corrente_final: float | None = None
+
+    #: A parte da conta que esta em fundos de investimento.
+    saldo_fundos_anterior: float | None = None
+    saldo_fundos_final: float | None = None
+
+    #: A movimentacao da conta corrente do BTG.
+    creditos_conta_corrente: float | None = None
+    debitos_conta_corrente: float | None = None
+    saldo_movimentacao_anterior: float | None = None
+    saldo_movimentacao_final: float | None = None
+
+    #: Dinheiro que mudou de lugar DENTRO da conta: o fundo vira conta
+    #: corrente (resgate interno) e a conta corrente vira fundo (aplicacao
+    #: interna). NUNCA e' aporte nem resgate da aplicacao.
+    resgates_internos: float | None = None
+    aplicacoes_internas: float | None = None
+
+    #: A variacao nominal dos fundos (o RENDIMENTO do mes).
+    rendimentos: float | None = None
+    #: Os impostos/tarifas: os valores do documento sao LIQUIDOS (zero).
+    impostos_tarifas: float = 0.0
+
+    #: O que ENTROU de fora (aporte) e o que SAIU para fora (resgate).
+    aportes: float | None = None
+    resgates: float | None = None
+
+    #: Os totais impressos no documento (para a conferencia).
+    totais_impressos: dict[str, float | None] = field(default_factory=dict)
+
+
+@dataclass
 class ResultadoValidacao:
     """O resultado de uma validacao cruzada."""
 

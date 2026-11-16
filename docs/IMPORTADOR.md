@@ -146,6 +146,50 @@ O fundo de cada linha é casado pelo **nome normalizado** (sem acento,
 maiúsculas): "CONTA BENFEITORIAS" no balancete casa com "Conta Benfeitorias"
 no cadastro. É por isso que o `seed.sql` traz os **nomes de exibição**.
 
+#### O extrato da conta de investimento (o BTG)
+
+A conta do BTG tem duas partes — a **conta corrente remunerada** e os
+**fundos de investimento** — e o painel trata as duas como **uma conta só**
+(a aplicação "Aplicação Financeira", a vinculada ao Fundo de Reserva). O que
+o documento diz vira uma linha em `aplicacao_financeira_competencia`:
+
+| Campo | De onde vem |
+|---|---|
+| `saldo_anterior` | o saldo **líquido** total do Sumário no início do mês |
+| `saldo_final` | o saldo **líquido** total do Sumário no fim do mês |
+| `aportes` | créditos da conta corrente **−** os resgates internos |
+| `resgates` | débitos da conta corrente **−** as aplicações internas |
+| `rendimentos` | a variação nominal dos fundos (a linha "Total em fundos") |
+| `impostos_tarifas` | zero — os valores do documento são **líquidos** |
+
+O **resgate interno** (o fundo virou conta corrente) e a **aplicação
+interna** (a conta corrente virou fundo) são dinheiro que mudou de lugar
+**dentro** da conta: não são aporte nem resgate da aplicação. É essa
+separação que faz a equação fechar:
+
+```
+saldo_final = saldo_anterior + aportes + rendimentos − resgates − impostos
+```
+
+(essa mesma equação é o CHECK do banco: `aplicacao_financeira_equacao`).
+
+**As validações do documento** (todas dentro do próprio PDF):
+
+| # | O que é conferido |
+|---|---|
+| **E1** | O Sumário fecha: conta corrente + fundos = total (no início e no fim do mês). |
+| **E2** | A conta corrente fecha: saldo anterior + créditos − débitos = saldo final. |
+| **E3** | A posição da conta corrente = o saldo final da movimentação. |
+| **E4** | Os resgates internos (vistos na conta corrente) = o total de resgates dos fundos. |
+| **E5** | As aplicações internas (vistos na conta corrente) = o total de aplicações dos fundos. |
+| **E6** | A equação da aplicação (o `saldo_final` bate com a conta). |
+
+**Um PDF sem texto legível é recusado.** O BTG às vezes emite o extrato com
+os rótulos **vetorizados** (desenhados, não escritos): só os números saem,
+e sem OCR não dá para saber qual número é qual. Nesse caso o documento
+fica `recusado`, com a mensagem pedindo **uma nova emissão** — o importador
+nunca computa número de documento que não leu.
+
 ---
 
 ### 3.3b Pendentes (F2): os documentos enviados pelo aplicativo
@@ -172,8 +216,9 @@ O que ele faz:
 3. Confere pelo **conteúdo** (nunca pelo nome): o hash SHA-256 tem de bater; o tipo detectado tem de casar com o campo do envio; o período interno tem de casar com a competência escolhida.
 4. Em qualquer divergência (ou se o objeto não existe no bucket) → status `recusado` com o motivo; o arquivo **continua no bucket** para correção.
 5. Balancete e despesas locais válidos seguem o fluxo existente (validar → promover, na mesma transação e com as mesmas travas).
-6. **Extrato da conta corrente e extrato da conta de investimento**: o conteúdo não é lido (o extrato é da ETAPA E). Ficam como `recebido`, com a mensagem clara no registro; o de investimento aparece na cobertura como "recebido (leitura pendente)" — nunca como importado.
-7. O importador NÃO apaga objetos do bucket, não loga conteúdo de arquivo e falha em um arquivo não perde os demais.
+6. **Extrato da conta de investimento (o BTG)**: tem leitura própria (o PDF não passa pelo detector genérico). O documento é lido, conferido pelas equações da conta e promovido para a aplicação (a posição da conta de investimento, uma linha por competência). Um PDF **sem camada de texto legível** (os rótulos vetorizados) é **recusado com o motivo** — sem OCR não se chuta valor: o certo é pedir uma nova emissão ao banco.
+7. **Extrato da conta corrente** (a planilha `.xls`): o conteúdo continua **não lido** (a leitura da planilha é a ETAPA E). Fica como `recebido`, com a mensagem clara no registro; aparece na cobertura como "recebido (leitura pendente)" — nunca como importado.
+8. O importador NÃO apaga objetos do bucket, não loga conteúdo de arquivo e falha em um arquivo não perde os demais.
 
 **A chave de serviço** (`SUPABASE_SERVICE_ROLE_KEY`), que ignora o RLS, fica só no `.env.local` (fora do Git e **fora de qualquer `VITE_`** — a checagem automática `python scripts/verificar_chaves.py` falha o build se ela aparecer no front ou no repositório). O importador filtra sempre pelo condomínio explicitamente (`--condominio-id`, obrigatório).
 
@@ -203,7 +248,9 @@ python -m pytest scripts/testes -q
 As amostras sintéticas são **geradas por script** (`gerar_amostras.py`), com
 a mesma estrutura dos documentos reais (o balancete com 3 páginas, a conta de
 despesas locais com a página 1, o extrato com o cabeçalho de conta
-corrente) e **valores fictícios**:
+corrente, o **extrato do BTG** no formato real — Sumário, movimentação dos
+fundos e da conta corrente — e uma amostra **ilegível**, que é o PDF com os
+rótulos vetorizados) e **valores fictícios**:
 
 ```powershell
 python -m scripts.testes.gerar_amostras <pasta>
@@ -213,9 +260,10 @@ O teste que toca o banco só roda com `DATABASE_URL` configurado; sem ele, ele
 é pulado (o resto da bateria continua).
 
 Os testes do D2 (`test_parsers.py` e `test_validacoes.py`) cobrem o parser do
-balancete, o da conta de despesas locais, o **fechamento** da conta e cada
+balancete, o da conta de despesas locais, o **fechamento** da conta, cada
 validação cruzada — inclusive os cenários que **reprovam** (com o motivo
-conferido).
+conferido) — e o do extrato do BTG (a equação da aplicação, as seis
+validações do documento e a **recusa** do PDF ilegível).
 
 ---
 
@@ -223,7 +271,7 @@ conferido).
 
 | Etapa | O que falta |
 |---|---|
-| **E** | O parser do extrato `.xls`, a conciliação, a classificação das transferências entre contas, os comprovantes e o OCR. |
+| **E** | O parser do extrato `.xls` da conta corrente, a conciliação, a classificação das transferências entre contas, os comprovantes e o OCR. |
 
 O D1 **recebe, organiza e registra**; o D2 **lê, confere e promove**. Tudo
 isso ainda é local: nada vai para o Supabase hospedado.

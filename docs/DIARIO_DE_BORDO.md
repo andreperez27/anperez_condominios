@@ -3233,6 +3233,68 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 ---
 
+# Etapa 33 (pós-F2) — ETAPA E (parte): a leitura do extrato do BTG alimenta o card da conta
+
+Data: 16/11/2026. Pedido: "a leitura destes extratos devem alimentar o card da conta btg, mes que nao tiver o extrato deve mostrar o ultimo saldo enviado com a data da ultima atualizacao" + "no mes de outubro deve mostrar o saldo anterior e o valor de aporte ou retirada".
+
+## O que foi feito
+
+**1. A LEITURA DO EXTRATO DO BTG (o que faltava da ETAPA E).** Novo parser `scripts/importador/parsers/extrato_aplicacao.py` (com o modelo `DadosExtratoAplicacao` em `modelos.py`). Ele lê o PDF do BTG (que tem DUAS partes: a conta corrente remunerada e os fundos de investimento) e devolve a conta **como uma conta só**:
+
+- o **Sumário** (o saldo líquido total no início e no fim do mês, e a divisão entre conta corrente e fundos);
+- a **movimentação da conta corrente** (saldo anterior, créditos, débitos, saldo final);
+- a **movimentação dos fundos** (as aplicações e os **resgates internos** — dinheiro que mudou de lugar DENTRO da conta);
+- o **"Total em fundos"** (a variação nominal = o rendimento do mês).
+
+**A separação (a regra que faz a conta fechar):**
+
+```
+aporte     = créditos da conta corrente − resgates internos
+resgate    = débitos da conta corrente − aplicações internas
+rendimento = variação nominal dos fundos
+impostos   = 0 (os valores do documento são LÍQUIDOS)
+
+saldo_final = saldo_anterior + aportes + rendimento − resgates − impostos
+```
+
+Prova com o extrato REAL de out/2026: 99.428,81 + 27.502,95 + 150,25 − 86.000,00 − 0 = **41.082,01** (o "Total líquido" do Sumário) — fecha exato.
+
+**2. As validações do documento (E1–E6, todas dentro do próprio PDF):** o Sumário fecha (conta corrente + fundos = total, no início e no fim); a conta corrente fecha (saldo anterior + créditos − débitos = saldo final); a posição da conta corrente = o saldo final da movimentação; os resgates internos vistos na conta corrente = o total dos fundos; o mesmo para as aplicações; e a equação da aplicação. O **banco** ainda confere a equação sozinho (o CHECK `aplicacao_financeira_equacao`).
+
+**3. A promoção:** uma linha em `aplicacao_financeira_competencia` por (competência, aplicação) — a conta do BTG **inteira** na aplicação "Aplicação Financeira" (a vinculada ao Fundo de Reserva, conforme a decisão da sessão anterior). `fontes_importacao` passa a `importado` com o layout `extrato_aplicacao_v1`. **O `status_competencia` NÃO é tocado**: no enum do banco a fonte `extrato` pertence ao extrato da CONTA CORRENTE — marcar ali seria dizer que um documento que não foi lido foi lido.
+
+**4. A integração no `pendentes`** (o fluxo do app): o `extrato_aplicacao` deixou de ser um atalho ("leitura não implementada") e tem leitura própria (o PDF do BTG não passa pelo detector genérico). Também foi preciso o `competencia.py` aceitar o período do BTG: "Período de 01/10/26 a 31/10/26" (ano de **dois dígitos** e "a" no lugar de "até").
+
+## O PDF DE SETEMBRO/2026 — recusado (e por quê)
+
+A emissão de setembro veio com os rótulos **vetorizados** (desenhados, não escritos): só os números saem do texto, sem "Sumário", "Total", "Conta corrente" — sem OCR não dá para saber qual número é qual. Conforme a decisão da sessão anterior ("recusar com mensagem clara"), o documento ficou **`recusado`** com a mensagem: *"o PDF do extrato nao tem camada de texto legivel (os rotulos vieram vetorizados) ... Peca uma NOVA EMISSAO do extrato ao BTG (PDF com texto selecionavel) e envie o arquivo de novo."* O arquivo continua no bucket; basta reenviar a nova emissão.
+
+**Consequência no painel:** setembro/2026 fica sem posição (é verdade: o extrato não pôde ser lido) — e o card agora **diz isso** ("extrato recusado — peça uma nova emissão ao BTG"), em vez de um "—" mudo.
+
+## O CARD "CONTA INVESTIMENTO BTG" (o front)
+
+Três estados, sem inventar número:
+
+- **com extrato do mês** — o saldo em destaque e o **MOVIMENTO** no detalhe: *saldo anterior, aportes, rendimentos e resgates* (o dinheiro que entrou e o que saiu; o pedido do usuário);
+- **sem extrato neste mês** — o **último saldo enviado**, com a **data da última atualização** e quantos meses estão em atraso (o valor antigo NUNCA aparece como se fosse o saldo do mês);
+- **sem extrato algum** — "—", com o aviso — ou com o **motivo da recusa**, quando o documento foi recusado.
+
+## Validação
+
+- Python: 50 testes passando (43 + 7 novos: o sumário, a separação aporte/resgate, a equação, as validações, a recusa do PDF ilegível e a recusa no comando `pendentes`).
+- Front: 121/121 testes (119 + 2 novos: o movimento do mês e o extrato recusado); lint 0 erros.
+- No banco (local): `aplicacao_financeira_competencia` com a linha de out/2026 (99.428,81 + 27.502,95 + 150,25 − 86.000,00 = 41.082,01); a fonte de out/2026 `importado` (layout `extrato_aplicacao_v1`) e a de set/2026 `recusado` com o motivo.
+- A promoção é **repetível**: reprocessar o mesmo arquivo regrava a mesma linha (upsert), sem duplicar.
+- Amostra sintética nova: `gerar_extrato_aplicacao` reescrito no formato real do BTG (valores fictícios que fecham as mesmas equações) + `gerar_extrato_aplicacao_ilegivel` (o PDF vetorizado, para o teste da recusa).
+
+## Pendências
+
+1. (nova) **O extrato da conta corrente (.xls) continua sem leitura** — a ETAPA E segue pela planilha (é a outra fonte marcada como `recebido`).
+2. (nova) **Setembro/2026 depende de uma nova emissão do BTG** (o PDF enviado tem os rótulos vetorizados). Quando chegar, basta rodar o `processar_envios.bat` de novo — o documento não precisa ser reenviado para o resto do fluxo.
+3. (mantida) A "Aplicação Reserva de Pintura" (APL2) segue sem posição: ela precisa de extrato próprio.
+
+---
+
 # Etapa 32 (pós-F2) — o dashboard troca o card do caixa local pelo da Conta Investimento BTG
 
 Data: 16/11/2026. Pedido: "retire o card de caixa local do dashboard e coloque um novo chamado Conta Investimento BTG, com o saldo da conta btg".

@@ -90,6 +90,7 @@ function ConteudoDashboard({
   caixaLocal = null,
   categorias = [],
   evolucaoSaldo = [],
+  documentos = [],
   acessoRubricas = false,
   carregando = false,
   erro = null,
@@ -156,6 +157,17 @@ function ConteudoDashboard({
       .filter((a) => a.fundo_origem_id === fundoReserva.fundo?.fundo_id)
     return vinculadas[0] || null
   }, [fundoReserva, aplicacoes])
+
+  // O DOCUMENTO do extrato da conta de investimento da competencia: e' ele
+  // que diz se o extrato chegou (e se foi RECUSADO — por exemplo, o PDF
+  // sem texto legivel).
+  const documentoExtrato = useMemo(
+    () =>
+      (documentos || []).find(
+        (d) => d.competencia_id === competencia?.id && d.tipo_documento === 'extrato_aplicacao',
+      ) || null,
+    [documentos, competencia],
+  )
 
   if (!condominioId) {
     return (
@@ -257,7 +269,11 @@ function ConteudoDashboard({
               )
             })}
 
-            <CartaoContaInvestimento aplicacao={aplicacaoDoFundo} periodo={periodoCurto} />
+            <CartaoContaInvestimento
+              aplicacao={aplicacaoDoFundo}
+              documento={documentoExtrato}
+              periodo={periodoCurto}
+            />
           </section>
 
           {/* O alerta das aplicações desatualizadas (fora do card, para nao
@@ -493,41 +509,93 @@ function ConteudoDashboard({
    O card da conta de investimento (o extrato do BTG, consolidado na
    aplicação vinculada ao Fundo de Reserva). Três estados, SEM INVENTAR
    número:
-     • com extrato do mês   — o saldo em destaque (neutro);
-     • extrato desatualizado — "—" com o alerta (o saldo antigo NUNCA
-       aparece como se fosse do mês);
-     • sem extrato algum     — "—" com o aviso.
+     • com extrato do mês      — o saldo em destaque e o MOVIMENTO do mês
+       (saldo anterior, aportes, rendimentos e resgates: o dinheiro que
+       entrou e o que saiu);
+     • sem extrato neste mês   — o ÚLTIMO saldo enviado, com a DATA da
+       última atualização e o aviso de quantos meses estão em atraso (o
+       valor antigo NUNCA aparece como se fosse o saldo do mês);
+     • sem extrato algum       — "—", com o aviso (ou com o motivo da
+       recusa, quando o documento foi recusado por estar ilegível).
    O alerta detalhado continua no aviso abaixo da linha (AvisoAplicacoes).
    ------------------------------------------------------------------------ */
-function CartaoContaInvestimento({ aplicacao, periodo }) {
+function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
   const temNumero = (v) => v !== null && v !== undefined && !Number.isNaN(Number(v))
   const ativa = Boolean(aplicacao) && temNumero(aplicacao.saldo_atual)
-  const desatualizada = !ativa && Boolean(aplicacao) && temNumero(aplicacao.saldo_ultima_posicao)
-  const valor = ativa ? Number(aplicacao.saldo_atual) : null
+  const ultima = !ativa && Boolean(aplicacao) && temNumero(aplicacao.saldo_ultima_posicao)
+  const valor = ativa
+    ? Number(aplicacao.saldo_atual)
+    : ultima
+      ? Number(aplicacao.saldo_ultima_posicao)
+      : null
+  const dataUltima = ultima
+    ? competenciaCurta(
+        `${aplicacao.competencia_posicao_ano}-${String(aplicacao.competencia_posicao_mes || 0).padStart(2, '0')}`,
+      )
+    : null
   const meses = aplicacao?.meses_atraso
+  const recusado = documento?.status === 'recusado'
 
   return (
     <article className={`indicador ${ativa ? 'indicador--neutro' : 'indicador--alerta'}`}>
       <p className="rotulo">Conta Investimento BTG</p>
       <p className="indicador__valor num">{moeda(valor)}</p>
+      {ativa ? (
+        <dl className="indicador__detalhe">
+          <div>
+            <dt>Saldo anterior</dt>
+            <dd className="num">{moeda(aplicacao.saldo_anterior)}</dd>
+          </div>
+          <div>
+            <dt>Aportes</dt>
+            <dd className="num">
+              {Number(aplicacao.aportes || 0) > 0
+                ? `+ ${moeda(aplicacao.aportes)}`
+                : moeda(aplicacao.aportes)}
+            </dd>
+          </div>
+          <div>
+            <dt>Rendimentos</dt>
+            <dd className="num">
+              {Number(aplicacao.rendimentos || 0) > 0
+                ? `+ ${moeda(aplicacao.rendimentos)}`
+                : moeda(aplicacao.rendimentos)}
+            </dd>
+          </div>
+          <div>
+            <dt>Resgates</dt>
+            <dd className="num">
+              {Number(aplicacao.resgates || 0) > 0
+                ? `− ${moeda(aplicacao.resgates)}`
+                : moeda(aplicacao.resgates)}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
       <p className="indicador__aviso">
         {ativa ? (
           <>
             <Icone nome="check" tamanho={16} />
             <span>extrato do mês no lugar</span>
           </>
-        ) : desatualizada ? (
+        ) : ultima ? (
           <>
             <Icone nome="alerta" tamanho={16} />
             <span>
-              sem extrato do BTG neste mês
+              última posição: {dataUltima}
               {meses ? ` — ${numero(meses)} mes(es) em atraso` : ''}
             </span>
           </>
         ) : (
           <>
             <Icone nome="alerta" tamanho={16} />
-            <span>{aplicacao ? 'extrato ainda não enviado' : 'sem aplicação cadastrada'}</span>
+            <span>
+              {recusado
+                ? 'extrato recusado — peça uma nova emissão ao BTG'
+                : aplicacao
+                  ? 'sem extrato recebido até agora'
+                  : 'sem aplicação cadastrada'}
+            </span>
           </>
         )}
       </p>
