@@ -10,6 +10,10 @@ import pytest
 
 from scripts.importador.parsers.balancete import parse_balancete
 from scripts.importador.parsers.despesas_locais import parse_despesas_locais
+from scripts.importador.parsers.extrato import (
+    ExtratoNaoLidoError,
+    parse_extrato,
+)
 from scripts.importador.parsers.extrato_aplicacao import (
     ExtratoAplicacaoLegivelError,
     parse_extrato_aplicacao,
@@ -111,6 +115,111 @@ def test_a_devolucao_e_separada_das_despesas(tmp_path):
     assert dados.debitos_despesas == 1500.00
     assert dados.debitos_nao_despesas == 0.0
     assert dados.debitos_apenas_despesas == 1500.00
+
+
+# ===========================================================================
+# O EXTRATO DA CONTA CORRENTE (a planilha .xls)
+# ===========================================================================
+
+
+def test_o_extrato_acha_a_competencia_e_o_layout(amostras):
+    dados = parse_extrato(amostras["extrato"])
+    assert dados.layout == "extrato_v3"
+    assert dados.competencia == "2026-10"
+    assert dados.periodo.inicio.day == 1
+    assert dados.periodo.fim.day == 31
+
+
+def test_o_extrato_le_o_bloco_resumo(amostras):
+    """O RESUMO do proprio arquivo (os totais vem em TEXTO BR)."""
+    dados = parse_extrato(amostras["extrato"])
+    assert dados.saldo_inicial == 1000.00
+    assert dados.debito_total == 500.00
+    assert dados.credito_total == 3436.82
+    assert dados.saldo_final == 3936.82
+
+
+def test_o_extrato_fecha_contra_o_proprio_resumo(amostras):
+    """O AUTO-TESTE: as somas do corpo batem com o RESUMO do arquivo."""
+    dados = parse_extrato(amostras["extrato"])
+    assert dados.divergencias == []
+    assert dados.fecha
+
+
+def test_o_extrato_extrai_a_unidade_o_documento_e_o_vencimento(amostras):
+    dados = parse_extrato(amostras["extrato"])
+    primeira = dados.linhas[0]
+    assert primeira.codigo_conta == "1002"
+    assert primeira.descricao_conta == "COTAS CONDOMINIAIS"
+    assert primeira.unidade_numero == "33"
+    assert primeira.documento == "53708659"
+    assert primeira.tipo_movimento == "credito"
+    assert primeira.valor == 840.24
+    # o vencimento vem no historico em dd/mm/aa
+    em_atraso = [l for l in dados.linhas if l.codigo_conta == "1001"][0]
+    assert em_atraso.unidade_numero == "133"
+    assert em_atraso.vencimento is not None
+    assert em_atraso.vencimento.strftime("%d/%m/%Y") == "10/09/2026"
+
+
+def test_o_layout_v2_separa_o_codigo_da_descricao(amostras):
+    """No v2 a coluna 0 vem 'codigo - DESCRICAO'."""
+    dados = parse_extrato(amostras["extrato_v2"])
+    assert dados.layout == "extrato_v2"
+    assert dados.linhas[0].codigo_conta == "1002"
+    assert dados.linhas[0].descricao_conta == "COTAS CONDOMINIAIS"
+    assert dados.divergencias == []
+
+
+def test_uma_planilha_sem_cabecalho_e_recusada(tmp_path):
+    """Uma planilha qualquer vira pendencia — nunca e' processada as cegas."""
+    import xlwt
+
+    caminho = tmp_path / "qualquer.xls"
+    livro = xlwt.Workbook(encoding="utf-8")
+    planilha = livro.add_sheet("qualquer")
+    planilha.write(0, 0, "isto nao e' um extrato")
+    livro.save(str(caminho))
+
+    with pytest.raises(ExtratoNaoLidoError):
+        parse_extrato(caminho)
+
+
+def test_o_extrato_divergente_do_resumo_e_apontado(tmp_path):
+    """Se o corpo nao fecha com o RESUMO, a divergencia e' apontada."""
+    import xlwt
+
+    caminho = tmp_path / "divergente.xls"
+    livro = xlwt.Workbook(encoding="utf-8")
+    planilha = livro.add_sheet("contaCorrente")
+    planilha.write(0, 0, "Conta Corrente")
+    planilha.write(1, 0, "Período")
+    planilha.write(1, 2, "01/10/2026")
+    planilha.write(1, 4, "31/10/2026")
+    for coluna, titulo in enumerate(
+        ("Conta", "Descrição Conta", "Data", "Histórico", "Débito", "Crédito")
+    ):
+        planilha.write(2, coluna, titulo)
+    planilha.write(3, 0, "1002")
+    planilha.write(3, 1, "COTAS CONDOMINIAIS")
+    planilha.write(3, 2, "01/10/2026")
+    planilha.write(3, 3, "RC.UN.000033 RB.53708659 VC.10/10/26")
+    planilha.write(3, 4, 0.0)
+    planilha.write(3, 5, 100.00)
+    planilha.write(5, 0, "RESUMO - CONDOMINIO DE TESTE")
+    planilha.write(6, 0, "SALDO INICIAL")
+    planilha.write(6, 5, "1.000,00")
+    planilha.write(7, 0, "DÉBITO TOTAL")
+    planilha.write(7, 5, "0,00")
+    planilha.write(8, 0, "CRÉDITO TOTAL")
+    planilha.write(8, 5, "900,00")  # <- o corpo diz 100,00
+    planilha.write(9, 0, "SALDO FINAL")
+    planilha.write(9, 5, "1.000,00")
+    livro.save(str(caminho))
+
+    dados = parse_extrato(caminho)
+    assert not dados.fecha
+    assert any("CREDITO TOTAL" in d for d in dados.divergencias)
 
 
 # ===========================================================================

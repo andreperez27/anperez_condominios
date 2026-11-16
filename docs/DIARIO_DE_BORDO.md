@@ -3255,6 +3255,43 @@ Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida",
 
 ---
 
+# Etapa 34 (pós-E) — ETAPA E (fatia 1): o PARSER do extrato da conta corrente (planilha .xls)
+
+Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na fila — o extrato do BTG de set/2026 (**recusado**, o PDF vetorizado) e o extrato da conta corrente de out/2026 (**.xls**, "leitura ainda não implementada"). O BTG foi resolvido na Etapa 33; esta etapa é a **primeira fatia da leitura do `.xls`**.
+
+## O que foi feito
+
+**O parser do extrato** (`scripts/importador/parsers/extrato.py`, com `LinhaExtrato`/`DadosExtrato` em `modelos.py`), seguindo o desenho já escrito em `docs/IMPORTACAO.md` §4.2:
+
+- **Três layouts, um parser**: `extrato_v3` (6 colunas: Conta | Descrição Conta | Data | Histórico | Débito | Crédito), `extrato_v2` (5 colunas, coluna 0 com "código - DESCRIÇÃO") e `extrato_v1` (5 colunas com o código puro — **fora do escopo**: o app antigo o lia errado, data virava histórico; o arquivo vira **pendência**, nunca é processado às cegas);
+- **A regra de ouro**: o parser NÃO decide o que a linha significa — extrai o que está escrito, com o número da linha, e para. Classificar é etapa seguinte;
+- **A conversão do valor é pelo TIPO da célula** (o corpo vem numérico — 0.0 / 1756.34 — e o bloco RESUMO vem em texto BR — '195.855,03'), nunca pela coluna;
+- **A normalização do histórico**: a unidade ("RC.UN.000033" → 33), o documento ("RB.53708659") e o vencimento ("V.10/09/26" → 10/09/2026, com a janela de 2 dígitos explícita);
+- **O AUTO-TESTE obrigatório por arquivo**: as somas do corpo são comparadas com o bloco RESUMO do próprio extrato (saldo inicial + créditos − débitos = saldo final). Se não bater (R$ 0,01), o arquivo é **bloqueado** com a diferença — é o teste que teria pegado o bug do layout v1.
+
+## A prova (nos arquivos REAIS, fora do repositório)
+
+**Os 18 extratos da pasta real fecham exatamente contra o próprio RESUMO** — nenhum arquivo reprovado:
+
+| Arquivos | Layout | Resultado |
+|---|---|---|
+| 2025-05, 2025-06, 2026-06 a 2026-10 | `extrato_v3` | fecha |
+| 2025-07 a 2026-05 | `extrato_v2` | fecha |
+| out/2026 (o enviado pelo app) | `extrato_v3` | 778 linhas · créditos 208.247,15 · débitos 254.342,44 · saldo 149.759,74 = o RESUMO |
+
+## O que falta (a próxima fatia) — a classificação
+
+O extrato tem **92 códigos de conta distintos** e o cadastro (`contas_origem`) mapeia **19** — então **73 códigos ainda não têm destino**. O que muda: o **código** (não a descrição) é que distingue o fundo — "RECEITA PARCELAS ACORDO" aparece em 1006 (conta corrente), 15005 (manutenção de pintura) e 2005/3005 (benfeitorias / fundo de reserva). A regra do prefixo (1xxxx = Conta Condomínio, 15xxx = Manutenção de Pintura, 20xxx = Benfeitorias, 30xxx = Fundo de Reserva) é o caminho, **mas com a ambiguidade 1/10/15/19 que a documentação já registra** — por isso o prefixo é só *fallback*, e a decisão de cada código é do auditor (a tela de conferência).
+
+O caminho que falta (o do `docs/IMPORTACAO.md`): classificação sugerida → `staging_lancamentos` → **conferência no app** → `fn_aprovar_staging` → `lancamentos` → `fn_reconciliar_competencia` (a conciliação extrato × balancete, que **já existe** no banco e hoje fica sem o lado do extrato).
+
+## Validação
+
+- Python: 57 testes passando (50 + 7 novos: layout, RESUMO, o auto-teste, a unidade/documento/vencimento, o v2, a planilha qualquer recusada e o arquivo divergente apontado).
+- Amostras sintéticas novas: `gerar_extrato` reescrito no formato real (v3, com o RESUMO em texto BR) e `gerar_extrato_v2` (o layout de 5 colunas).
+
+---
+
 # Etapa 33 (pós-F2) — ETAPA E (parte): a leitura do extrato do BTG alimenta o card da conta
 
 Data: 16/11/2026. Pedido: "a leitura destes extratos devem alimentar o card da conta btg, mes que nao tiver o extrato deve mostrar o ultimo saldo enviado com a data da ultima atualizacao" + "no mes de outubro deve mostrar o saldo anterior e o valor de aporte ou retirada".

@@ -247,7 +247,74 @@ def gerar_despesas_locais(destino: Path, competencia: str = "2026-10") -> Path:
 
 
 def gerar_extrato(destino: Path, competencia: str = "2026-10") -> Path:
-    """Um extrato sintetico (.xls), no cabecalho do original."""
+    """Um extrato sintetico (.xls), no cabecalho do original.
+
+    O formato e' o do arquivo REAL de out/2026: a aba 'contaCorrente', o
+    cabecalho 'Conta | Descricao Conta | Data | Historico | Debito | Credito'
+    (layout ``extrato_v3``) e o bloco RESUMO no fim (com os totais em
+    TEXTO BR — e' assim que o arquivo real vem).
+    """
+    import xlwt
+
+    ano, mes = competencia.split("-")
+    ultimo_dia = "31" if mes in ("01", "03", "05", "07", "08", "10", "12") else "30"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    livro = xlwt.Workbook(encoding="utf-8")
+    planilha = livro.add_sheet("contaCorrente")
+
+    planilha.write(0, 0, "Conta Corrente")
+    planilha.write(0, 1, NOME_CONDOMINIO_AMOSTRA)
+    planilha.write(1, 0, "Período")
+    planilha.write(1, 1, "DE:")
+    planilha.write(1, 2, f"01/{mes}/{ano}")
+    planilha.write(1, 3, "ATÉ:")
+    planilha.write(1, 4, f"{ultimo_dia}/{mes}/{ano}")
+    planilha.write(2, 0, "Conta")
+    planilha.write(2, 1, "Descrição Conta")
+    planilha.write(2, 2, "Data")
+    planilha.write(2, 3, "Histórico")
+    planilha.write(2, 4, "Débito")
+    planilha.write(2, 5, "Crédito")
+
+    # as linhas do corpo (os valores sao NUMERICOS, como no arquivo real)
+    movimentos = [
+        ("1002", "COTAS CONDOMINIAIS", f"01/{mes}/{ano}", "RC.UN.000033 RB.53708659 VC.10/10/26", 0.0, 840.24),
+        ("1002", "COTAS CONDOMINIAIS", f"02/{mes}/{ano}", "RC.UN.000121 RB.53708693 VC.10/10/26", 0.0, 840.24),
+        ("1001", "CONDOMINOS EM ATRASO", f"02/{mes}/{ano}", "RC.ATR.UN.000133 RC.53306754 V.10/09/26", 0.0, 1756.34),
+        ("1723", "CAIXA LOCAL", f"10/{mes}/{ano}", "REMESSA DE NUMERARIO P/ DESPESAS LOCAIS", 500.00, 0.0),
+    ]
+    for indice, (conta, descricao, data, historico, debito, credito) in enumerate(movimentos, start=3):
+        planilha.write(indice, 0, conta)
+        planilha.write(indice, 1, descricao)
+        planilha.write(indice, 2, data)
+        planilha.write(indice, 3, historico)
+        planilha.write(indice, 4, debito)
+        planilha.write(indice, 5, credito)
+
+    # o bloco RESUMO (os totais em TEXTO BR, como no arquivo real)
+    total_creditos = 840.24 + 840.24 + 1756.34
+    total_debitos = 500.00
+    saldo_inicial = 1000.00
+    linha = 3 + len(movimentos) + 1
+    planilha.write(linha, 0, f"RESUMO - {NOME_CONDOMINIO_AMOSTRA}")
+    for offset, (rotulo, valor) in enumerate(
+        (
+            ("SALDO INICIAL", f"{saldo_inicial:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")),
+            ("DÉBITO TOTAL", f"{total_debitos:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")),
+            ("CRÉDITO TOTAL", f"{total_creditos:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")),
+            ("SALDO FINAL", f"{saldo_inicial + total_creditos - total_debitos:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")),
+        ),
+        start=1,
+    ):
+        planilha.write(linha + offset, 0, rotulo)
+        planilha.write(linha + offset, 5, valor)
+
+    livro.save(str(destino))
+    return destino
+
+
+def gerar_extrato_v2(destino: Path, competencia: str = "2026-10") -> Path:
+    """Um extrato sintetico no layout v2 (5 colunas, "codigo - DESCRICAO")."""
     import xlwt
 
     ano, mes = competencia.split("-")
@@ -258,17 +325,41 @@ def gerar_extrato(destino: Path, competencia: str = "2026-10") -> Path:
     planilha.write(0, 0, "Conta Corrente")
     planilha.write(0, 1, NOME_CONDOMINIO_AMOSTRA)
     planilha.write(1, 0, "Período")
-    planilha.write(1, 1, f"01/{mes}/{ano}")
-    planilha.write(1, 2, f"31/{mes}/{ano}")
-    planilha.write(3, 0, "Conta")
-    planilha.write(3, 1, "Data")
-    planilha.write(3, 2, "Histórico")
-    planilha.write(3, 3, "Débito")
-    planilha.write(3, 4, "Crédito")
-    planilha.write(4, 0, "1001")
-    planilha.write(4, 1, f"05/{mes}/{ano}")
-    planilha.write(4, 2, "COTAS CONDOMINIAIS")
-    planilha.write(4, 4, "150,00")
+    planilha.write(1, 1, "DE:")
+    planilha.write(1, 2, f"01/{mes}/{ano}")
+    planilha.write(1, 3, "ATÉ:")
+    planilha.write(1, 4, f"31/{mes}/{ano}")
+    planilha.write(2, 0, "Conta")
+    planilha.write(2, 1, "Data")
+    planilha.write(2, 2, "Histórico")
+    planilha.write(2, 3, "Débito")
+    planilha.write(2, 4, "Crédito")
+
+    movimentos = [
+        ("1002 - COTAS CONDOMINIAIS", f"01/{mes}/{ano}", "RC.UN.000033 RB.53708659 VC.10/10/26", 0.0, 840.24),
+        ("1723 - CAIXA LOCAL", f"10/{mes}/{ano}", "REMESSA DE NUMERARIO P/ DESPESAS LOCAIS", 500.00, 0.0),
+    ]
+    for indice, (conta, data, historico, debito, credito) in enumerate(movimentos, start=3):
+        planilha.write(indice, 0, conta)
+        planilha.write(indice, 1, data)
+        planilha.write(indice, 2, historico)
+        planilha.write(indice, 3, debito)
+        planilha.write(indice, 4, credito)
+
+    linha = 3 + len(movimentos) + 1
+    planilha.write(linha, 0, f"RESUMO - {NOME_CONDOMINIO_AMOSTRA}")
+    for offset, (rotulo, valor) in enumerate(
+        (
+            ("SALDO INICIAL", "1.000,00"),
+            ("DÉBITO TOTAL", "500,00"),
+            ("CRÉDITO TOTAL", "840,24"),
+            ("SALDO FINAL", "1.340,24"),
+        ),
+        start=1,
+    ):
+        planilha.write(linha + offset, 0, rotulo)
+        planilha.write(linha + offset, 4, valor)
+
     livro.save(str(destino))
     return destino
 
@@ -472,6 +563,7 @@ def gerar_todas(pasta: Path) -> dict[str, Path]:
         "balancete": gerar_balancete(pasta / "balancete_2026-10.pdf"),
         "despesas_locais": gerar_despesas_locais(pasta / "despesas_locais_2026-10.pdf"),
         "extrato": gerar_extrato(pasta / "extrato_2026-10.xls"),
+        "extrato_v2": gerar_extrato_v2(pasta / "extrato_v2_2026-10.xls"),
         "extrato_aplicacao": gerar_extrato_aplicacao(pasta / "extrato_aplicacao_2026-10.pdf"),
     }
 

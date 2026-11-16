@@ -127,6 +127,50 @@ class DadosDespesasLocais:
 
 
 @dataclass
+class LinhaExtrato:
+    """Uma linha do extrato da conta corrente (o que está escrito nela).
+
+    O parser NAO decide o que a linha significa: ele extrai o que está
+    escrito, com o número da linha, e para. Classificar (a rubrica e o
+    fundo) é etapa seguinte.
+    """
+
+    linha_origem: int
+    texto_origem: str
+    codigo_conta: str = ""
+    descricao_conta: str = ""
+    data: date | None = None
+    historico: str = ""
+    documento: str | None = None
+    unidade_numero: str | None = None
+    vencimento: date | None = None
+    valor: float = 0.0
+    tipo_movimento: str = "credito"
+
+
+@dataclass
+class DadosExtrato:
+    """O que o parser do extrato da conta corrente extrai da planilha."""
+
+    layout: str = ""
+    competencia: str = ""
+    periodo: Periodo | None = None
+    linhas: list[LinhaExtrato] = field(default_factory=list)
+    #: O bloco RESUMO do proprio extrato (o teste do parser).
+    saldo_inicial: float | None = None
+    debito_total: float | None = None
+    credito_total: float | None = None
+    saldo_final: float | None = None
+    #: As divergencias do auto-teste (vazio = o arquivo fecha).
+    divergencias: list[str] = field(default_factory=list)
+
+    @property
+    def fecha(self) -> bool:
+        """O arquivo fecha contra o proprio RESUMO?"""
+        return not self.divergencias
+
+
+@dataclass
 class DadosExtratoAplicacao:
     """O que o parser do extrato da conta de investimento (BTG) extrai.
 
