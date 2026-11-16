@@ -3205,3 +3205,28 @@ O `config_grants_permitidos` segue o contrato: só relações (tabelas/views/seq
 2. (nova) O plano para `pendentes` em 2026-11/2026-12 (quando o auditor subir os documentos reais) é: rodar `python -m scripts.importador pendentes --condominio-id …` com a chave no .env.local; extrato corrente continua para a ETAPA E (não promove, só registra).
 3. (mantida) `saldo_anterior` da linha SALDO REAL no `promocao.py` (soma do mês, não o saldo do mês anterior) — corrigir na ETAPA E.
 4. (mantida) A `planilha_resumo.xlsx` recusada; o extrato da conta de investimento ainda ausente na pasta real.
+
+---
+
+# Etapa 27 (pós-F2) — INCIDENTE: dados importados apagados pela bateria e restaurados
+
+Data: 15/11/2026. Motivo: os dados importados (mai/2025 a set/2026) sumiram na sessão da F2.
+
+## A causa (erro deste agente)
+
+Durante a F2, `supabase\tests\run_tests.ps1` foi executado nesta sessão (para validar o back-end novo). O runner executa `select public.test_limpar_dados();` antes de cada bateria, e essa função apaga TUDO: lançamentos, competências, fontes de importação, balancete, despesas locais, aplicações (não apaga usuários nem o cadastro de fundos/rubricas). O banco local ficou apenas com a fixture fictícia (2026-10). A ordem certa era: bateria primeiro, reimportação depois — exatamente o procedimento documentado na ETAPA 24. Não foi seguido; nada se perdeu de fonte externa (os documentos reais estão fora do repositório, somente leitura), mas o banco local ficou vazio de dados reais por algumas horas.
+
+## Como foi restaurado
+
+1. Verificado que `C:\Users\andre\AppData\Local\Temp\opencode\docs_reais\documentos` (a pasta organizada, 2025-05 a 2026-09) estava intacta.
+2. `python -m scripts.importador receber --entrada <entrada2-flat> --documentos dados_trabalho\documentos --condominio-id …` — 51 documentos identificados (52 arquivos; a `planilha_resumo.xlsx` recusada, como de costume).
+3. `python -m scripts.importador processar --documentos dados_trabalho\documentos --condominio-id … --ignorar 2026-10` — **17/17 competências promovidas** (2025-05 a 2026-09), mesmo resultado da ETAPA 24.
+4. Verificação independente: saldo total de set/2026 = **195.855,03** (idêntico ao medido antes do incidente); Porta Automática: abr/2026 −250,00 e mai/2026 0,00 (idem); aplicacoes = 0 (o extrato do BTG continua inexistente); cobertura da Pendências visível de novo (18 competências). Não há o que "reimportar" de novo para os dados reais — o processar é idempotente (limpa e regrava por competência).
+
+## Lição registrada
+
+`run_tests.ps1` SÓ pode rodar em banco que pode ser zerado (o padrão de recriação documentado: reset → fixture → importação DEPOIS). Depois de rodar a bateria, a reimportação é OBRIGATÓRIA antes de devolver o ambiente ao usuário. Este registro existe para ninguém repetir.
+
+## Estado depois da restauração
+
+Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da fixture), 17 meses promovidos, PA registrada como antes. Nada no remoto. Commit local anterior (F2) permanece válido.
