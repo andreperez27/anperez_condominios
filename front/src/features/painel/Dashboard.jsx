@@ -474,7 +474,13 @@ function ConteudoDashboard({
         aberto={envioAberto}
         aoFechar={() => setEnvioAberto(false)}
         mesInicial={mesEnvioPadrao}
-        depoisDeEnvio={carregar}
+        /* NADA de `carregar` aqui: a tela inteira viraria "Carregando o
+           painel..." e o painel de envio MONTARIA de novo (os campos e o
+           resumo do envio sumiriam — o usuario veria o painel "reiniciado"
+           e acharia que nada aconteceu). A cobertura NUNCA e' exibida no
+           dashboard; quem mostra "recebido" e a tela de Pendencias (que
+           revalida ao montar). */
+        depoisDeEnvio={undefined}
       />
     </div>
   )

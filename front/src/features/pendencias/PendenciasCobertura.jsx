@@ -142,7 +142,13 @@ export default function PendenciasCobertura({
       />
     )
   }
-  if (carregando) return <EstadoCarregando mensagem="Carregando a cobertura..." />
+  // A tela cheia de "carregando" so' vale na PRIMEIRA carga. Nas recargas
+  // (ex.: depois de enviar um documento) o conteudo atual fica na tela
+  // enquanto a leitura nova acontece por baixo — trocar pela tela vazia
+  // desmonta o painel de envio (o usuario veria "tudo reiniciado").
+  if (carregando && !documentos.length && !pendencias.length) {
+    return <EstadoCarregando mensagem="Carregando a cobertura..." />
+  }
   if (erro) return <EstadoErro mensagem={erro} aoTentarNovamente={carregar} />
 
   return (
