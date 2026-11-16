@@ -109,6 +109,7 @@ export default function PainelEnvioDocumentos({
   const [confirmando, setConfirmando] = useState([]) // tipos da proxima versao
   const [consultaPendente, setConsultaPendente] = useState(null)
   const [resultados, setResultados] = useState(null)
+  const [avisoSemArquivo, setAvisoSemArquivo] = useState(false)
 
   const url = import.meta.env.VITE_SUPABASE_URL
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -149,6 +150,7 @@ export default function PainelEnvioDocumentos({
       setFase('edição')
       setConfirmando([])
       setResultados(null)
+      setAvisoSemArquivo(false)
     }
   }, [aberto])
 
@@ -179,6 +181,7 @@ export default function PainelEnvioDocumentos({
     }))
 
   function selecionarArquivo(tipo, arquivo) {
+    setAvisoSemArquivo(false)
     const campo = visiveis.find((t) => t.tipo === tipo)
     if (!campo) return
     const validacao = validarArquivo(
@@ -230,6 +233,13 @@ export default function PainelEnvioDocumentos({
   }
 
   async function enviar() {
+    // o botao NUNCA fica mudo: sem arquivo, avisa na hora (fica na edicao,
+    // sem perder o que ja foi escolhido)
+    if (totalPronto === 0) {
+      setAvisoSemArquivo(true)
+      return
+    }
+    setAvisoSemArquivo(false)
     if (!periodo.match(/^\d{4}-(0[1-9]|1[0-2])$/)) {
       setResultados({ erroGeral: 'Escolha uma competência válida.' })
       setFase('resumo')
@@ -267,6 +277,7 @@ export default function PainelEnvioDocumentos({
     setFase('edição')
     setConfirmando([])
     setConsultaPendente(null)
+    setAvisoSemArquivo(false)
   }
 
   async function confirmarEnvio() {
@@ -502,13 +513,17 @@ export default function PainelEnvioDocumentos({
           </Botao>
           {fase !== 'resumo' ? (
             <>
-              {envioDisponivel && totalPronto === 0 ? (
+              {avisoSemArquivo ? (
+                <p className="envio__aviso envio__aviso--erro" role="alert">
+                  Escolha ao menos um arquivo acima (toque na zona ou arraste) para enviar.
+                </p>
+              ) : envioDisponivel && totalPronto === 0 ? (
                 <p className="envio__dica-rodape">
                   Escolha ao menos um arquivo acima para ativar o envio.
                 </p>
               ) : null}
               <Botao
-                desabilitado={!envioDisponivel || totalPronto === 0 || fase === 'enviando' || fase === 'confirmando'}
+                desabilitado={!envioDisponivel || fase === 'enviando' || fase === 'confirmando'}
                 carregando={fase === 'enviando'}
                 onClick={enviar}
               >

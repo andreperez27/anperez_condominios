@@ -213,13 +213,28 @@ describe('painel de envio — o envio em si', () => {
     const input = campo.querySelector('input[type="file"]')
     const arquivo = new File([conteudo], nome, { type: 'application/pdf' })
     fireEvent.change(input, { target: { files: [arquivo] } })
-    // espera o hash terminar: o botao "Enviar documentos" so habilita
-    // quando ha ao menos um campo PRONTO
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Enviar documentos/i })).not.toBeDisabled(),
-    )
+    // espera o hash terminar: o texto de calculo some quando o campo fica PRONTO
+    await screen.findByText(nome)
+    await waitFor(() => expect(campo.textContent).not.toMatch(/calculando assinatura/i))
     return arquivo
   }
+
+  it('sem arquivo: o clique NAO fica mudo — mostra aviso e continua na edicao', async () => {
+    mocks.rpc.mockImplementation(async (nome) => {
+      if (nome === 'fn_listar_tipos_envio') return TIPOS
+      throw new Error(`rpc inesperada: ${nome}`)
+    })
+
+    renderizar()
+    await screen.findByText('Balancete mensal')
+
+    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+
+    expect(await screen.findByText(/escolha ao menos um arquivo/i)).toBeInTheDocument()
+    // nao saiu da edicao: os campos continuam visiveis
+    expect(screen.getByText('Balancete mensal')).toBeInTheDocument()
+    expect(mocks.upload).not.toHaveBeenCalled()
+  })
 
   it('fluxo feliz: consulta nao_enviado, sobe e registra; resumo mostra "aguardando importação (versão 1)"', async () => {
     mocks.rpc.mockImplementation(async (nome) => {

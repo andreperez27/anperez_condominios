@@ -3233,6 +3233,30 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 ---
 
+# Etapa 31 (pós-F2) — envio validado de ponta a ponta; botão nunca mais fica mudo
+
+Data: 16/11/2026. Motivo: o usuário relatou "continua a mesma coisa" — botão de enviar não faz nada e não consegue trocar a competência (queria enviar, por exemplo, o extrato do BTG de um mês antigo, ou apenas um documento).
+
+## O que ficou provado ao vivo (navegador de sessão, código atual)
+
+- Atalho "Enviar" da pendência "Extrato da conta de investimento" abre o painel.
+- Seletor de competência (`<select>`, 84 opções) trocou para **junho de 2025**.
+- Envio de **1 documento só** (sem os outros três): "recebido — aguardando importação (versão 1)".
+- O RPC `fn_registrar_envio_documento` **cria a competência se ela não existir** — "qualquer mês é um mês válido" (migration 0103). Ou seja: enviar documento de competência faltante é suportado de propósito, não por acaso.
+- Clicar em "Enviar documentos" **sem nenhum arquivo** agora mostra o aviso "Escolha ao menos um arquivo acima (toque na zona ou arraste) para enviar." e fica na edição — o botão NUNCA fica mudo (antes ele ficava desabilitado sem arquivo, e o clique não fazia nada, o que confundia).
+
+## Explicação mais provável do "continua a mesma coisa"
+
+A aba aberta no Chrome do usuário (e possivelmente a janela do OpenCode) estava com o código ANTERIOR às correções (`input type="month"`, erro silencioso). A página precisa de **recarga forçada (Ctrl+F5)** para pegar o novo código — o Vite só empurra atualização para abas com o HMR vivo.
+
+## Manutenção
+
+- Artefato sintético do BTG removido (0 objetos no bucket, 0 fontes com `tipo_envio`).
+- Testes do painel atualizados: o sinal de "hash pronto" deixou de ser o botão habilitado e passou ser a ausência do texto "calculando assinatura do arquivo…" no campo.
+- Front: 116/116 testes; lint 0 erros (1 warning antigo aceito).
+
+---
+
 # Etapa 30 (pós-F2) — BUG: o campo de arquivo nao abria o seletor
 
 Data: 16/11/2026. Motivo: o usuário relatou "ainda não estou conseguindo enviar documentos" — clicar no campo de arquivo não abria o seletor.
