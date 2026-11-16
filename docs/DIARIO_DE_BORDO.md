@@ -3230,3 +3230,24 @@ Durante a F2, `supabase\tests\run_tests.ps1` foi executado nesta sessão (para v
 ## Estado depois da restauração
 
 Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da fixture), 17 meses promovidos, PA registrada como antes. Nada no remoto. Commit local anterior (F2) permanece válido.
+
+---
+
+# Etapa 28 (pós-F2) — BUG: "sem condominio ativo" ao abrir a tela de envio
+
+Data: 16/11/2026. Motivo: o usuário relatou que "a tela de enviar documentos nao tem funçao, nenhum botao ativo".
+
+## A causa
+
+Ao abrir `/controle/pendencias` diretamente (ou ao recarregar nela), `condominioAtivo` ficava `null`: SOMENTE o `Painel` (Dashboard) fazia a escolha automática do primeiro condomínio; as telas de Conciliação e Pendências esperavam que o contexto já estivesse com a escolha feita. Resultado na tela: barra "sem condominio ativo", corpo "Selecione um condominio" e NENHUM botão (nem o atalho "Enviar" dos faltantes, nem o painel funcional a partir do Dashboard). Nada a ver com o bucket, com a RPC ou com o React: era estado compartilhado faltando.
+
+## A correção
+
+- A escolha do condomínio inicial migrou para o `SessaoContexto` (quando a lista carrega e nenhum condomínio está ativo, ele escolhe o primeiro) — vale para todas as rotas.
+- O auto-select do `Painel` foi removido (uma só fonte de verdade).
+- O rodapé do painel de envio agora mostra "Escolha ao menos um arquivo acima para ativar o envio." enquanto nenhum arquivo está selecionado (o botão "Enviar documentos" desabilitado sem esse aviso parecia morto).
+
+## Validação
+
+- Teste de regressão novo (o contexto escolhe o primeiro condomínio); 115 testes do front (eram 114); lint sem erro.
+- No navegador, entrando direto em /controle/pendencias: barra com o condomínio, 18 competências, atalho "Enviar" em cada faltante e painel de envio com os 4 campos e os avisos certos.
