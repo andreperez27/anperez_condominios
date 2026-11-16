@@ -3251,3 +3251,25 @@ Ao abrir `/controle/pendencias` diretamente (ou ao recarregar nela), `condominio
 
 - Teste de regressão novo (o contexto escolhe o primeiro condomínio); 115 testes do front (eram 114); lint sem erro.
 - No navegador, entrando direto em /controle/pendencias: barra com o condomínio, 18 competências, atalho "Enviar" em cada faltante e painel de envio com os 4 campos e os avisos certos.
+
+---
+
+# Etapa 29 (pós-F2) — BUG: a tela de envio parecia sem função
+
+Data: 16/11/2026. Motivo: o usuário relatou "tela de enviar documentos nao tem função, nenhum botão ativo".
+
+## Causas (duas, complementares)
+
+1. **"sem condominio ativo"**: `condominioAtivo` só era escolhido pelo Dashboard (Painel); quem abria direto em Pendências (ou recarregava nelas) recebia `null` e nada do papel funcionava — corrigido na etapa 28 (o contexto escolhe o inicial).
+2. **A tela reiniciava depois de enviar**: o painel de envio, depois de cada envio, chamava `carregar()`, que dispara `carregando=true`, e tanto o Dashboard quanto Pendências têm retorno de tela cheia para "Carregando..." — o painel desmontava inteiro, e o usuário via tudo voltar ao normal como se nada tivesse acontecido. O envio já havia acontecido no banco (a RPC retornava `registrado`); a tela só reiniciava.
+
+## A correção
+
+- O `depoisDeEnvio` do Dashboard deixa de ser `carregar()` (o painel nunca reinicia; a cobertura é da Pendências).
+- Em Pendências, a tela "Carregando a cobertura..." só vale na PRIMEIRA carga; nas recargas o conteúdo antigo permanece visível enquanto a nova leitura acontece por baixo.
+- O rodapé do painel mostra "Escolha ao menos um arquivo acima para ativar o envio." enquanto nada foi escolhido, explicando por que o botão "Enviar documentos" está desabilitado.
+
+## Validação
+
+- No app: envio real mostra no campo e no resumo "recebido — aguardando importação (versão 1)"; a nota "Nenhum saldo é alterado agora." aparece; o painel NÃO reinicia mais; a cobertura passa a exibir o documento recebido após o envio.
+- Artefatos sintéticos do envio de teste (byte, hash, nome de arquivo) apagados do banco e do bucket logo depois; nada de teste ficou no ambiente.
