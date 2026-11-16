@@ -3245,6 +3245,14 @@ Data: 16/11/2026. Motivo: o usuário relatou "continua a mesma coisa" — botão
 - O RPC `fn_registrar_envio_documento` **cria a competência se ela não existir** — "qualquer mês é um mês válido" (migration 0103). Ou seja: enviar documento de competência faltante é suportado de propósito, não por acaso.
 - Clicar em "Enviar documentos" **sem nenhum arquivo** agora mostra o aviso "Escolha ao menos um arquivo acima (toque na zona ou arraste) para enviar." e fica na edição — o botão NUNCA fica mudo (antes ele ficava desabilitado sem arquivo, e o clique não fazia nada, o que confundia).
 
+## A CAUSA RAIZ (descoberta logo depois, na mesma etapa)
+
+O relato do usuário mudou para "ao clicar para selecionar a competência a janela fecha" — e aí o hit-testing real (`document.elementFromPoint`) revelou o verdadeiro bug de TODA a série de relatos: **`.modal__fundo` (`position: absolute; inset: 0`) pintava POR CIMA de `.envio__caixa`**, que não tinha `position: relative`. Resultado: todo clique real do usuário dentro do painel caía no fundo → `aoFechar` → o painel fechava (ou o clique "não fazia nada").
+
+Isso explica, um a um: "o seletor de competência não funciona", "o botão enviar não faz nada" e "clicar na competência fecha a janela". Os testes (vitest/fireEvent) e as validações por `evaluate` (`.click()` programático) NÃO passam pelo hit-testing do navegador — por isso estavam verdes enquanto o usuário não conseguia usar o painel.
+
+Correção: `position: relative` em `.envio__caixa` (o modal antigo `.modal__caixa` já fazia isso — a classe nova do F2 esqueceu). Revalidado com `elementFromPoint`: o clique no seletor agora cai no `select.envio__periodo`; no botão, no `<span>` dele.
+
 ## Explicação mais provável do "continua a mesma coisa"
 
 A aba aberta no Chrome do usuário (e possivelmente a janela do OpenCode) estava com o código ANTERIOR às correções (`input type="month"`, erro silencioso). A página precisa de **recarga forçada (Ctrl+F5)** para pegar o novo código — o Vite só empurra atualização para abas com o HMR vivo.

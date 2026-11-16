@@ -9,6 +9,10 @@
 }
 
 .envio__caixa {
+  /* relative obriga: sem ele, o fundo do modal (position: absolute) pinta
+     POR CIMA da caixa e TODOS os cliques reais do usuario caem no fundo —
+     o painel fecha ao tocar em qualquer controle (bug da Etapa 31) */
+  position: relative;
   width: 100%;
   height: 100dvh;
   max-width: 760px;
