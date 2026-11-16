@@ -236,6 +236,33 @@ describe('painel de envio — o envio em si', () => {
     expect(mocks.upload).not.toHaveBeenCalled()
   })
 
+  it('trocar a competência limpa os arquivos anexados (nao manda o documento para o mes errado)', async () => {
+    mocks.rpc.mockImplementation(async (nome) => {
+      if (nome === 'fn_listar_tipos_envio') return TIPOS
+      if (nome === 'fn_consultar_envio_documento') return { status: 'nao_enviado' }
+      throw new Error(`rpc inesperada: ${nome}`)
+    })
+
+    renderizar()
+    await screen.findByText('Balancete mensal')
+    await selecionarBalancete()
+
+    // troca o mes
+    const select = screen.getByLabelText('Competência')
+    fireEvent.change(select, { target: { value: '2025-06' } })
+    expect(select).toHaveValue('2025-06')
+
+    // a nota explica a regra
+    expect(screen.getByText(/trocar o mês limpa a seleção/i)).toBeInTheDocument()
+
+    // o arquivo saiu: clicar em Enviar mostra o aviso, e a RPC de registrar
+    // NUNCA e chamada (o arquivo nao iria para o mes novo)
+    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    expect(await screen.findByText(/escolha ao menos um arquivo/i)).toBeInTheDocument()
+    expect(mocks.upload).not.toHaveBeenCalled()
+    expect(mocks.rpc.mock.calls.some((c) => c[0] === 'fn_registrar_envio_documento')).toBe(false)
+  })
+
   it('fluxo feliz: consulta nao_enviado, sobe e registra; resumo mostra "aguardando importação (versão 1)"', async () => {
     mocks.rpc.mockImplementation(async (nome) => {
       if (nome === 'fn_listar_tipos_envio') return TIPOS

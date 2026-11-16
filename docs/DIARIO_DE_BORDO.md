@@ -3235,6 +3235,12 @@ Banco local idêntico ao estado pós-ETAPA 24: 19 competências (17 reais + 2 da
 
 # Etapa 31 (pós-F2) — envio validado de ponta a ponta; botão nunca mais fica mudo
 
+## Complemento: trocar a competência limpa os arquivos
+
+Pedido do usuário: "cada mudança de competência deve limpar os arquivos, pois se for lançar mais de um mês, não vai funcionar". Correto — o arquivo anexado vale para a competência da vez; manter os arquivos ao trocar o mês registraria o documento no mês errado. Implementado: `trocarCompetencia()` limpa `campos`, sai do resumo/confirmação e volta para a edição. O painel explica a regra numa nota abaixo do seletor: "Os arquivos anexados valem para a competência escolhida — trocar o mês limpa a seleção." Teste de regressão novo (anexar → trocar mês → enviar deve avisar "escolha ao menos um arquivo" e NUNCA chamar a RPC de registro). 21/21 testes do painel; validado ao vivo (anexo → troca → 4 campos vazios).
+
+Para lançar mais de um mês: enviar os documentos de um mês, fechar/reabrir o painel, trocar o mês e enviar de novo — ou trocar o mês dentro do mesmo painel (a troca limpa e o próximo envio já é do novo mês).
+
 Data: 16/11/2026. Motivo: o usuário relatou "continua a mesma coisa" — botão de enviar não faz nada e não consegue trocar a competência (queria enviar, por exemplo, o extrato do BTG de um mês antigo, ou apenas um documento).
 
 ## O que ficou provado ao vivo (navegador de sessão, código atual)

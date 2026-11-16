@@ -280,6 +280,20 @@ export default function PainelEnvioDocumentos({
     setAvisoSemArquivo(false)
   }
 
+  /** Trocar a competência limpa TODOS os arquivos anexados: um arquivo
+      anexado vale para a competência da VEZ — manter os mesmos arquivos ao
+      trocar o mês mandaria o documento errado para o mês errado. Também
+      volta para a edição (sai do resumo/confirmação). */
+  function trocarCompetencia(valor) {
+    setPeriodo(valor)
+    setCampos({})
+    setConfirmando([])
+    setConsultaPendente(null)
+    setResultados(null)
+    setAvisoSemArquivo(false)
+    setFase('edição')
+  }
+
   async function confirmarEnvio() {
     setFase('enviando')
     const consulta = consultaPendente
@@ -434,12 +448,15 @@ export default function PainelEnvioDocumentos({
                   id="envio-competencia"
                   className="envio__periodo"
                   value={periodo}
-                  onChange={(e) => setPeriodo(e.target.value)}
+                  onChange={(e) => trocarCompetencia(e.target.value)}
                 >
                   {opcoesCompetencia().map((op) => (
                     <option key={op.valor} value={op.valor}>{op.rotulo}</option>
                   ))}
                 </select>
+                <p className="envio__nota">
+                  Os arquivos anexados valem para a competência escolhida — trocar o mês limpa a seleção.
+                </p>
               </div>
 
               {erroTipos ? (
