@@ -239,3 +239,47 @@ class ResultadoValidacao:
     mensagem: str = ""
     valor_esperado: float | None = None
     valor_encontrado: float | None = None
+
+
+@dataclass
+class PosicaoBtgHistorica:
+    """Uma posicao do BTG lida da planilha historica (o app antigo).
+
+    A planilha traz o movimento sem a composicao em varios meses: o valor
+    fica em `movimentacao_liquida` (aportes/resgates NULL) e a composicao
+    confirmada (conferida na fonte) fica em `aportes`/`resgates`. O que
+    nao veio escrito fica NULL — nunca zero inventado.
+    """
+
+    competencia: str
+    saldo_anterior: float
+    saldo_final: float
+    aportes: float | None = None
+    resgates: float | None = None
+    movimentacao_liquida: float | None = None
+    rendimento: float | None = None
+    #: A origem do dado: 'planilha_historica' (a carga) ou a competência
+    #: do dado real usado quando a linha e' repetida.
+    origem: str = "planilha_historica"
+    competencia_origem: str = ""
+    data_ultima_atualizacao: date | None = None
+    #: A linha da planilha onde o bloco foi lido (a auditoria aponta).
+    linha_origem: int = 0
+    #: A referencia da celula (ex.: "resumo do saldo!B495:E495").
+    celulas_origem: str = ""
+
+
+@dataclass
+class OcorrenciaAuditoria:
+    """Uma ocorrencia da auditoria (o que NAO se corrige sozinho).
+
+    Cada ocorrencia aponta competencia, valor encontrado, valor esperado
+    e a celula de origem. A decisao e' do auditor.
+    """
+
+    tipo: str
+    competencia: str
+    valor_encontrado: float | None
+    valor_esperado: float | None
+    celula_origem: str
+    mensagem: str = ""

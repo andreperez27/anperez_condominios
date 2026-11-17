@@ -19,6 +19,16 @@ PASTA_DOCUMENTOS = PASTA_DADOS_TRABALHO / "documentos"
 PASTA_STAGING = PASTA_DADOS_TRABALHO / "staging"
 PASTA_REGISTROS = PASTA_DADOS_TRABALHO / "registros"
 
+#: A carga historica do BTG (o seed e a auditoria ficam FORA do Git: e'
+#: dado do condominio). A planilha de origem e' a do app antigo, que
+#: continua sendo SOMENTE LEITURA (nunca escrever nela).
+PASTA_BTG_HISTORICO = PASTA_DADOS_TRABALHO / "btg_historico"
+ARQUIVO_SEED_BTG = PASTA_BTG_HISTORICO / "seed_btg_historico.csv"
+ARQUIVO_AUDITORIA_BTG = PASTA_BTG_HISTORICO / "auditoria_btg_historico.csv"
+PLANILHA_HISTORICA_BTG = (
+    Path.home() / "Desktop" / "condominio" / "Planilha controle do condominio.xlsx"
+)
+
 #: Variavel de ambiente com a conexao do Postgres local.
 VARIAVEL_DSN = "DATABASE_URL"
 

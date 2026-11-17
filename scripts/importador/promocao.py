@@ -17,7 +17,12 @@ O que e' gravado:
 from __future__ import annotations
 
 from .config import LAYOUT_ARQUIVO, TIPO_EXTRATO_APLICACAO
-from .modelos import DadosBalancete, DadosDespesasLocais, DadosExtratoAplicacao
+from .modelos import (
+    DadosBalancete,
+    DadosDespesasLocais,
+    DadosExtratoAplicacao,
+    ultimo_dia_do_mes,
+)
 from .texto import para_casamento
 
 SECAO_RECEITAS = "receitas_ordinarias"
@@ -379,18 +384,31 @@ def promover_extrato_aplicacao(
     ano, mes = (int(parte) for parte in dados.competencia.split("-"))
     competencia_id = id_competencia(conexao, condominio_id, ano, mes)
 
+    # a data do dado que gerou a posicao: o fim do periodo escrito no
+    # extrato; sem periodo confirmado (o layout numerico), a data mais
+    # recente do documento; sem ela, o ultimo dia do mes.
+    data_dado = (
+        dados.periodo.fim
+        if dados.periodo is not None
+        else (dados.data_mais_recente or ultimo_dia_do_mes(ano, mes))
+    )
+
     with conexao.cursor() as cursor:
         cursor.execute(
             "insert into public.aplicacao_financeira_competencia ("
             " condominio_id, competencia_id, aplicacao_id, saldo_anterior, aportes,"
-            " rendimentos, resgates, impostos_tarifas, saldo_final, fonte_id, linha_origem"
-            ") values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0)"
+            " rendimentos, resgates, impostos_tarifas, movimentacao_liquida,"
+            " origem, data_ultima_atualizacao, saldo_final, fonte_id, linha_origem"
+            ") values (%s, %s, %s, %s, %s, %s, %s, %s, null, 'extrato', %s, %s, %s, 0)"
             " on conflict (competencia_id, aplicacao_id) do update set"
             "   saldo_anterior = excluded.saldo_anterior,"
             "   aportes = excluded.aportes,"
             "   rendimentos = excluded.rendimentos,"
             "   resgates = excluded.resgates,"
             "   impostos_tarifas = excluded.impostos_tarifas,"
+            "   movimentacao_liquida = excluded.movimentacao_liquida,"
+            "   origem = excluded.origem,"
+            "   data_ultima_atualizacao = excluded.data_ultima_atualizacao,"
             "   saldo_final = excluded.saldo_final,"
             "   fonte_id = excluded.fonte_id",
             (
@@ -402,6 +420,7 @@ def promover_extrato_aplicacao(
                 round(float(dados.rendimentos or 0), 2),
                 round(float(dados.resgates or 0), 2),
                 round(float(dados.impostos_tarifas or 0), 2),
+                data_dado,
                 round(float(dados.saldo_final or 0), 2),
                 fonte_id,
             ),

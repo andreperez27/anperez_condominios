@@ -15,7 +15,15 @@ import logging
 import sys
 from pathlib import Path
 
-from .config import EXTENSOES_ACEITAS, PASTA_DOCUMENTOS, PASTA_REGISTROS, PASTA_STAGING
+from .config import (
+    ARQUIVO_AUDITORIA_BTG,
+    ARQUIVO_SEED_BTG,
+    EXTENSOES_ACEITAS,
+    PASTA_DOCUMENTOS,
+    PASTA_REGISTROS,
+    PASTA_STAGING,
+    PLANILHA_HISTORICA_BTG,
+)
 from .processar import comando_processar
 from .identificacao import detectar_competencia, identificar
 from .modelos import DocumentoIdentificado
@@ -187,6 +195,154 @@ def _imprimir_relatorio(resumo: dict) -> None:
             print(f"              {documento['mensagem']}")
 
 
+def comando_carga_btg_historico(args) -> int:
+    """A carga historica do BTG (a planilha do app antigo) com DRY-RUN."""
+    import json
+
+    from .db import ErroConexao, com_conexao
+    from .historico_btg import (
+        carregar_no_banco,
+        conferir_composicao,
+        fontes_somas_da_planilha,
+        fontes_somas_de_extratos,
+        gerar_auditoria_csv,
+        gerar_seed_csv,
+        ler_planilha_historica,
+    )
+
+    caminho_planilha = Path(args.planilha).resolve()
+    if not caminho_planilha.is_file():
+        LOG.error("a planilha historica nao existe: %s", caminho_planilha)
+        return 2
+
+    posicoes, ocorrencias = ler_planilha_historica(args.planilha)
+
+    # --- a conferencia da composicao (as transferencias na conta corrente) ---
+    somas = fontes_somas_da_planilha(caminho_planilha)
+    if args.extratos:
+        somas.update(fontes_somas_de_extratos(args.extratos))
+    posicoes, ocorrencias = conferir_composicao(posicoes, somas, ocorrencias)
+
+    # --- os CSVs (o seed completo e a auditoria, FORA do Git) ---
+    seed = gerar_seed_csv(posicoes, args.seed)
+    auditoria = gerar_auditoria_csv(ocorrencias, args.auditoria)
+
+    relatorio = {
+        "planilha": str(caminho_planilha),
+        "seed": str(seed),
+        "auditoria": str(auditoria),
+        "competencias_no_seed": len(posicoes),
+        "primeira": posicoes[0].competencia if posicoes else "",
+        "ultima": posicoes[-1].competencia if posicoes else "",
+        "saldo_final_ultima": posicoes[-1].saldo_final if posicoes else None,
+        "ocorrencias": [
+            {
+                "tipo": o.tipo,
+                "competencia": o.competencia,
+                "valor_encontrado": o.valor_encontrado,
+                "valor_esperado": o.valor_esperado,
+                "celula_origem": o.celula_origem,
+                "mensagem": o.mensagem,
+            }
+            for o in ocorrencias
+        ],
+    }
+
+    # --- a carga no banco (dry-run por padrao) ---
+    if args.condominio_id:
+        try:
+            with com_conexao(args.dsn) as conexao:
+                carga = carregar_no_banco(
+                    conexao,
+                    args.condominio_id,
+                    posicoes,
+                    limite_inicio=args.limite_inicio,
+                    limite_fim=args.limite_fim,
+                    aplicar=args.aplicar,
+                )
+                relatorio["carga"] = carga
+                if args.aplicar and not args.json:
+                    # a conferencia final da carga (critério aprovado)
+                    cursor = conexao.cursor()
+                    cursor.execute(
+                        "select count(*) from public.aplicacao_financeira_competencia ac"
+                        "  join public.fundos f on f.id = ac.aplicacao_id"
+                        " where ac.condominio_id = %s"
+                        "   and f.natureza = 'aplicacao_financeira'",
+                        (args.condominio_id,),
+                    )
+                    total = cursor.fetchone()[0]
+                    relatorio["competencias_no_banco"] = int(total)
+                    esperado = 18
+                    if total != esperado:
+                        relatorio["conferencia_final"] = (
+                            f"CONFERENCIA FALHOU: esperadas {esperado} competencias "
+                            f"(16 do seed + os extratos reais de 09 e 10/2026), "
+                            f"encontradas {total} — REPORTAR AO AUDITOR"
+                        )
+                    else:
+                        relatorio["conferencia_final"] = (
+                            f"conferencia fechou: {total} competencias "
+                            "(16 do seed + os extratos reais de 09 e 10/2026)"
+                        )
+        except ErroConexao as erro:
+            relatorio["erro_banco"] = str(erro)
+            LOG.error("nao foi possivel conectar: %s", erro)
+    else:
+        relatorio["carga"] = None
+
+    if args.json:
+        print(json.dumps(relatorio, indent=2, ensure_ascii=False))
+    else:
+        _imprimir_carga(relatorio)
+
+    # o registro da operacao (FORA do Git)
+    pasta = Path(args.seed).parent
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "carga_btg_historico.json").write_text(
+        json.dumps(relatorio, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    return 0
+
+
+def _imprimir_carga(r: dict) -> None:
+    modo = (r.get("carga") or {}).get("modo", "sem banco")
+    print(f"Planilha:   {r['planilha']}")
+    print(f"Seed:       {r['seed']}  ({r['competencias_no_seed']} competencias: "
+          f"{r['primeira']} a {r['ultima']})")
+    print(f"Auditoria:  {r['auditoria']}  ({len(r['ocorrencias'])} ocorrencias)")
+    print(f"Modo:       {modo}")
+    carga = r.get("carga")
+    if carga:
+        print(f"Limite:     {carga['limite_inicio']} a {carga['limite_fim']}")
+        print(f"Insercoes:  {len(carga['insercoes'])} | Atualizacoes: "
+              f"{len(carga['atualizacoes'])} | Competencias novas: "
+              f"{len(carga['competencias_criadas'])}")
+        if carga.get("modo") != "aplicar":
+            print("")
+            print("  DRY-RUN: nada foi gravado. Use --aplicar para gravar.")
+    recusas = (carga or {}).get("linhas_que_o_banco_recusa") or []
+    if recusas:
+        print("")
+        print("Linhas que o BANCO RECUSA (a equacao nao fecha; nao sao gravadas):")
+        for recusa in recusas:
+            print(
+                f"  {recusa['competencia']}: saldo da planilha "
+                f"{recusa['saldo_encontrado']:.2f}, esperado "
+                f"{recusa['saldo_esperado']:.2f}"
+            )
+    if r.get("competencias_no_banco") is not None:
+        print(f"Competencias no banco (BTG): {r['competencias_no_banco']}")
+        if r.get("conferencia_final"):
+            print(f"Conferencia: {r['conferencia_final']}")
+    if r["ocorrencias"]:
+        print("")
+        print("Ocorrencias da auditoria (NAO corrigidas):")
+        for o in r["ocorrencias"]:
+            print(f"  [{o['tipo']}] {o['competencia']} | {o['celula_origem']}")
+            print(f"      {o['mensagem']}")
+
+
 def construir_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m scripts.importador",
@@ -273,6 +429,46 @@ def construir_parser() -> argparse.ArgumentParser:
     )
     pendentes.add_argument("--registros", default="", help="pasta do registro da operacao")
     pendentes.set_defaults(func=comando_pendentes)
+
+    carga = sub.add_parser(
+        "carga_btg_historico",
+        help="carga historica do BTG (a planilha do app antigo) com dry-run",
+    )
+    carga.add_argument(
+        "--planilha",
+        default=str(PLANILHA_HISTORICA_BTG),
+        help="a planilha controle do app antigo (SOMENTE LEITURA)",
+    )
+    carga.add_argument(
+        "--extratos",
+        default="",
+        help="pasta dos extratos reais organizados (AAAA-MM), para conferir a composicao",
+    )
+    carga.add_argument("--seed", default=str(ARQUIVO_SEED_BTG), help="o CSV de seed de saida")
+    carga.add_argument(
+        "--auditoria", default=str(ARQUIVO_AUDITORIA_BTG), help="o CSV da auditoria de saida"
+    )
+    carga.add_argument(
+        "--condominio-id", default="", help="id do condominio (sem ele, so gera os CSVs)"
+    )
+    carga.add_argument("--dsn", default="", help="conexao do Postgres (ou $DATABASE_URL)")
+    carga.add_argument(
+        "--limite-inicio",
+        default="2025-05",
+        help="a primeira competencia que entra no banco (a decisao da Fase 0)",
+    )
+    carga.add_argument(
+        "--limite-fim",
+        default="2026-08",
+        help="a ultima competencia do historico (de 09/2026 em diante, o dado vem do extrato)",
+    )
+    carga.add_argument(
+        "--aplicar",
+        action="store_true",
+        help="grava no banco (o DEFAULT e' DRY-RUN: nada e' gravado)",
+    )
+    carga.add_argument("--json", action="store_true", help="saida em JSON")
+    carga.set_defaults(func=comando_carga_btg_historico)
 
     return parser
 
