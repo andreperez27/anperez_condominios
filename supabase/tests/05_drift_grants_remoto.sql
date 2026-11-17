@@ -417,13 +417,19 @@ end;
 $$;
 
 
-    ------------------------------------------------------------------
-    -- T51..T59 — o ESTADO da Fase 1.2 (Fase 1.3, F-02 e F-06)
-    ------------------------------------------------------------------
-    -- Mesmas verificacoes do drift local (o arquivo e autocontido e roda
-    -- nos dois ambientes). Cada resultado carrega a CLASSE da diferenca:
-    -- CRITICA / AUSENTE / ADICIONAL / PRIVILEGIO / ESPERADA (informativa).
-
+-- ----------------------------------------------------------------------------
+-- T51..T59 — o ESTADO da Fase 1.2 (Fase 1.3, F-02 e F-06)
+-- ----------------------------------------------------------------------------
+-- Mesmas verificacoes do drift local (o arquivo e autocontido e roda
+-- nos dois ambientes). Cada resultado carrega a CLASSE da diferenca:
+-- CRITICA / AUSENTE / ADICIONAL / PRIVILEGIO / ESPERADA (informativa).
+-- ----------------------------------------------------------------------------
+do $$
+declare
+    v_falhas text;
+    v_qtd    int;
+    v_lista  text;
+begin
     -- T51 — app_owner SEM CREATE permanente (F-01)
     if has_schema_privilege('app_owner', 'public', 'CREATE') then
         insert into drift_remoto_resultado
@@ -675,6 +681,8 @@ $$;
     insert into drift_remoto_resultado
     values (22, 'T59 service_role nas funcoes novas', 'informativo',
             format('%s de 2 funcoes novas (privilégio herdado do default da plataforma)', v_qtd));
+end;
+$$;
 
 -- ----------------------------------------------------------------------------
 -- T50 — ACESSO EFETIVO: o anon nao le NENHUMA linha de storage.objects

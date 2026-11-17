@@ -195,6 +195,18 @@ def _imprimir_relatorio(resumo: dict) -> None:
             print(f"              {documento['mensagem']}")
 
 
+def _padrao_json(o):
+    """O padrao para o json.dumps (Decimal do banco -> float, data -> ISO)."""
+    from datetime import date
+    from decimal import Decimal
+
+    if isinstance(o, Decimal):
+        return float(o)
+    if isinstance(o, date):
+        return o.isoformat()
+    raise TypeError(f"tipo nao serializavel: {type(o).__name__}")
+
+
 def _ocorrencia_para_dict(o) -> dict:
     """A ocorrencia de auditoria serializavel (o JSON do registro)."""
     return {
@@ -298,7 +310,7 @@ def comando_carga_btg_historico(args) -> int:
         relatorio["carga"] = None
 
     if args.json:
-        print(json.dumps(relatorio, indent=2, ensure_ascii=False))
+        print(json.dumps(relatorio, indent=2, ensure_ascii=False, default=_padrao_json))
     else:
         _imprimir_carga(relatorio)
 
@@ -306,7 +318,8 @@ def comando_carga_btg_historico(args) -> int:
     pasta = Path(args.seed).parent
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "carga_btg_historico.json").write_text(
-        json.dumps(relatorio, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(relatorio, indent=2, ensure_ascii=False, default=_padrao_json),
+        encoding="utf-8",
     )
     return 0
 
