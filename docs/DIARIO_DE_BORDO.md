@@ -3654,6 +3654,36 @@ com as migrations novas o numero exato sai do teste 22 da bateria);
 27 pendentes. Depois do push: aplicacao da CARGA (16 do seed) e' uma
 DECISAO SEPARADA do usuario.
 
+## ETAPA 0 e ETAPA 1 EXECUTADAS no remoto (17/11/2026) — bootstrap + push
+
+**Bootstrap (`01-zerar_privilegios_remoto.sql`) rodou** (psql do
+usuario, senha no prompt): defaults de `postgres` sobre `storage`
+REVOGADOS (T50 sanada); conferencias finais LIMPAS — nenhuma linha
+"CONCEDE ACESSO A ANON/AUTHENTICATED" para postgres/app_owner; so
+schemas internos da plataforma e o risco residual aceito do
+`supabase_admin` (24 linhas, todas categorizadas). WARNINGs de A7
+(revocacao de anon em storage nao aplicavel por propriedade) sao o
+desenhado — a protecao efetiva e o RLS (drift T49 = ok). O bootstrap
+NAO mexe no CREATE do app_owner (por design): a T51 e sanada pela
+`20261113002550` (padrao D5: grant -> alter owner -> revoke na mesma
+transacao).
+
+**`supabase db push --linked --yes` aplicou 27/27 migrations** sem
+nenhum erro — o remoto esta em 48/48 (igual ao local). O dry-run
+previo listou exatamente as 27 esperadas. Os WARNINGs de A7 durante a
+02300 sao os de sempre (limitacao de propriedade da plataforma,
+registrados como warning).
+
+**Verificacao de referencia (local):** `config_grants_permitidos` = 28,
+`granularidade_ordem` = 3, 43 tabelas em `public`. O
+`verifica_pos_push.sql` (no container, `/tmp/verifica_pos_push.sql`,
+somente leitura) confere os tres valores contra o remoto.
+
+**Pendente da verificacao final (§4.10):** o drift remoto de novo —
+esperado TUDO ok exceto as 3 informativas (T47/T48/T59); as 9 falhas
+anteriores devem zerar (Classe A pelo bootstrap + 02550; Classe B pelo
+push). Depois: a CARGA (16 do seed) aguarda OK explicito do usuario.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
