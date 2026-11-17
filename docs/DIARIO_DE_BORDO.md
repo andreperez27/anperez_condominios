@@ -3702,6 +3702,40 @@ savepoint por linha. Precisa no remoto: condominio + fundo com
 `continuidade_extrato_real` (985,14) segue PRESERVADA (sem ajuste
 automatico). So com OK explicito do usuario.
 
+## CADASTRO NO REMOTO — decisoes e SQL controlado (17/11/2026)
+
+A carga falhou no remoto com `RuntimeError: o condominio nao tem
+nenhuma aplicacao financeira cadastrada` — diagnostico pelo
+`02_public_data.sql` do backup: **o remoto e' virgem** (so as 16 linhas
+de `config_grants_permitidos` do estado pre-push; SEM condominio,
+perfis, membros, fundos).
+
+**Decisoes do usuario (17/11/2026):** (1) metodo = SQL controlado
+derivado do `seed.sql`, SEM usuarios de teste (o front nao existe
+ainda — Fase 2 — entao "via app" seria de qualquer forma SQL a mao no
+Studio); (2) identidade IGUAL ao seed (id
+`11111111-1111-1111-1111-111111111111`, "Condominio Residencial
+Exemplo") — o comando da carga ja montado continua valido e e' o id
+testado no local; (3) fundos = os 7 do seed (CC, BENF, FR, PINT, SAL,
+PA, APL) — o fluxo mensal vai precisar de todos quando o remoto entrar
+em operacao.
+
+**Artefato:** `dados_trabalho\cadastro_remoto_condominio.sql` (FORA do
+Git — `dados_trabalho/` ignorado). Conteudo: 2 inserts idempotentes
+(`on conflict do nothing`) de condominios + fundos (APL com
+`fundo_origem_id` = FR, exigido pela FK; `ativo = true` explicito —
+default da tabela, mas escrito para leitura clara) + 4 conferencias de
+leitura no fim: condominio = 1, fundos = 7, aplicacao_financeira_ativa
+= 1, `config_visibilidade` = 1 (a policy nasce pelo trigger da
+`20261114003010` no insert do condominio). O minimo viavel seria FR +
+APL (FK), mas o usuario escolheu o conjunto completo do seed.
+
+**Execucao:** psql do usuario, senha no prompt interativo. Depois do
+cadastro: carga `carga_btg_historico` no remoto — dry-run primeiro
+(`Insercoes: 16`, nada recusado), depois `--aplicar`; `$env:PGPASSWORD`
+via `Read-Host -MaskInput` (o psycopg2 nao tem prompt de senha). A
+ocorrencia `continuidade_extrato_real` (985,14) segue PRESERVADA.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
