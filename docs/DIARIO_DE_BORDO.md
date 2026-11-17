@@ -3397,6 +3397,52 @@ CSV em `dados_trabalho/btg_historico/auditoria_btg_historico.csv`:
 - `supabase test db` zera os dados: depois de rodar, reimportar (fontes
   dos extratos reais + `pendentes` + esta carga).
 
+## Continuacao da Etapa 36 — a correcao de 2026-06 e o drift remoto (17/11/2026)
+
+**1. A correcao de 2026-06 veio da planilha (o usuario corrigiu a celula de
+origem — nada de correcao fixa no codigo).** Releitura + carga refeita:
+
+- 2026-06 agora fecha: B=94.680,84, D=423,60, E=95.104,44 (a equacao
+  fecha; E gravado no banco);
+- continuidade: saldo final 2026-06 (95.104,44) = saldo anterior 2026-07;
+- **18 competencias** no banco local (16 do seed 2025-05..2026-08 + as 2
+  do extrato real, 09 e 10/2026); CLI: "conferencia fechou: 18
+  competencias";
+- CSV de Auditoria: **10 ocorrencias** (7 movimentacao_liquida_sem_
+  composicao: 2024-06, 2024-09, 2024-11, 2025-01, 2025-02, 2025-04,
+  2026-02; saldo_anterior_diverge 2025-07; rendimento_vazio_saldo_parado
+  2025-12; rendimento_idenitico_ao_mes_anterior 2026-05);
+- **novidade reportada, NAO corrigida**: com a correcao de 2026-06, a
+  planilha cascategou e 2026-08 fechou em E=97.550,69 (caiu 985,14) — o
+  extrato REAL de setembro abre com 98.535,83. Nova ocorrencia
+  `continuidade_extrato_real` no JSON da carga (encontrado 98.535,83,
+  esperado 97.550,69, celula `resumo do saldo!B680:E680`). E' o mesmo
+  delta da discrepancia original — decisao e' do usuario;
+- serializacao do relatorio JSON corrigida (`_padrao_json` no `cli.py`:
+  Decimal do banco -> float, date -> ISO) — quebrava o registro da
+  operacao depois da carga aplicada.
+
+**2. O `05_drift_grants_remoto.sql` estava ESTRUTURALMENTE quebrado.**
+Reproduzido no local via `docker cp` + `psql -f`: o primeiro `do $$`
+(T42..T50, linha 63) fechava na linha 417 e o bloco T51..T59 (Fase 1.2)
+ficava ORFAO no nivel superior ("syntax error at or near 'if'"). O
+comentario `-- (o $suffix$literais$ ...)` da linha 71 foi testado
+isoladamente e NAO e' a causa (psql nao abre comentario dentro de
+dollar-quote; o teste minimo passou). Correcao: reaberto um segundo
+`do $$ declare v_falhas/v_qtd/v_lista begin` antes do T51 e fechado
+`end; $$;` antes do T50-storage. Validado no local: **21 verificacoes,
+0 falhas** (3 informativas). Commit `9da014a` (com o `_padrao_json`),
+sem push.
+
+**3. O remoto continua NAO tocado.** `npx supabase migration list`
+confirma: remoto so ate `20261112001900` — **28 migrations atras**; a
+17010000 NAO pode ir sozinha (depende da tabela + view + CHECK da
+03500, e a entrada em `config_grants_permitidos` da view vem da
+propria 03500, linha 276). Pre-voo (drift remoto + dry-run + backup)
+montado; aplicacao so depois de OK explicito, em duas etapas. A senha
+do remoto NAO esta em arquivo nenhum do repo (o `supabase/.temp/
+pooler-url` traz so usuario/host) — o usuario executa.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
