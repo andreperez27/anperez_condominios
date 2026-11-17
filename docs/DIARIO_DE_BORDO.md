@@ -3525,6 +3525,46 @@ backup; qualquer alteracao no banco de producao exige OK explicito):
    pendentes (dependencias, operacoes destrutivas, dados, riscos,
    verificacoes).
 
+## DRIFT REMOTO executado (17/11/2026) — resultado completo
+
+O usuario redefiniu a senha do banco remoto (o Supabase NAO permite
+visualizar a senha apos a criacao — so redefinir) e executou o
+`05_drift_grants_remoto.sql` corrigido via `psql -f` no container.
+Resultado: **21 verificacoes — 9 ok, 3 informativas, 9 FALHA**
+(resumo: "DRIFT FALHOU — 9 de 21 verificacoes com problema").
+
+**Ok (9)**: T42 (lista permitida x real — NENHUM drift nos grants
+atuais), T43/T43b, T44/T44b, T45, T46, T49, T41.
+**Informativas (3)**: T47/T48 (ACL residual da plataforma em
+storage.objects/buckets — esperado no hospedado), T59 (0 de 2 funcoes
+novas).
+**FALHA (9), em DUAS classes distintas:**
+
+- **CLASSE A — bootstrap NAO rodou (2):**
+  - T50 (n10): default privilege do `postgres` no schema `storage`
+    concede ALL a anon/authenticated/service_role (a ACL bruta da
+    plataforma);
+  - T51 (n14): `app_owner` COM CREATE no schema public — o F-01.
+  => o `supabase/bootstrap/01-zerar_privilegios_remoto.sql` e
+  PREREQUISITO do backlog, antes de qualquer `db push`;
+- **CLASSE B — Fase 1.2 ausente (7)**: T52 (3 tabelas), T53 (2
+  funcoes), T54 (12 triggers), T55 (`auditoria_log.txid`), T56 (2
+  colunas de fonte nas conciliacoes), T57 (constraint do par
+  canonico), T58 (`app_owner` sem SELECT em `config_grants_permitidos`
+  — o grant vem da `20261113002550`, no backlog). Todas sanadas pelas
+  proprias migrations pendentes — nao exigem acao separada.
+
+**Achado de passagem (defeito no arquivo, a corrigir depois):** a
+verificacao n11 (T50 acesso EFETIVO do anon ao storage) nunca aparece
+nem no local nem no remoto: o `insert` dela esta DENTRO da transacao
+que o `rollback` da linha 743 desfaz, e as configs que ela le usam
+`set_config(..., true)` (local a transacao) — o teste e codigo morto
+na forma atual. Nao afeta o diagnostico (as outras 21 respondem).
+
+Estado do remoto apos o drift: INALTERADO (somente leitura; TEMP table
+descartada ao fim da sessao). Aguardando autorizacao do usuario para o
+backup (Gate A, §4.9).
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
