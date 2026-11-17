@@ -3471,6 +3471,60 @@ e sao REGISTRADOS de novo, linhas 108-112 do `cli.py`) + `processar`
   2026-09), 18 posicoes de BTG, outubro so com o extrato do e2e como
   antes.
 
+## Pre-voo do REMOTO aprovado com condicoes (17/11/2026)
+
+O usuario analisou o relatorio de pre-voo e aprovou a sequencia com 7
+condicoes (a autorizacao cobre SO diagnostico remoto e preparacao de
+backup; qualquer alteracao no banco de producao exige OK explicito):
+
+1. **Corrigir os comandos de backup** — FEITO:
+   - versao do CLI verificada: **2.107.0** (`npx supabase --version`);
+   - flags conferidas no `--help` desta versao: `--file`, `--data-only`,
+     `--role-only`, `--schema`, `--linked` — todas validas;
+   - **`--data-file` NAO existe** no 2.107.0 (sugestao anterior da
+     sessao estava errada); dump de dados = `--data-only --file`;
+   - dump de roles = `--role-only --file` (recriar roles ANTES do
+     schema na restauracao);
+   - os comandos corretos ja existem: **o procedimento do Gate A**
+     (`docs/DEPLOY_REMOTO.md` §4.9, comprovado em 14/11 com ensaio de
+     restauracao que reproduziu 21/21) e o canônico — exportacao por
+     schema (`public`, `storage`, `supabase_migrations`), roles,
+     checksums SHA-256 e container descartavel isolado;
+   - `--linked` + prompt interativo de senha: NENHUMA senha/token/DSN
+     em relatorio, comando ou arquivo;
+   - evidencia via `db dump --local --dry-run`: o dump ESTRUTURAL
+     EXCLUI `auth`, `storage` e todos os schemas gerenciados pela
+     plataforma (lista `--exclude-schema` do pg_dump; DDL deles e
+     gerenciado pela plataforma); o dump de DADOS (`--schema "*"`)
+     INCLUI os dados de `auth`/`storage` exceto as tabelas de
+     historico de migrations (`auth.schema_migrations`,
+     `storage.migrations`, `supabase_functions.migrations`), e usa
+     `session_replication_role = replica` + `--column-inserts`;
+   - limitacoes ja documentadas em §4.9: auth (usuarios/sessoes) nao
+     exportavel com seguranca; ARQUIVOS fisicos dos buckets nao estao
+     no PostgreSQL (so metadados); vault/secretas/chaves de API e
+     configuracoes do projeto fora do escopo do dump.
+2. **A ocorrencia de continuidade de R$ 985,14 (2026-08 x 09/2026)
+   PRESERVADA** — nenhum ajuste automatico: ela segue no JSON da carga
+   (`carga_btg_historico.json`, tipo `continuidade_extrato_real`) e no
+   CSV de Auditoria; decisao e' do usuario.
+3. **Primeira operacao remota autorizada: SO o drift SQL corrigido**
+   (`supabase/tests/05_drift_grants_remoto.sql`, somente leitura — cria
+   so TEMP table; o teste de storage do T50 roda em transacao propria
+   com rollback). Execucao e do usuario (a senha do remoto nao esta no
+   repo). Esperado: 21 linhas (1-10 e 12-22) + resumo; o n=11 (T50
+   acesso efetivo) sai `informativo` no hospedado (objeto de teste sem
+   INSERT direto no storage).
+4. Apos o drift, apresentar a saida completa das 21 verificacoes e o
+   resumo.
+5. Nada aplicado no remoto: sem migrations, sem INSERT/UPDATE/DELETE,
+   sem carga historica — mantido (remoto segue so ate 20261112001900).
+6. Apos o drift, AGUARDAR autorizacao para o backup remoto (comandos
+   do Gate A §4.9).
+7. Depois do backup: planejamento individualizado das 28 migrations
+   pendentes (dependencias, operacoes destrutivas, dados, riscos,
+   verificacoes).
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
