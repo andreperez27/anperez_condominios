@@ -3785,6 +3785,33 @@ conhecida de 2025-07 vem da planilha e ja' esta na Auditoria como
 e usuarios reais do remoto: cadastro separado, quando o fluxo mensal
 for ligado la'.
 
+## VERIFICACAO FINAL DA CARGA OK — implantacao ENCERRADA (17/11/2026)
+
+`dados_trabalho\verifica_carga_remota.sql` rodou no remoto, os 5
+blocos fecharam como esperado:
+1. por origem: **16 x planilha_historica** (nada de 'extrato' ou
+   'repetido');
+2. lista: as 16 com os valores do registro da carga (2026-06 fecha
+   com a planilha corrigida: 94.680,84 + 423,60 = 95.104,44);
+3. equacao: **0 linhas** fora do CHECK nas 3 formas (segunda palavra —
+   o CHECK do banco continua sendo a ultima);
+4. continuidade interna: **1 linha** — 2025-07 (142.176,46 vs
+   142.889,42), a quebra conhecida que VEM da planilha e ja' esta na
+   Auditoria como `saldo_anterior_diverge`;
+5. ausencia de 09/2026 'extrato': **0** (a ocorrencia 985,14 segue
+   preservada — nada ajustado sozinho).
+
+**Estado final do remoto:** 48/48 migrations, drift OK (21
+verificacoes, 0 falhas), referencia igual ao local (28/3/43),
+condominio + 7 fundos cadastrados, 16 competencias BTG carregadas.
+**Pendencias restantes:** (1) ajustar o `esperado = 18` do
+`cli.py:294` (mensagem condicional ou deixar documentado); (2) a
+ocorrencia `continuidade_extrato_real` (985,14) aguarda decisao do
+usuario; (3) rubricas/aliases/contas_origem + usuarios reais do
+remoto, quando o fluxo mensal for ligado la'; (4) codigo morto da
+verificacao n. 11 do `05_drift_grants_remoto.sql` (correcao fora do
+caminho critico).
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
