@@ -1,4 +1,4 @@
-﻿"""Parser do EXTRATO DA CONTA CORRENTE (a planilha .xls da administradora).
+"""Parser do EXTRATO DA CONTA CORRENTE (a planilha .xls da administradora).
 
 Tres layouts — a diferenca e' so ONDE fica cada campo:
 

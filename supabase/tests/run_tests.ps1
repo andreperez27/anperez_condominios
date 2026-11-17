@@ -150,7 +150,11 @@ $MigrationsIdempotentes = @(
     '20261115010100_fase0_documentos_bucket.sql',
     '20261115010200_fase0_fontes_importacao_envio.sql',
     '20261115010300_fase0_rpc_envio_documento.sql',
-    '20261115010400_fase0_view_documentos_competencia.sql'
+    '20261115010400_fase0_view_documentos_competencia.sql',
+    # Etapa 36 (17/11/2026): o historico do BTG e o saldo repetido (a view
+    # v_saldos_aplicacoes ganha colunas NO FIM - por isso ela entra aqui,
+    # DEPOIS da 03500 que a recria sem elas)
+    '20261117010000_fase0_btg_historico_saldo_repetido.sql'
 )
 
 # Snapshot textual de TUDO que vive no schema public (definicoes + grants).

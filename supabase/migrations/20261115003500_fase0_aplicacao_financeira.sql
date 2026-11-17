@@ -155,6 +155,14 @@ grant select on public.aplicacao_financeira_competencia to app_owner;
 -- ============================================================================
 -- v_saldos_aplicacoes — a posicao por competencia (e a ultima posicao)
 -- ============================================================================
+-- A ETAPA 36 (20261117010000) acrescenta colunas NO FIM desta view
+-- (movimentacao_liquida, posicao_origem, data_ultima_atualizacao). O
+-- `create or replace` recusa substituir uma view que tem mais colunas do
+-- que a nova definicao produz, entao a reaplicacao idempotente precisa do
+-- drop antes (a migration da Etapa 36, que vem DEPOIS, recria a view com
+-- as colunas novas; o `drop if exists` nao faz nada no banco novo).
+drop view if exists public.v_saldos_aplicacoes;
+
 create or replace view public.v_saldos_aplicacoes
 with (security_barrier = true) as
 with aplicacoes as (

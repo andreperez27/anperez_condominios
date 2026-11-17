@@ -195,6 +195,18 @@ def _imprimir_relatorio(resumo: dict) -> None:
             print(f"              {documento['mensagem']}")
 
 
+def _ocorrencia_para_dict(o) -> dict:
+    """A ocorrencia de auditoria serializavel (o JSON do registro)."""
+    return {
+        "tipo": o.tipo,
+        "competencia": o.competencia,
+        "valor_encontrado": o.valor_encontrado,
+        "valor_esperado": o.valor_esperado,
+        "celula_origem": o.celula_origem,
+        "mensagem": o.mensagem,
+    }
+
+
 def comando_carga_btg_historico(args) -> int:
     """A carga historica do BTG (a planilha do app antigo) com DRY-RUN."""
     import json
@@ -235,17 +247,7 @@ def comando_carga_btg_historico(args) -> int:
         "primeira": posicoes[0].competencia if posicoes else "",
         "ultima": posicoes[-1].competencia if posicoes else "",
         "saldo_final_ultima": posicoes[-1].saldo_final if posicoes else None,
-        "ocorrencias": [
-            {
-                "tipo": o.tipo,
-                "competencia": o.competencia,
-                "valor_encontrado": o.valor_encontrado,
-                "valor_esperado": o.valor_esperado,
-                "celula_origem": o.celula_origem,
-                "mensagem": o.mensagem,
-            }
-            for o in ocorrencias
-        ],
+        "ocorrencias": [_ocorrencia_para_dict(o) for o in ocorrencias],
     }
 
     # --- a carga no banco (dry-run por padrao) ---
@@ -260,6 +262,10 @@ def comando_carga_btg_historico(args) -> int:
                     limite_fim=args.limite_fim,
                     aplicar=args.aplicar,
                 )
+                carga = dict(carga)
+                carga["ocorrencias"] = [
+                    _ocorrencia_para_dict(o) for o in carga["ocorrencias"]
+                ]
                 relatorio["carga"] = carga
                 if args.aplicar and not args.json:
                     # a conferencia final da carga (critério aprovado)

@@ -15,7 +15,7 @@ import { EstadoCarregando, EstadoErro, EstadoVazio, AvisoSuprimido } from '../..
 import { usePainel } from '../../hooks/usePainel.js'
 import { useSessao } from '../../context/SessaoContexto.jsx'
 import PainelEnvioDocumentos from '../../components/envio/PainelEnvioDocumentos.jsx'
-import { moeda, percentual, competenciaCurta, numero } from '../../lib/formato.js'
+import { moeda, percentual, competenciaCurta, numero, data } from '../../lib/formato.js'
 import { rotuloCompetencia } from '../../lib/periodos.js'
 import { fundosVisiveis } from '../../lib/painel.js'
 import { periodoPadrao } from '../../lib/envioDocumentos.js'
@@ -509,14 +509,19 @@ function ConteudoDashboard({
    O card da conta de investimento (o extrato do BTG, consolidado na
    aplicação vinculada ao Fundo de Reserva). Três estados, SEM INVENTAR
    número:
-     • com extrato do mês      — o saldo em destaque e o MOVIMENTO do mês
-       (saldo anterior, aportes, rendimentos e resgates: o dinheiro que
-       entrou e o que saiu);
-     • sem extrato neste mês   — o ÚLTIMO saldo enviado, com a DATA da
-       última atualização e o aviso de quantos meses estão em atraso (o
-       valor antigo NUNCA aparece como se fosse o saldo do mês);
-     • sem extrato algum       — "—", com o aviso (ou com o motivo da
+     • com dado do mês        — o saldo em destaque e o MOVIMENTO do mês
+       (saldo anterior, aportes, rendimentos e resgates; quando a
+       composição não é conhecida, o MOVIMENTO LÍQUIDO no lugar dos
+       aportes/resgates — a ETAPA 36, o histórico do BTG);
+     • sem dado neste mês     — o ÚLTIMO saldo enviado, com a DATA da
+       última atualização (o "Saldo de dd/mm/AAAA, último extrato BTG
+       recebido") e o aviso de quantos meses estão em atraso (o valor
+       antigo NUNCA aparece como se fosse o saldo do mês);
+     • sem dado algum         — "—", com o aviso (ou com o motivo da
        recusa, quando o documento foi recusado por estar ilegível).
+   A ORIGEM da posição (extrato, histórico do app antigo ou repetido) é
+   a que a view `v_saldos_aplicacoes` expõe — a repetição é computada
+   POR ELA e nunca aparece como dado real.
    O alerta detalhado continua no aviso abaixo da linha (AvisoAplicacoes).
    ------------------------------------------------------------------------ */
 function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
@@ -528,11 +533,29 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
     : ultima
       ? Number(aplicacao.saldo_ultima_posicao)
       : null
-  const dataUltima = ultima
-    ? competenciaCurta(
-        `${aplicacao.competencia_posicao_ano}-${String(aplicacao.competencia_posicao_mes || 0).padStart(2, '0')}`,
-      )
-    : null
+  // ETAPA 36: a DATA do dado que gerou a posicao (o fim do periodo do
+  // extrato, ou o ultimo dia da competencia no historico) — antes de
+  // existir a data, a competencia da posicao.
+  const dataPosicao = aplicacao?.data_ultima_atualizacao
+    ? data(aplicacao.data_ultima_atualizacao)
+    : aplicacao
+      ? competenciaCurta(
+          `${aplicacao.competencia_posicao_ano}-${String(aplicacao.competencia_posicao_mes || 0).padStart(2, '0')}`,
+        )
+      : null
+  // A origem da posicao: o extrato do BTG, a planilha do app antigo ou a
+  // repeticao do saldo (que a view IGNORA — a repeticao e' computada por
+  // ela, nunca contada como dado real).
+  const origem = aplicacao?.posicao_origem || 'extrato'
+  const rotuloOrigem =
+    origem === 'planilha_historica'
+      ? 'saldo do histórico — planilha do app antigo'
+      : 'extrato do mês no lugar'
+  // Quando a planilha traz o movimento SEM a composicao, o valor fica em
+  // movimentacao_liquida (aportes/resgates NULL — nunca zero inventado).
+  const temComposicao =
+    temNumero(aplicacao?.aportes) || temNumero(aplicacao?.resgates)
+  const movLiquido = !temComposicao && temNumero(aplicacao?.movimentacao_liquida)
   const meses = aplicacao?.meses_atraso
   const recusado = documento?.status === 'recusado'
 
@@ -546,14 +569,37 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
             <dt>Saldo anterior</dt>
             <dd className="num">{moeda(aplicacao.saldo_anterior)}</dd>
           </div>
-          <div>
-            <dt>Aportes</dt>
-            <dd className="num">
-              {Number(aplicacao.aportes || 0) > 0
-                ? `+ ${moeda(aplicacao.aportes)}`
-                : moeda(aplicacao.aportes)}
-            </dd>
-          </div>
+          {movLiquido ? (
+            <div>
+              <dt>Movimento líquido</dt>
+              <dd className="num">
+                {Number(aplicacao.movimentacao_liquida) < 0
+                  ? `− ${moeda(Math.abs(aplicacao.movimentacao_liquida))}`
+                  : Number(aplicacao.movimentacao_liquida) > 0
+                    ? `+ ${moeda(aplicacao.movimentacao_liquida)}`
+                    : moeda(aplicacao.movimentacao_liquida)}
+              </dd>
+            </div>
+          ) : (
+            <>
+              <div>
+                <dt>Aportes</dt>
+                <dd className="num">
+                  {Number(aplicacao.aportes || 0) > 0
+                    ? `+ ${moeda(aplicacao.aportes)}`
+                    : moeda(aplicacao.aportes)}
+                </dd>
+              </div>
+              <div>
+                <dt>Resgates</dt>
+                <dd className="num">
+                  {Number(aplicacao.resgates || 0) > 0
+                    ? `− ${moeda(aplicacao.resgates)}`
+                    : moeda(aplicacao.resgates)}
+                </dd>
+              </div>
+            </>
+          )}
           <div>
             <dt>Rendimentos</dt>
             <dd className="num">
@@ -562,27 +608,20 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
                 : moeda(aplicacao.rendimentos)}
             </dd>
           </div>
-          <div>
-            <dt>Resgates</dt>
-            <dd className="num">
-              {Number(aplicacao.resgates || 0) > 0
-                ? `− ${moeda(aplicacao.resgates)}`
-                : moeda(aplicacao.resgates)}
-            </dd>
-          </div>
         </dl>
       ) : null}
       <p className="indicador__aviso">
         {ativa ? (
           <>
             <Icone nome="check" tamanho={16} />
-            <span>extrato do mês no lugar</span>
+            <span>{rotuloOrigem}</span>
           </>
         ) : ultima ? (
           <>
             <Icone nome="alerta" tamanho={16} />
             <span>
-              última posição: {dataUltima}
+              Saldo de {dataPosicao}
+              {origem === 'extrato' ? ', último extrato BTG recebido' : ''}
               {meses ? ` — ${numero(meses)} mes(es) em atraso` : ''}
             </span>
           </>

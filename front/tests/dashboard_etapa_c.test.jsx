@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import Dashboard from '../src/features/painel/Dashboard.jsx'
 import CartaoFundo from '../src/components/ui/CartaoFundo.jsx'
 import { usePainel } from '../src/hooks/usePainel.js'
@@ -242,9 +242,89 @@ describe('dashboard — o card Conta Investimento BTG', () => {
     )
     // o valor mostrado e' o ULTIMO saldo conhecido (4.100,00) — e a data dele
     expect(screen.getAllByText(/4\.100,00/).length).toBeGreaterThan(0)
-    expect(screen.getByText(/última posição: set\/2026/)).toBeInTheDocument()
+    // sem data_ultima_atualizacao, a competencia da posicao vira a data
+    expect(screen.getByText(/Saldo de set\/2026, último extrato BTG recebido/)).toBeInTheDocument()
     // o aviso detalhado aparece NO CARD e no AvisoAplicacoes (abaixo da linha)
     expect(screen.getAllByText(/1 mes\(es\) em atraso/).length).toBeGreaterThan(1)
+  })
+
+  it('a data da ultima atualizacao VEM DA VIEW (o fim do periodo do extrato)', () => {
+    renderizar(
+      montarPainel({
+        aplicacoes: [
+          {
+            ...APLICACOES[0],
+            saldo_atual: null,
+            saldo_ultima_posicao: 4100,
+            desatualizada: true,
+            meses_atraso: 1,
+            data_ultima_atualizacao: '2026-09-30',
+          },
+        ],
+      }),
+    )
+    expect(screen.getByText(/Saldo de 30\/09\/2026, último extrato BTG recebido/)).toBeInTheDocument()
+  })
+
+  it('posicao do HISTORICO (planilha do app antigo): o aviso diz de onde o saldo veio', () => {
+    renderizar(
+      montarPainel({
+        aplicacoes: [
+          {
+            ...APLICACOES[0],
+            posicao_origem: 'planilha_historica',
+          },
+        ],
+      }),
+    )
+    expect(screen.getByText('saldo do histórico — planilha do app antigo')).toBeInTheDocument()
+    expect(screen.queryByText('extrato do mês no lugar')).not.toBeInTheDocument()
+  })
+
+  it('posicao do historico SEM dado no mes: o aviso NAO diz "extrato BTG recebido"', () => {
+    renderizar(
+      montarPainel({
+        aplicacoes: [
+          {
+            ...APLICACOES[0],
+            saldo_atual: null,
+            saldo_ultima_posicao: 4100,
+            competencia_posicao_ano: 2026,
+            competencia_posicao_mes: 9,
+            desatualizada: true,
+            meses_atraso: 1,
+            posicao_origem: 'planilha_historica',
+            data_ultima_atualizacao: '2026-09-30',
+          },
+        ],
+      }),
+    )
+    expect(screen.getByText(/Saldo de 30\/09\/2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/último extrato BTG recebido/)).not.toBeInTheDocument()
+  })
+
+  it('movimento SEM composicao: "Movimento líquido" no lugar de aportes/resgates', () => {
+    renderizar(
+      montarPainel({
+        aplicacoes: [
+          {
+            ...APLICACOES[0],
+            aportes: null,
+            resgates: null,
+            movimentacao_liquida: -77300,
+          },
+        ],
+      }),
+    )
+    const card = screen.getByText('Conta Investimento BTG').closest('article')
+    // o card da aplicacao mostra o movimento liquido com o sinal
+    expect(within(card).getByText('Movimento líquido')).toBeInTheDocument()
+    expect(within(card).getByText(/− R\$ 77\.300,00/)).toBeInTheDocument()
+    // e NAO mostra aportes/resgates no card da aplicacao (nunca 0,00
+    // inventado para celula que nao veio escrita)
+    expect(within(card).queryByText('Aportes')).not.toBeInTheDocument()
+    expect(within(card).queryByText('Resgates')).not.toBeInTheDocument()
+    expect(within(card).queryByText(/R\$\s*0,00/)).not.toBeInTheDocument()
   })
 
   it('com o extrato do mes, mostra o MOVIMENTO: saldo anterior, aportes e resgates', () => {

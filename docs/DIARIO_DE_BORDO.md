@@ -3255,6 +3255,150 @@ Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida",
 
 ---
 
+# Etapa 36 — a CARGA HISTORICA do BTG (a planilha do app antigo) e a regra do SALDO REPETIDO
+
+Data: 17/11/2026. Contexto: a entrada de dados vira um script mensal
+consolidador; a planilha `Planilha controle do condominio.xlsx` (o app
+antigo) traz o historico da conta de investimento de 04/2024 a 08/2026,
+e a conta precisa de uma regra para os meses sem extrato (a partir de
+2026-11).
+
+## O que foi feito
+
+**1. A migration `20261117010000_fase0_btg_historico_saldo_repetido`.**
+Em `aplicacao_financeira_competencia`:
+
+- colunas novas: `movimentacao_liquida`, `origem` (check em `extrato`,
+  `planilha_historica`, `repetido`) e `data_ultima_atualizacao`;
+- `aportes`/`resgates`/`rendimentos` aceitam NULL (celula vazia = dado
+  desconhecido, NUNCA zero inventado);
+- o check de rendimentos >= 0 foi derrubado (a PERDA do fundo e' fato
+  contabil real: -422,49 em 04/2025);
+- o check `aplicacao_financeira_equacao` virou tres formas: composicao
+  (mesmo parcial — componente confirmado e o outro verificado como zero),
+  movimentacao liquida e sem movimento;
+- `v_saldos_aplicacoes` IGNORA linhas `origem = 'repetido'` (a repeticao
+  e' computada POR ELA, nunca contada como dado real) e expoe
+  `posicao_origem` e `data_ultima_atualizacao` (as colunas novas entram
+  NO FIM do select: `create or replace view` recusa reordenar coluna).
+
+**2. O importador: comando `carga_btg_historico`** (`historico_btg.py`,
+DRY-RUN por padrao, `--aplicar` grava):
+
+- le os blocos `APLICACAO BTG` da aba `resumo do saldo`, respeitando as
+  EPOCAS: em 04-05/2024 o rendimento esta em C; de 06/2024 em diante, o
+  rendimento esta em D e C e' a movimentacao liquida;
+- a COMPOSICAO so e' confirmada por fonte: 2025-05 (3.215,68, no extrato
+  real) e 2025-07 (15.581,61 = 10.000 + 5.581,61, nas abas
+  `extrato M07-25`) viram `aportes`; os demais meses com C preenchido
+  ficam `movimentacao_liquida` com aviso na Auditoria (o usuario decide);
+- a coluna G (`TOTAL FUNDO RESERVA`) e' IGNORADA como fonte;
+- o seed completo (29 competencias) vai para
+  `dados_trabalho/btg_historico/seed_btg_historico.csv` FORA do Git; o
+  banco recebe SOMENTE 2025-05 a 2026-08 (decisao da Fase 0);
+- a pre-verificacao da equacao (o espelho do CHECK) recusa ANTES do banco
+  a linha que nao fecha — e o banco segue sendo a ultima palavra
+  (savepoint por linha; licao: o psycopg2 NAO tem
+  `connection.savepoint()`, tem que ser `savepoint`/`rollback to
+  savepoint` em SQL);
+- a conferencia final do `--aplicar` espera 18 competencias.
+
+**3. A regra do SALDO REPETIDO** (`linha_repetida_btg`): a partir de
+2026-11, mes sem extrato gera linha com o saldo final da ultima
+competencia real, movimento todo NULL, `origem='repetido'`,
+`competencia_origem` e `data_ultima_atualizacao` — para o consolidador
+mensal futuro (aba BTG). NUNCA se aplica a < 2026-11.
+
+**4. O front.** O card `Conta Investimento BTG` usa a origem da posicao
+(aviso "saldo do historico — planilha do app antigo" quando a posicao
+vem da carga) e a DATA da ultima atualizacao ("Saldo de dd/mm/AAAA,
+ultimo extrato BTG recebido" — e `formato.data()` foi corrigido para ler
+data pura `AAAA-MM-DD` como LOCAL, senao o fuso atrasava um dia). Quando
+a composicao e' desconhecida, o detalhe mostra "Movimento liquido" no
+lugar de aportes/resgates (nunca "R$ 0,00" inventado).
+
+**5. Testes.** 34 testes Python novos
+(`scripts/testes/test_historico_btg.py`, planilha sintetica), 13 testes
+pgTAP novos no teste 22 (R1–R13: rendimento negativo, movimentacao
+liquida, origem/data na view e a linha repetida IGNORADA — nunca saldo do
+mes, nunca ultima posicao), e 125 testes do front passando.
+
+**6. A bateria completa (`run_tests.ps1`) — BUILD OK, 584 testes.**
+Primeira rodada com 3 falhas, todas de ajuste fino desta etapa:
+
+- **O `supabase test db` NAO e' a bateria**: ele nao provisiona as
+  fixtures (`/tmp/fixtures`), nao liga `track_functions` e ainda roda
+  arquivos que nao sao pgTAP (`05_drift_grants_remoto.sql`, que roda
+  contra o REMOTO, e `drift_entre_ambientes.sql`) — as falhas em massa
+  ("No such file or directory", exit 3) eram artefato do executor, nao
+  regressao. O executor canônico e `supabase\tests\run_tests.ps1`;
+- **o `create or replace view` da ETAPA 36 tinha derrubado o
+  `security_barrier` da view** — restaurado (e a `03500` ganhou
+  `drop view if exists` antes de recriar a view: com as colunas novas no
+  fim, o `create or replace` dela recusa — "cannot change name of view
+  column" — e as 6 migrations novas ainda NAO estao no remoto, entao
+  editar a 03500 e' seguro);
+- **a migration nova entrou na lista de idempotencia do runner**
+  (depois da 03500);
+- **o REVOKE explicito da view** foi acrescido na migration nova (a
+  auditoria estatica exige o revoke NA PROPRIA migration);
+- **BOM** no `scripts/importador/parsers/extrato.py` (regra do repo:
+  UTF-8 sem BOM) e um travessao nao-ASCII no `run_tests.ps1` — os dois
+  apontados pela varredura de encoding.
+
+**7. A reimportacao pos-bateria** (a bateria zera os dados reais — o
+procedimento da ETAPA 24: reset -> fixture -> importacao DEPOIS): os 2
+extratos do BTG voltaram PELO MESMO CAMINHO do app (login do auditor com
+token real, upload no bucket `{cond}/AAAA-MM/extrato_aplicacao/{hash}.pdf`
+— os objetos ja estavam la, o reset so apaga as linhas — e
+`fn_registrar_envio_documento`), `pendentes` promoveu os dois, e a carga
+`--aplicar` regravou as 15 do seed. O banco local fechou com **17
+competencias** de novo (a conferencia 17/18 segue pendente da decisao
+sobre 2026-06). Achado de passagem: os PDFs do BTG NAO passam pelo
+`receber` local (o titulo "Extrato da / Conta Investimento" quebra de
+linha e o de setembro nem tem texto) — o caminho deles e o envio pelo
+app, onde o tipo e' escolhido no formulario.
+
+## A carga no banco LOCAL (o Supabase REMOTO NAO foi tocado)
+
+Dry-run e `--aplicar` rodaram no LOCAL: 15 das 16 competencias do seed
+gravadas + as 2 do extrato real = **17 competencias**. A 16ª (2026-06)
+foi RECUSADA pelo check da equacao: a planilha traz saldo final
+96.089,58, mas anterior + movimento + rendimento da 95.104,44
+(diferenca de 985,14) — conforme a regra, NADA corrigido sozinho: a
+linha esta no relatorio de recusas e na Auditoria, aguardando decisao.
+A conferencia final, portanto, deu 17/18 ate a decisao do usuario sobre
+2026-06. A continuidade 08/2026 (98.535,83) → 09/2026 (extrato real)
+fechou.
+
+## A Auditoria (11 ocorrencias, nenhuma corrigida)
+
+CSV em `dados_trabalho/btg_historico/auditoria_btg_historico.csv`:
+
+- **7 meses com movimento sem composicao** (C preenchido, fonte
+  inexistente ou nao conferida): 2024-06 (974,28), 2024-09 (3.272,04),
+  2024-11 (18.371,88), 2025-01 (3.180,05), 2025-02 (5.152,13), 2025-04
+  (2.754,77) e 2026-02 (-77.300,00, resgate) — ficam em
+  `movimentacao_liquida`, aportes/resgates NULL;
+- **2025-07**: o saldo anterior (142.176,46) nao e' o saldo final de
+  2025-06 (142.889,42) — diferenca de -712,96;
+- **2025-12**: rendimento vazio e saldo parado (165.900,16);
+- **2026-04 e 2026-05**: rendimento idêntico (929,21) — provavel erro de
+  copia;
+- **2026-06**: a equacao nao fecha (96.089,58 contra 95.104,44) — e a
+  mesma linha que o banco recusou.
+
+## Pendencias
+
+- Decisao do auditor sobre as 11 ocorrencias (em especial 2026-06, que
+  completa as 18 competencias quando decidida);
+- Supabase REMOTO: migration + carga pendentes de aprovacao explicita
+  (com o relatorio do dry-run em maos);
+- `supabase test db` zera os dados: depois de rodar, reimportar (fontes
+  dos extratos reais + `pendentes` + esta carga).
+
+---
+
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
 
 Data: 17/11/2026. Contexto: na Etapa 33 o PDF vetorizado de set/2026 foi

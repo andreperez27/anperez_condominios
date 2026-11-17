@@ -294,11 +294,59 @@ validações do documento e a **recusa** do PDF ilegível).
 
 ---
 
+### 3.4 A carga histórica do BTG (`carga_btg_historico`)
+
+A planilha do app antigo (`~\Desktop\condominio\Planilha controle do
+condominio.xlsx`, **somente leitura**) traz o histórico da conta de
+investimento de 04/2024 a 08/2026. O comando lê a aba `resumo do saldo`,
+gera o seed (FORA do Git) e a Auditoria, e carrega o banco:
+
+    python -m scripts.importador carga_btg_historico \
+        --extratos dados_origem/documentos \
+        --condominio-id <uuid>            # DRY-RUN: nada e' gravado
+    # ... conferido o relatorio ...
+    python -m scripts.importador carga_btg_historico \
+        --extratos dados_origem/documentos \
+        --condominio-id <uuid> --aplicar  # grava (2025-05 a 2026-08)
+
+Regras que ele cumpre:
+
+- **As épocas da planilha**: em 04-05/2024 o rendimento está em C; de
+  06/2024 em diante, o rendimento está em D e C é a **movimentação
+  líquida** do fundo. A coluna G (`TOTAL FUNDO RESERVA`) é ignorada
+  (inconsistente).
+- **A composição não é inventada**: só vira `aportes`/`resgates` o
+  movimento **confirmado por fonte** (as linhas `TRANSFERÊNCIA PARA CONTA
+  INVESTIMENTO` nos extratos da conta corrente — as abas `extrato M*` da
+  própria planilha e os extratos reais de `--extratos`). Sem fonte, o
+  valor fica em `movimentacao_liquida` (aportes/resgates NULL) com aviso
+  na Auditoria.
+- **Célula vazia = NULL**, nunca zero.
+- **A equação é do banco**: a linha que não fecha o CHECK
+  `aplicacao_financeira_equacao` é recusada (a pre-verificação espelha o
+  cálculo e avisa no relatório), vai para a Auditoria e **nada é
+  corrigido sozinho**.
+- **O seed completo** (29 competências, 04/2024 a 08/2026) fica em
+  `dados_trabalho/btg_historico/`; o banco recebe SOMENTE 2025-05 a
+  2026-08 — de 09/2026 em diante o dado vem exclusivamente do extrato
+  real do BTG.
+
+**A regra do saldo repetido (a partir de 2026-11):** mês sem extrato do
+BTG gera a linha de saldo repetido (`linha_repetida_btg`, para o
+consolidador mensal futuro): saldo final da última competência real,
+movimento todo NULL, `origem='repetido'`, `competencia_origem` e
+`data_ultima_atualizacao` — e a `v_saldos_aplicacoes` IGNORA essas
+linhas: a repetição é computada por ela (a "última posição conhecida"),
+nunca contada como dado real.
+
+---
+
 ## 6. O que ainda NÃO existe (as próximas etapas)
 
 | Etapa | O que falta |
 |---|---|
 | **E** | O parser do extrato `.xls` da conta corrente, a conciliação, a classificação das transferências entre contas, os comprovantes e o OCR. |
+| **36** | A decisão do auditor sobre as 11 ocorrências da carga histórica (o CSV em `dados_trabalho/btg_historico/auditoria_btg_historico.csv`) — em especial 2026-06, que o banco recusou por a equação não fechar; e a aplicação da migration + carga no Supabase REMOTO (aguardando aprovação). |
 
 O D1 **recebe, organiza e registra**; o D2 **lê, confere e promove**. Tudo
 isso ainda é local: nada vai para o Supabase hospedado.

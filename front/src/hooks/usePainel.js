@@ -136,10 +136,12 @@ export function usePainel(condominioId, competenciaId) {
           'ano, mes, competencia_id, escopo, fundo_id, fundo_codigo, fundo_nome, saldo_anterior, creditos, debitos, saldo_final',
           { condominioId, limite: 2000 },
         ),
-        // ETAPA C: as aplicacoes financeiras (fora da administradora).
+        // ETAPA C: as aplicacoes financeiras (fora da administradora). A
+        // ETAPA 36 acrescenta a origem da posicao (extrato, historico ou
+        // repetido), a DATA da ultima atualizacao e o movimento liquido.
         lerView(
           'v_saldos_aplicacoes',
-          'ano, mes, competencia_id, aplicacao_id, aplicacao_codigo, aplicacao_nome, fundo_origem_id, saldo_atual, saldo_ultima_posicao, competencia_posicao_ano, competencia_posicao_mes, desatualizada, meses_atraso, saldo_anterior, aportes, rendimentos, resgates, impostos_tarifas',
+          'ano, mes, competencia_id, aplicacao_id, aplicacao_codigo, aplicacao_nome, fundo_origem_id, saldo_atual, saldo_ultima_posicao, competencia_posicao_ano, competencia_posicao_mes, desatualizada, meses_atraso, saldo_anterior, aportes, rendimentos, resgates, impostos_tarifas, movimentacao_liquida, posicao_origem, data_ultima_atualizacao',
           { condominioId, limite: 2000 },
         ),
         // ETAPA C: a conta de despesas locais ("a comprovar").

@@ -224,6 +224,138 @@ select extensions.is(
     'D6 a falta do extrato da conta de investimento eh pendencia de auditoria');
 
 -- ===========================================================================
+-- 6b. ETAPA 36: O HISTORICO DA PLANILHA E A REGRA DO SALDO REPETIDO
+-- ===========================================================================
+-- A carga historica do BTG (a planilha do app antigo) grava as posicoes com
+-- `origem = 'planilha_historica'` e a DATA do dado; quando o mes NAO tem
+-- extrato, o consolidador grava a linha `origem = 'repetido'` (o saldo da
+-- ultima competencia real) — e a view IGNORA a repeticao: ela e' computada
+-- POR ELA, nunca contada como dado real.
+
+-- O rendimento NEGATIVO (a perda real do fundo, ex.: -422,49 em 04/2025)
+-- passa no CHECK — a equacao fecha na forma "sem movimento".
+select extensions.lives_ok(
+    $sql$insert into public.aplicacao_financeira_competencia (
+            condominio_id, competencia_id, aplicacao_id,
+            saldo_anterior, aportes, resgates, rendimentos, impostos_tarifas,
+            saldo_final, origem, data_ultima_atualizacao)
+        select '11111111-1111-1111-1111-111111111111', c.id,
+               (select id from public.fundos where codigo = 'APL'),
+               205.00, null, null, -100.00, 0,
+               105.00, 'planilha_historica', c.data_fim
+          from public.competencias c
+         where c.condominio_id = '11111111-1111-1111-1111-111111111111'
+           and c.ano = 2024 and c.mes = 2$sql$,
+    'R1 o rendimento negativo (a perda do fundo) e aceito');
+
+-- A posicao do historico entra como saldo do mes (a view expoe a origem e
+-- a data do dado que gerou a posicao).
+select extensions.is(
+    (select saldo_atual from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
+    105.00,
+    'R2 a posicao do historico e o saldo do mes');
+
+select extensions.is(
+    (select posicao_origem from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
+    'planilha_historica',
+    'R3 a view expoe a ORIGEM da posicao');
+
+select extensions.is(
+    (select data_ultima_atualizacao from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL'),
+    '2024-02-29'::date,
+    'R4 a view expoe a DATA DA ULTIMA ATUALIZACAO (o ultimo dia do mes)');
+
+-- O movimento SEM composicao: a equacao fecha na forma da movimentacao
+-- liquida (aportes/resgates NULL — nunca zero inventado).
+select extensions.lives_ok(
+    $sql$insert into public.aplicacao_financeira_competencia (
+            condominio_id, competencia_id, aplicacao_id,
+            saldo_anterior, aportes, resgates, movimentacao_liquida,
+            rendimentos, impostos_tarifas, saldo_final, origem)
+        select '11111111-1111-1111-1111-111111111111', c.id,
+               (select id from public.fundos where codigo = 'APL2'),
+               0.00, null, null, -100.00, 10.00, 0,
+               -90.00, 'planilha_historica'
+          from public.competencias c
+         where c.condominio_id = '11111111-1111-1111-1111-111111111111'
+           and c.ano = 2024 and c.mes = 2$sql$,
+    'R5 a equacao fecha com a MOVIMENTACAO LIQUIDA (a composicao desconhecida)');
+
+select extensions.is(
+    (select movimentacao_liquida from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 2 and aplicacao_codigo = 'APL2'),
+    -100.00,
+    'R6 a view expoe a movimentacao liquida');
+
+-- A linha 'repetido' E GRAVADA (o consolidador mensal) mas a view IGNORA:
+-- ela nunca vira saldo do mes, nem ultima posicao, nem origem.
+select extensions.lives_ok(
+    $sql$insert into public.aplicacao_financeira_competencia (
+            condominio_id, competencia_id, aplicacao_id,
+            saldo_anterior, saldo_final, origem, data_ultima_atualizacao)
+        select '11111111-1111-1111-1111-111111111111', c.id,
+               (select id from public.fundos where codigo = 'APL'),
+               4255.00, 4255.00, 'repetido', (select data_fim from public.competencias
+                                              where condominio_id = '11111111-1111-1111-1111-111111111111'
+                                                and ano = 2024 and mes = 3)
+          from public.competencias c
+         where c.condominio_id = '11111111-1111-1111-1111-111111111111'
+           and c.ano = 2024 and c.mes = 4$sql$,
+    'R7 a linha repetida e gravada (a regra a partir de 2026-11)');
+
+select extensions.is(
+    (select saldo_atual from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 4 and aplicacao_codigo = 'APL'),
+    null::numeric,
+    'R8 a repeticao NUNCA vira saldo do mes (a view ignora a linha repetida)');
+
+select extensions.is(
+    (select saldo_ultima_posicao from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 4 and aplicacao_codigo = 'APL'),
+    4255.00,
+    'R9 a ultima posicao conhecida continua a do extrato (marco)');
+
+select extensions.is(
+    (select competencia_posicao_mes::int from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 4 and aplicacao_codigo = 'APL'),
+    3,
+    'R10 a competencia da posicao continua a do extrato (a repeticao nao conta)');
+
+select extensions.is(
+    (select posicao_origem from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 4 and aplicacao_codigo = 'APL'),
+    'extrato',
+    'R11 a origem da posicao continua a do extrato (nunca "repetido")');
+
+select extensions.is(
+    (select desatualizada from public.v_saldos_aplicacoes
+      where ano = 2024 and mes = 4 and aplicacao_codigo = 'APL'),
+    true,
+    'R12 sem dado real do mes, a posicao continua DESATUALIZADA');
+
+-- A equacao recusa a linha repetida que declara movimento (a linha
+-- repetida NAO declara movimento nenhum: se declara, esta errada).
+select extensions.throws_ok(
+    $sql$insert into public.aplicacao_financeira_competencia (
+            condominio_id, competencia_id, aplicacao_id,
+            saldo_anterior, aportes, resgates, rendimentos, impostos_tarifas,
+            movimentacao_liquida, saldo_final, origem)
+        select '11111111-1111-1111-1111-111111111111', c.id,
+               (select id from public.fundos where codigo = 'APL2'),
+               0.00, null, null, 50.00, 0,
+               null, 4305.00, 'repetido'
+          from public.competencias c
+         where c.condominio_id = '11111111-1111-1111-1111-111111111111'
+           and c.ano = 2024 and c.mes = 1$sql$,
+    '23514', null,
+    'R13 a linha repetida com movimento nao fecha a equacao da forma repetida');
+
+reset role;
+
+-- ===========================================================================
 -- 7. ISOLAMENTO E ACESSO
 -- ===========================================================================
 reset role;

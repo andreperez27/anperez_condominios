@@ -104,7 +104,8 @@ alter table public.aplicacao_financeira_competencia
 --   * o saldo do mes (saldo_atual) so entra quando a posicao E' do mes.
 -- ============================================================================
 
-create or replace view public.v_saldos_aplicacoes as
+create or replace view public.v_saldos_aplicacoes
+with (security_barrier = true) as
 with aplicacoes as (
     select f.id,
            f.condominio_id,
@@ -198,3 +199,10 @@ select a.condominio_id,
    and u.competencia_id = c.id
    and u.aplicacao_id = a.id
  where c.condominio_id in (select condominio_id from public.fn_condominios_do_usuario());
+
+-- O `create or replace` PRESERVA os grants da view, mas a regra do repositorio
+-- exige o revoke explicito NA PROPRIA migration (a auditoria estatica confere).
+-- A entrada em `config_grants_permitidos` ja existe (a migration da Etapa C).
+revoke all on public.v_saldos_aplicacoes from public, anon, authenticated;
+
+grant select on public.v_saldos_aplicacoes to authenticated;

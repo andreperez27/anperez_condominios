@@ -70,8 +70,15 @@ export function competenciaCurta(valor) {
 }
 
 /** Data ISO -> dd/mm/aaaa. */
+/** Data -> dd/mm/aaaa. A data PURA (AAAA-MM-DD, o padrao do dominio) e'
+ * LOCAL: sem a hora, `new Date` interpretaria como meia-noite UTC e a
+ * exibiria no dia anterior (o fuso de Sao Paulo fica atras de tres horas). */
 export function data(valor) {
   if (!valor) return VAZIO
+  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    const [ano, mes, dia] = valor.split('-').map(Number)
+    return new Date(ano, mes - 1, dia).toLocaleDateString('pt-BR')
+  }
   const d = new Date(valor)
   if (Number.isNaN(d.getTime())) return VAZIO
   return d.toLocaleDateString('pt-BR')
