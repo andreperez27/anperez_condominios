@@ -104,7 +104,7 @@ O relatório sai assim:
 Competencia          Situacao    Detalhe
   2025-05            promovida
   2025-06            promovida
-  2026-04            reprovada   a categoria CAIXA LOCAL do balancete (1.200,00) nao bate com os debitos do PDF de despesas locais (0,00)
+  2026-04            reprovada   a categoria CAIXA LOCAL do balancete (X.XXX,XX) nao bate com os debitos do PDF de despesas locais (0,00)
 ```
 
 #### As sete validações cruzadas
@@ -204,7 +204,7 @@ a variação dos fundos tem de bater com a variação do patrimônio. Em qualque
 divergência — ou se os blocos não são encontrados — o documento fica
 `recusado`, com a mensagem pedindo **uma nova emissão**. Nunca se chuta valor:
 o número só entra se a identidade o provar. (Prova real: o extrato de set/2026,
-vetorizado, foi lido por essa via e o resultado — 99.428,81 — é exatamente o
+vetorizado, foi lido por essa via e o resultado — XX.XXX,XX — é exatamente o
 saldo anterior que o extrato de out/2026, rotulado, mostra.)
 
 > **O monitor da conta BTG.** O app antigo mantinha
@@ -213,8 +213,8 @@ saldo anterior que o extrato de out/2026, rotulado, mostra.)
 > PDFs de `dados_origem/` e gravar em `dados_trabalho/monitor_btg/`) e o
 > histórico já processado (set e out/2026) foi copiado para
 > `dados_origem/monitor_btg/` — fora do Git. Ele serve de **conferência
-> cruzada**: os números do monitor batem com os do importador (99.428,81 e
-> 41.082,01). A fonte de verdade da posição no painel segue sendo o extrato
+> cruzada**: os números do monitor batem com os do importador (XX.XXX,XX e
+> XX.XXX,XX). A fonte de verdade da posição no painel segue sendo o extrato
 > lido pelo importador — o monitor é derivado.
 
 ---

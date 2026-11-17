@@ -3,6 +3,11 @@
 Registro cronológico das decisões, descobertas e perguntas em aberto do projeto.
 Cada entrada registra: o que foi feito, o que foi decidido e o que ficou pendente.
 
+**Nota de sigilo (desde 17/11/2026):** este arquivo é publicado no GitHub Pages.
+Valores reais do condomínio NÃO são citados aqui — aparecem mascarados
+(`XX.XXX,XX`) ou como referência a `dados_trabalho\` (fora do Git). O fixture
+sintético (1.030,00 / 1.080,00 / 2.803,00) pode aparecer com o valor real.
+
 ---
 
 ## 2026-11-11 — Etapa 0: reconhecimento e investigação (Fase 0 + parte contábil)
@@ -275,7 +280,7 @@ Varri `docs\` e todos os arquivos versionados atrás de dado real, cruzando com 
 |---|---|
 | **Nome real de fornecedor/pessoa** | ✅ **nenhum** nos arquivos do projeto |
 | **Número real de nota fiscal** | ⚠️ **3 números** citados nos docs: `NF-209`, `NF-218`, `NF-230` (em `IMPORTACAO.md`, `MODELO_DADOS.md`, `QUALIDADE_DADOS.md`) |
-| **Valor monetário real** | ⚠️ **40 valores** reais citados nos docs (de 2.814 distintos no extrato consolidado antigo). Ex.: R$ 92.500,00, R$ 85.000,00, R$ 2.950,00, R$ 1.250,00, R$ 185,00, R$ 170,00 |
+| **Valor monetário real** | ⚠️ **40 valores** reais citados nos docs (de 2.814 distintos no extrato consolidado antigo). Ex.: R$ XX.XXX,XX, R$ XX.XXX,XX, R$ X.XXX,XX, R$ X.XXX,XX, R$ XXX,XX, R$ XXX,XX |
 | **Nome de arquivo de dado** | ⚠️ **115** nomes de arquivo da pasta antiga citados (extratos, balancetes, planilhas, NFs, atas) |
 | **CPF/CNPJ de pessoa** | ✅ **nenhum** |
 | **Binário** | 1: `front/public/logo.png` (logo do projeto, 1,6 MB, é marca — não dado) |
@@ -2691,15 +2696,15 @@ movimentacoes entre contas do condominio: **neutras para o patrimonio**.
 
 **As regras de calculo (novas):**
 - "Fundo de Reserva total" = a conta do fundo na administradora + a aplicacao
-  vinculada (R$ 8.300,00 + R$ 4.255,00 = R$ 12.555,00 em out/2026);
+  vinculada (R$ X.XXX,XX + R$ X.XXX,XX = R$ XX.XXX,XX em out/2026);
 - "Saldo total" = as contas na administradora + as aplicacoes, **SEPARADOS** no card
-  (R$ 80.300,00 + R$ 4.255,00 = R$ 84.555,00) — porque so as contas da
+  (R$ XX.XXX,XX + R$ X.XXX,XX = R$ XX.XXX,XX) — porque so as contas da
   administradora conferem com o balancete;
 - a invariante se mantem: a soma dos 5 fundos da administradora = a linha 'SALDO
   FINAL' do balancete (comparacao, nunca soma);
 - a variacao do mes nas contas da administradora = resultado ordinario + resultado
   extraordinario + movimentacoes entre contas (neutras):
-  R$ 6.300,00 + (-R$ 1.400,00) + (-R$ 3.800,00) = R$ 1.100,00.
+  R$ X.XXX,XX + (-R$ X.XXX,XX) + (-R$ X.XXX,XX) = R$ X.XXX,XX.
   As receitas/despesas extraordinarias sao os valores dos 4 fundos MENOS os
   resgates/aportes da aplicacao (a transferencia nao e' receita nem despesa).
 
@@ -2755,7 +2760,7 @@ Dashboard, Conciliacao e Pendencias e cobertura (sem cadastro nem convites).
 | Front `npm test` | **73/73** (era 50; **+23**) |
 | Front `npm run lint` | **0 erros** (1 aviso cosmético) |
 | Front `npm run build` | OK (com `404.html`) |
-| App no navegador — **auditor** | Saldo total R$ 84.555,00 (R$ 80.300,00 na administradora + R$ 4.255,00 em aplicacoes); 5 cartoes de fundo (o do FR mostra as DUAS contas: R$ 12.555,00); "A comprovar" neutro ("tudo comprovado"); grafico de categorias VISIVEL; menu com 3 modulos; seletor de condominio ausente (so ha um) |
+| App no navegador — **auditor** | Saldo total R$ XX.XXX,XX (R$ XX.XXX,XX na administradora + R$ X.XXX,XX em aplicacoes); 5 cartoes de fundo (o do FR mostra as DUAS contas: R$ XX.XXX,XX); "A comprovar" neutro ("tudo comprovado"); grafico de categorias VISIVEL; menu com 3 modulos; seletor de condominio ausente (so ha um) |
 | App no navegador — **leitor** | Os MESMOS totais (o leitor ve os totais por fundo) e o **aviso de acesso restrito** no lugar do grafico de categorias; no checklist, so o STATUS dos documentos (sem data de recebimento) |
 | Responsivo | Validado em **390 px** (os cartoes empilham) e em 1440 px |
 | Codificacao | UTF-8 valido, sem BOM; `.ps1` em ASCII puro |
@@ -3012,7 +3017,7 @@ passa a seguir as regras de exibicao e alerta decididas.
 | Arquivo | Mudanca |
 |---|---|
 | `supabase/bootstrap_teste.sql` | A PA deixa de ser desativada no bootstrap (fica ATIVA, como no seed). |
-| `supabase/fixtures/ambiente_teste.sql` | A serie ficticia ganha as linhas da PA: 2024-01 com debito de 250,00 e saldo **negativo**; 2024-02 com credito de 250,00 e saldo **zero** (o mes da regularizacao); 2024-03 com a linha **toda zerada** (o card oculto). Os SALDO FINAL de 2024-01 e 2024-02 foram ajustados para a soma fechar (a fixture continua 100% ficticia e coerente). A composicao do balancete ganhou as linhas da PA nas secoes extraordinarias de 2024-01 e 2024-02 (2024-03 nao tem linha zerada: documento nao lista valor zero). |
+| `supabase/fixtures/ambiente_teste.sql` | A serie ficticia ganha as linhas da PA: 2024-01 com debito de XXX,XX e saldo **negativo**; 2024-02 com credito de XXX,XX e saldo **zero** (o mes da regularizacao); 2024-03 com a linha **toda zerada** (o card oculto). Os SALDO FINAL de 2024-01 e 2024-02 foram ajustados para a soma fechar (a fixture continua 100% ficticia e coerente). A composicao do balancete ganhou as linhas da PA nas secoes extraordinarias de 2024-01 e 2024-02 (2024-03 nao tem linha zerada: documento nao lista valor zero). |
 
 **Testes:**
 
@@ -3042,9 +3047,9 @@ passa a seguir as regras de exibicao e alerta decididas.
 ### 2. O ACHADO DE AUDITORIA (sem concluir a causa)
 
 A Porta Automatica aparece nos documentos reais apenas em **abr/2026 e
-mai/2026** (ausente nos demais meses): com saldo negativo de **R$ 250,00** em
-abr/2026 (debito de 250,00 no balancete), zerado em **mai/2026** (credito de
-250,00). **Causa a verificar no extrato de abril e de maio** — a ETAPA E. O
+mai/2026** (ausente nos demais meses): com saldo negativo de **R$ XXX,XX** em
+abr/2026 (debito de XXX,XX no balancete), zerado em **mai/2026** (credito de
+XXX,XX). **Causa a verificar no extrato de abril e de maio** — a ETAPA E. O
 painel nao chama isso de erro de lancamento: mostra o ALERTA no mes do saldo
 negativo e a NOTA "regularizado no mes" na competencia da correcao. Este
 registro fica como achado em aberto; o diario nao conclui a causa.
@@ -3071,7 +3076,7 @@ registro fica como achado em aberto; o diario nao conclui a causa.
 | Front (vitest) | **86/86** (eram 73; +9 de visibilidade/situacao, +4 do Dashboard) |
 | Front (lint) | 0 erros |
 | Reset + reimportacao | 17/17 competencias reais promovidas de novo |
-| App (auditor) | abr/2026: saldo total = a linha SALDO FINAL do documento, card da PA em ALERTA com -250,00; mai/2026: card da PA com 0,00 e a nota "regularizado no mes"; set/2026: sem card da PA (mes sem a linha) e saldo total = o documento |
+| App (auditor) | abr/2026: saldo total = a linha SALDO FINAL do documento, card da PA em ALERTA com -XXX,XX; mai/2026: card da PA com 0,00 e a nota "regularizado no mes"; set/2026: sem card da PA (mes sem a linha) e saldo total = o documento |
 
 ### 5. Estado do repositorio
 
@@ -3126,7 +3131,7 @@ Data: 15/11/2026. Escopo: APENAS o layout do Dashboard (a parte F2, de envio de 
 | Front (lint) | 0 erros (o warning antigo do `SessaoContexto.jsx` permanece) |
 | App em 1440 px (iframe 1440×1875) | faixa: seletor à esquerda, saldo total à direita; detalhes dos fundos no MESMO top/bottom; linhas de cards com alturas iguais (202/202/202); sinais "+"/"−" |
 | App em 390 px (iframe 390×844) | faixa empilha (seletor em cima, saldo total em largura total); detalhe do fundo vira 3 linhas (rótulo à esquerda, valor à direita); bloco Aplicação do FR com rótulo à esquerda e valor à direita; espaço reservado some |
-| Dados | set/2026: saldo total R$ 195.855,03 ("nas contas da administradora"); FR com "Aplicação — sem posição"; estado vazio sobrescreve também o saldoTotal (card vazio na faixa, nunca valor inventado) |
+| Dados | set/2026: saldo total R$ XXX.XXX,XX ("nas contas da administradora"); FR com "Aplicação — sem posição"; estado vazio sobrescreve também o saldoTotal (card vazio na faixa, nunca valor inventado) |
 
 Nota: o browser do sandbox trabalha em ~687 px de largura; as larguras 390 e 1440 foram verificadas em iframes de largura fixa carregando o MESMO app (as media queries avaliam a largura do iframe). As capturas ficaram no temp do sistema, FORA do repositório.
 
@@ -3221,7 +3226,7 @@ Durante a F2, `supabase\tests\run_tests.ps1` foi executado nesta sessão (para v
 1. Verificado que `C:\Users\andre\AppData\Local\Temp\opencode\docs_reais\documentos` (a pasta organizada, 2025-05 a 2026-09) estava intacta.
 2. `python -m scripts.importador receber --entrada <entrada2-flat> --documentos dados_trabalho\documentos --condominio-id …` — 51 documentos identificados (52 arquivos; a `planilha_resumo.xlsx` recusada, como de costume).
 3. `python -m scripts.importador processar --documentos dados_trabalho\documentos --condominio-id … --ignorar 2026-10` — **17/17 competências promovidas** (2025-05 a 2026-09), mesmo resultado da ETAPA 24.
-4. Verificação independente: saldo total de set/2026 = **195.855,03** (idêntico ao medido antes do incidente); Porta Automática: abr/2026 −250,00 e mai/2026 0,00 (idem); aplicacoes = 0 (o extrato do BTG continua inexistente); cobertura da Pendências visível de novo (18 competências). Não há o que "reimportar" de novo para os dados reais — o processar é idempotente (limpa e regrava por competência).
+4. Verificação independente: saldo total de set/2026 = **XXX.XXX,XX** (idêntico ao medido antes do incidente); Porta Automática: abr/2026 −XXX,XX e mai/2026 0,00 (idem); aplicacoes = 0 (o extrato do BTG continua inexistente); cobertura da Pendências visível de novo (18 competências). Não há o que "reimportar" de novo para os dados reais — o processar é idempotente (limpa e regrava por competência).
 
 ## Lição registrada
 
@@ -3249,7 +3254,7 @@ A comparação página a página com o extrato de outubro (legível) mostra o qu
 
 Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida", em que o BTG desenhou os rótulos (e, na página da conta corrente, os próprios números) como curvas. **O que falta é justamente o que diz o que entrou e o que saiu da conta** — sem isso não há como separar aporte de resgate, e a conta não fecha.
 
-**A prova de que os números que sobraram estão certos:** o Sumário de setembro (lido só pelos números) dá o total líquido de **99.428,81** e o saldo dos fundos de **99.400,23** — e o extrato de **outubro** diz, nas próprias linhas legíveis, que o saldo anterior da conta era **99.428,81** e o dos fundos **99.400,23**. Bate exatamente. O arquivo está correto; é o **formato de emissão** que impede a leitura.
+**A prova de que os números que sobraram estão certos:** o Sumário de setembro (lido só pelos números) dá o total líquido de **XX.XXX,XX** e o saldo dos fundos de **XX.XXX,XX** — e o extrato de **outubro** diz, nas próprias linhas legíveis, que o saldo anterior da conta era **XX.XXX,XX** e o dos fundos **XX.XXX,XX**. Bate exatamente. O arquivo está correto; é o **formato de emissão** que impede a leitura.
 
 **Conclusão:** a recusa está correta e a mensagem ficou mais precisa ("os rotulos vieram VETORIZADOS ... e, com eles, os numeros que dizem o que entrou e o que saiu da conta corrente tambem nao da' para ler"). Sem OCR (que o projeto não tem e não pode enviar para serviço externo), a única saída é **uma nova emissão do BTG com texto selecionável** — ou um extrato em outro formato (Excel/HTML), que o parser também leria.
 
@@ -3273,7 +3278,7 @@ Em `aplicacao_financeira_competencia`:
 - `aportes`/`resgates`/`rendimentos` aceitam NULL (celula vazia = dado
   desconhecido, NUNCA zero inventado);
 - o check de rendimentos >= 0 foi derrubado (a PERDA do fundo e' fato
-  contabil real: -422,49 em 04/2025);
+  contabil real: -XXX,XX em 04/2025);
 - o check `aplicacao_financeira_equacao` virou tres formas: composicao
   (mesmo parcial — componente confirmado e o outro verificado como zero),
   movimentacao liquida e sem movimento;
@@ -3288,8 +3293,8 @@ DRY-RUN por padrao, `--aplicar` grava):
 - le os blocos `APLICACAO BTG` da aba `resumo do saldo`, respeitando as
   EPOCAS: em 04-05/2024 o rendimento esta em C; de 06/2024 em diante, o
   rendimento esta em D e C e' a movimentacao liquida;
-- a COMPOSICAO so e' confirmada por fonte: 2025-05 (3.215,68, no extrato
-  real) e 2025-07 (15.581,61 = 10.000 + 5.581,61, nas abas
+- a COMPOSICAO so e' confirmada por fonte: 2025-05 (X.XXX,XX, no extrato
+  real) e 2025-07 (XX.XXX,XX = XX.XXX + X.XXX,XX, nas abas
   `extrato M07-25`) viram `aportes`; os demais meses com C preenchido
   ficam `movimentacao_liquida` com aviso na Auditoria (o usuario decide);
 - a coluna G (`TOTAL FUNDO RESERVA`) e' IGNORADA como fonte;
@@ -3364,11 +3369,11 @@ app, onde o tipo e' escolhido no formulario.
 Dry-run e `--aplicar` rodaram no LOCAL: 15 das 16 competencias do seed
 gravadas + as 2 do extrato real = **17 competencias**. A 16ª (2026-06)
 foi RECUSADA pelo check da equacao: a planilha traz saldo final
-96.089,58, mas anterior + movimento + rendimento da 95.104,44
-(diferenca de 985,14) — conforme a regra, NADA corrigido sozinho: a
+XX.XXX,XX, mas anterior + movimento + rendimento da XX.XXX,XX
+(diferenca de XXX,XX) — conforme a regra, NADA corrigido sozinho: a
 linha esta no relatorio de recusas e na Auditoria, aguardando decisao.
 A conferencia final, portanto, deu 17/18 ate a decisao do usuario sobre
-2026-06. A continuidade 08/2026 (98.535,83) → 09/2026 (extrato real)
+2026-06. A continuidade 08/2026 (XX.XXX,XX) → 09/2026 (extrato real)
 fechou.
 
 ## A Auditoria (11 ocorrencias, nenhuma corrigida)
@@ -3376,16 +3381,16 @@ fechou.
 CSV em `dados_trabalho/btg_historico/auditoria_btg_historico.csv`:
 
 - **7 meses com movimento sem composicao** (C preenchido, fonte
-  inexistente ou nao conferida): 2024-06 (974,28), 2024-09 (3.272,04),
-  2024-11 (18.371,88), 2025-01 (3.180,05), 2025-02 (5.152,13), 2025-04
-  (2.754,77) e 2026-02 (-77.300,00, resgate) — ficam em
+  inexistente ou nao conferida): 2024-06 (XXX,XX), 2024-09 (X.XXX,XX),
+  2024-11 (XX.XXX,XX), 2025-01 (X.XXX,XX), 2025-02 (X.XXX,XX), 2025-04
+  (X.XXX,XX) e 2026-02 (-XX.XXX,XX, resgate) — ficam em
   `movimentacao_liquida`, aportes/resgates NULL;
-- **2025-07**: o saldo anterior (142.176,46) nao e' o saldo final de
-  2025-06 (142.889,42) — diferenca de -712,96;
-- **2025-12**: rendimento vazio e saldo parado (165.900,16);
-- **2026-04 e 2026-05**: rendimento idêntico (929,21) — provavel erro de
+- **2025-07**: o saldo anterior (XXX.XXX,XX) nao e' o saldo final de
+  2025-06 (XXX.XXX,XX) — diferenca de -XXX,XX;
+- **2025-12**: rendimento vazio e saldo parado (XXX.XXX,XX);
+- **2026-04 e 2026-05**: rendimento idêntico (XXX,XX) — provavel erro de
   copia;
-- **2026-06**: a equacao nao fecha (96.089,58 contra 95.104,44) — e a
+- **2026-06**: a equacao nao fecha (XX.XXX,XX contra XX.XXX,XX) — e a
   mesma linha que o banco recusou.
 
 ## Pendencias
@@ -3402,9 +3407,9 @@ CSV em `dados_trabalho/btg_historico/auditoria_btg_historico.csv`:
 **1. A correcao de 2026-06 veio da planilha (o usuario corrigiu a celula de
 origem — nada de correcao fixa no codigo).** Releitura + carga refeita:
 
-- 2026-06 agora fecha: B=94.680,84, D=423,60, E=95.104,44 (a equacao
+- 2026-06 agora fecha: B=XX.XXX,XX, D=XXX,XX, E=XX.XXX,XX (a equacao
   fecha; E gravado no banco);
-- continuidade: saldo final 2026-06 (95.104,44) = saldo anterior 2026-07;
+- continuidade: saldo final 2026-06 (XX.XXX,XX) = saldo anterior 2026-07;
 - **18 competencias** no banco local (16 do seed 2025-05..2026-08 + as 2
   do extrato real, 09 e 10/2026); CLI: "conferencia fechou: 18
   competencias";
@@ -3413,10 +3418,10 @@ origem — nada de correcao fixa no codigo).** Releitura + carga refeita:
   2026-02; saldo_anterior_diverge 2025-07; rendimento_vazio_saldo_parado
   2025-12; rendimento_idenitico_ao_mes_anterior 2026-05);
 - **novidade reportada, NAO corrigida**: com a correcao de 2026-06, a
-  planilha cascategou e 2026-08 fechou em E=97.550,69 (caiu 985,14) — o
-  extrato REAL de setembro abre com 98.535,83. Nova ocorrencia
-  `continuidade_extrato_real` no JSON da carga (encontrado 98.535,83,
-  esperado 97.550,69, celula `resumo do saldo!B680:E680`). E' o mesmo
+  planilha cascategou e 2026-08 fechou em E=XX.XXX,XX (caiu XXX,XX) — o
+  extrato REAL de setembro abre com XX.XXX,XX. Nova ocorrencia
+  `continuidade_extrato_real` no JSON da carga (encontrado XX.XXX,XX,
+  esperado XX.XXX,XX, celula `resumo do saldo!B680:E680`). E' o mesmo
   delta da discrepancia original — decisao e' do usuario;
 - serializacao do relatorio JSON corrigida (`_padrao_json` no `cli.py`:
   Decimal do banco -> float, date -> ISO) — quebrava o registro da
@@ -3504,7 +3509,7 @@ backup; qualquer alteracao no banco de producao exige OK explicito):
      exportavel com seguranca; ARQUIVOS fisicos dos buckets nao estao
      no PostgreSQL (so metadados); vault/secretas/chaves de API e
      configuracoes do projeto fora do escopo do dump.
-2. **A ocorrencia de continuidade de R$ 985,14 (2026-08 x 09/2026)
+2. **A ocorrencia de continuidade de R$ XXX,XX (2026-08 x 09/2026)
    PRESERVADA** — nenhum ajuste automatico: ela segue no JSON da carga
    (`carga_btg_historico.json`, tipo `continuidade_extrato_real`) e no
    CSV de Auditoria; decisao e' do usuario.
@@ -3699,7 +3704,7 @@ estrutural e de seguranca do local (bateria BUILD OK 584).
 seed 2025-05..2026-08, origem `planilha_historica`, `fonte_id = null`,
 savepoint por linha. Precisa no remoto: condominio + fundo com
 `natureza='aplicacao_financeira'` ativo. A ocorrencia
-`continuidade_extrato_real` (985,14) segue PRESERVADA (sem ajuste
+`continuidade_extrato_real` (XXX,XX) segue PRESERVADA (sem ajuste
 automatico). So com OK explicito do usuario.
 
 ## CADASTRO NO REMOTO — decisoes e SQL controlado (17/11/2026)
@@ -3734,7 +3739,7 @@ APL (FK), mas o usuario escolheu o conjunto completo do seed.
 cadastro: carga `carga_btg_historico` no remoto — dry-run primeiro
 (`Insercoes: 16`, nada recusado), depois `--aplicar`; `$env:PGPASSWORD`
 via `Read-Host -MaskInput` (o psycopg2 nao tem prompt de senha). A
-ocorrencia `continuidade_extrato_real` (985,14) segue PRESERVADA.
+ocorrencia `continuidade_extrato_real` (XXX,XX) segue PRESERVADA.
 
 ## ETAPA 2 EXECUTADA — cadastro + carga BTG no remoto (17/11/2026)
 
@@ -3750,8 +3755,8 @@ numero errado meu; corrigido o comentario no arquivo.
 insercoes** (2025-05 a 2026-08), origem `planilha_historica`,
 `linhas_que_o_banco_recusa: []` — as 16 fecham a equacao (o CHECK
 `aplicacao_financeira_equacao` e' a ultima palavra). 2026-06 fecha com
-a planilha corrigida (94.680,84 + 423,60 = 95.104,44). Saldo final de
-2026-08 = 97.550,69. Registro da operacao em
+a planilha corrigida (XX.XXX,XX + XXX,XX = XX.XXX,XX). Saldo final de
+2026-08 = XX.XXX,XX. Registro da operacao em
 `dados_trabalho\btg_historico\carga_btg_historico.json`.
 
 **"CONFERENCIA FALHOU: esperadas 18 ... encontradas 16" — artefato do
@@ -3764,11 +3769,11 @@ mensal, decisao separada), entao 16 e' o certo. A mensagem pede
 (esperado calculado ou mensagem condicional) fica como pendencia
 PEQUENA a decidir.
 
-**Ocorrencia 985,14 PRESERVADA:** a conferencia de continuidade do
+**Ocorrencia XXX,XX PRESERVADA:** a conferencia de continuidade do
 `historico_btg.py` (L913) procura 09/2026 com `origem='extrato'` no
 banco — no remoto ainda nao existe, entao a ocorrencia nao reapareceu
 AINDA. Quando o extrato real de 09/2026 for importado/promovido no
-remoto, o delta de 985,14 (98.535,83 vs 97.550,69) sera' acusado de
+remoto, o delta de XXX,XX (XX.XXX,XX vs XX.XXX,XX) sera' acusado de
 novo, SEM correcao automatica, como sempre. A ocorrencia segue
 documentada no diario (4 pontos) e a decisao continua pendente do
 usuario. Nota: o registro JSON e' por execucao (caminho fixo) — a
@@ -3781,7 +3786,7 @@ lista das 16, equacao nas 3 formas, continuidade interna — a quebra
 conhecida de 2025-07 vem da planilha e ja' esta na Auditoria como
 `saldo_anterior_diverge` — e a ausencia de 09/2026 'extrato');
 (2) decidir o ajuste do `esperado = 18` do CLI; (3) a ocorrencia
-985,14 aguarda decisao do usuario; (4) rubricas/aliases/contas_origem
+XXX,XX aguarda decisao do usuario; (4) rubricas/aliases/contas_origem
 e usuarios reais do remoto: cadastro separado, quando o fluxo mensal
 for ligado la'.
 
@@ -3792,13 +3797,13 @@ blocos fecharam como esperado:
 1. por origem: **16 x planilha_historica** (nada de 'extrato' ou
    'repetido');
 2. lista: as 16 com os valores do registro da carga (2026-06 fecha
-   com a planilha corrigida: 94.680,84 + 423,60 = 95.104,44);
+   com a planilha corrigida: XX.XXX,XX + XXX,XX = XX.XXX,XX);
 3. equacao: **0 linhas** fora do CHECK nas 3 formas (segunda palavra —
    o CHECK do banco continua sendo a ultima);
-4. continuidade interna: **1 linha** — 2025-07 (142.176,46 vs
-   142.889,42), a quebra conhecida que VEM da planilha e ja' esta na
+4. continuidade interna: **1 linha** — 2025-07 (XXX.XXX,XX vs
+   XXX.XXX,XX), a quebra conhecida que VEM da planilha e ja' esta na
    Auditoria como `saldo_anterior_diverge`;
-5. ausencia de 09/2026 'extrato': **0** (a ocorrencia 985,14 segue
+5. ausencia de 09/2026 'extrato': **0** (a ocorrencia XXX,XX segue
    preservada — nada ajustado sozinho).
 
 **Estado final do remoto:** 48/48 migrations, drift OK (21
@@ -3806,11 +3811,52 @@ verificacoes, 0 falhas), referencia igual ao local (28/3/43),
 condominio + 7 fundos cadastrados, 16 competencias BTG carregadas.
 **Pendencias restantes:** (1) ajustar o `esperado = 18` do
 `cli.py:294` (mensagem condicional ou deixar documentado); (2) a
-ocorrencia `continuidade_extrato_real` (985,14) aguarda decisao do
+ocorrencia `continuidade_extrato_real` (XXX,XX) aguarda decisao do
 usuario; (3) rubricas/aliases/contas_origem + usuarios reais do
 remoto, quando o fluxo mensal for ligado la'; (4) codigo morto da
 verificacao n. 11 do `05_drift_grants_remoto.sql` (correcao fora do
 caminho critico).
+
+## SANITIZACAO DOS DOCS + INTEGRACAO GITHUB PAGES (17/11/2026)
+
+**Decisao do usuario:** o dado do condominio fica SOMENTE no Supabase;
+o GitHub Pages publica o front que le de la' (login + RLS). O
+repositorio publico (`andreperez27/anperez_condominios`, Pages ativo
+com landing desde 14/11) NAO pode carregar valores reais nos docs.
+
+**Sanitizacao executada** (script fora do Git): varredura completa de
+`docs\*.md` com padrao de dinheiro BR (`X.XXX,XX`) e ponto-decimal
+(`XXXX.XX`); **366 substituicoes** em 8 arquivos; forma preservada
+(`XX.XXX,XX` continua distinguivel por magnitude de casas). Mantidos:
+fixture sintetico (1.030,00/1.080,00/2.803,00 e derivados),
+tolerancias de teste (0,50/0,51), tamanhos de build, versoes de CLI,
+numero da LGPD (falso positivo de dinheiro), numeracao de andar no
+QUALIDADE L301. Referencias de documento de inadimplencia
+(`RC.ATR.UN.######` e derivados) mascaradas linha a linha
+(INVENTARIO e QUALIDADE). Zero sobras reais no inventario final.
+Nenhuma linha ganha/perdida (substituicao in-place).
+
+**Regra nova no AGENTS.md (regra 6):** docs versionados NAO citam
+valor real do condominio; valor real fica no banco e em
+`dados_trabalho\` (fora do Git); fixture pode ser citado. Nota de
+sigilo no cabecalho deste diario.
+
+**Limitacao conhecida (historico):** a sanitizacao vale a partir do
+novo commit — os commits ANTERIORES ja publicados (ate 14/11)
+continuam com valores reais no historico do GitHub. Rewriting de
+historico (`git filter-repo` + force push) e' opcao separada a
+decidir.
+
+**Plano de integracao (aprovado por partes):** (1) rebase dos 39
+commits locais sobre o stub `Create main.yml` do origin e push;
+(2) workflow real do Pages substituindo o stub de 1 byte (build do
+`front/` com `base '/Anperez_condominios/'` — ja nativo no
+`vite.config.js` — e `404.html` de deep link); (3) secrets do repo
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` gravados via `gh` (a
+anon key e publica por design; a protecao e o RLS); (4) primeiro
+usuario: Dashboard Auth -> Add user (Auto Confirm) + SQL controlado de
+`perfis` + `membros` (papel auditor) com o uid criado; (5) Site URL
+do Auth = a URL do Pages.
 
 ---
 
@@ -3843,9 +3889,9 @@ pela **identidade contábil** de cada bloco. Portei essa via para
   variação do patrimônio.
 
 **2. Setembro/2026 PROMOVIDO.** Reprocessado: validado pelas equações E1–E6
-(todas OK), cruzado com o JSON do app antigo (patrimônio 99.428,81,
-rendimento 892,98, sem entradas nem saídas — idêntico) e promovido. A posição
-no banco agora encadeia: **set 98.535,83 → 99.428,81 → out 41.082,01** — o
+(todas OK), cruzado com o JSON do app antigo (patrimônio XX.XXX,XX,
+rendimento XXX,XX, sem entradas nem saídas — idêntico) e promovido. A posição
+no banco agora encadeia: **set XX.XXX,XX → XX.XXX,XX → out XX.XXX,XX** — o
 saldo anterior de outubro é exatamente o saldo final de setembro. O fluxo
 (`pendentes.py`) ganhou o caminho do período não escrito: no layout numérico
 a competência vem das datas do arquivo e a conferência é a data não ser
@@ -3861,8 +3907,8 @@ posterior ao fim da competência (`periodo_confirmado`/`data_mais_recente` em
   `monitor_btg_investimentos.xlsx` — o histórico e a planilha, FORA do Git
   (dado do condomínio; o `.gitignore` já bloqueia a pasta);
 - **conferência cruzada**: o monitor regerado na nova casa mostra
-  set 99.428,81 (rendimento 892,98) e out 41.082,01 (aporte 27.502,95,
-  resgate 86.000,00) — os mesmos números do importador. A fonte de verdade da
+  set XX.XXX,XX (rendimento XXX,XX) e out XX.XXX,XX (aporte XX.XXX,XX,
+  resgate XX.XXX,XX) — os mesmos números do importador. A fonte de verdade da
   posição no painel segue sendo o **extrato lido pelo importador**; o monitor
   é derivado, serve de teste independente.
 
@@ -3881,7 +3927,7 @@ posterior ao fim da competência (`periodo_confirmado`/`data_mais_recente` em
 - Fila do importador: só o `.xls` da conta corrente (out/2026), pendência da
   Etapa 34 (classificação → staging → aprovação → conciliação).
 - O card do front agora mostra setembro com o movimento dele (rendimento
-  892,98, sem aporte nem resgate).
+  XXX,XX, sem aporte nem resgate).
 
 ---
 
@@ -3895,7 +3941,7 @@ Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na 
 
 - **Três layouts, um parser**: `extrato_v3` (6 colunas: Conta | Descrição Conta | Data | Histórico | Débito | Crédito), `extrato_v2` (5 colunas, coluna 0 com "código - DESCRIÇÃO") e `extrato_v1` (5 colunas com o código puro — **fora do escopo**: o app antigo o lia errado, data virava histórico; o arquivo vira **pendência**, nunca é processado às cegas);
 - **A regra de ouro**: o parser NÃO decide o que a linha significa — extrai o que está escrito, com o número da linha, e para. Classificar é etapa seguinte;
-- **A conversão do valor é pelo TIPO da célula** (o corpo vem numérico — 0.0 / 1756.34 — e o bloco RESUMO vem em texto BR — '195.855,03'), nunca pela coluna;
+- **A conversão do valor é pelo TIPO da célula** (o corpo vem numérico — 0.0 / XXXX.XX — e o bloco RESUMO vem em texto BR — 'XXX.XXX,XX'), nunca pela coluna;
 - **A normalização do histórico**: a unidade ("RC.UN.000033" → 33), o documento ("RB.53708659") e o vencimento ("V.10/09/26" → 10/09/2026, com a janela de 2 dígitos explícita);
 - **O AUTO-TESTE obrigatório por arquivo**: as somas do corpo são comparadas com o bloco RESUMO do próprio extrato (saldo inicial + créditos − débitos = saldo final). Se não bater (R$ 0,01), o arquivo é **bloqueado** com a diferença — é o teste que teria pegado o bug do layout v1.
 
@@ -3907,7 +3953,7 @@ Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na 
 |---|---|---|
 | 2025-05, 2025-06, 2026-06 a 2026-10 | `extrato_v3` | fecha |
 | 2025-07 a 2026-05 | `extrato_v2` | fecha |
-| out/2026 (o enviado pelo app) | `extrato_v3` | 778 linhas · créditos 208.247,15 · débitos 254.342,44 · saldo 149.759,74 = o RESUMO |
+| out/2026 (o enviado pelo app) | `extrato_v3` | 778 linhas · créditos XXX.XXX,XX · débitos XXX.XXX,XX · saldo XXX.XXX,XX = o RESUMO |
 
 ## O que falta (a próxima fatia) — a classificação
 
@@ -3946,7 +3992,7 @@ impostos   = 0 (os valores do documento são LÍQUIDOS)
 saldo_final = saldo_anterior + aportes + rendimento − resgates − impostos
 ```
 
-Prova com o extrato REAL de out/2026: 99.428,81 + 27.502,95 + 150,25 − 86.000,00 − 0 = **41.082,01** (o "Total líquido" do Sumário) — fecha exato.
+Prova com o extrato REAL de out/2026: XX.XXX,XX + XX.XXX,XX + XXX,XX − XX.XXX,XX − 0 = **XX.XXX,XX** (o "Total líquido" do Sumário) — fecha exato.
 
 **2. As validações do documento (E1–E6, todas dentro do próprio PDF):** o Sumário fecha (conta corrente + fundos = total, no início e no fim); a conta corrente fecha (saldo anterior + créditos − débitos = saldo final); a posição da conta corrente = o saldo final da movimentação; os resgates internos vistos na conta corrente = o total dos fundos; o mesmo para as aplicações; e a equação da aplicação. O **banco** ainda confere a equação sozinho (o CHECK `aplicacao_financeira_equacao`).
 
@@ -3972,7 +4018,7 @@ Três estados, sem inventar número:
 
 - Python: 50 testes passando (43 + 7 novos: o sumário, a separação aporte/resgate, a equação, as validações, a recusa do PDF ilegível e a recusa no comando `pendentes`).
 - Front: 121/121 testes (119 + 2 novos: o movimento do mês e o extrato recusado); lint 0 erros.
-- No banco (local): `aplicacao_financeira_competencia` com a linha de out/2026 (99.428,81 + 27.502,95 + 150,25 − 86.000,00 = 41.082,01); a fonte de out/2026 `importado` (layout `extrato_aplicacao_v1`) e a de set/2026 `recusado` com o motivo.
+- No banco (local): `aplicacao_financeira_competencia` com a linha de out/2026 (XX.XXX,XX + XX.XXX,XX + XXX,XX − XX.XXX,XX = XX.XXX,XX); a fonte de out/2026 `importado` (layout `extrato_aplicacao_v1`) e a de set/2026 `recusado` com o motivo.
 - A promoção é **repetível**: reprocessar o mesmo arquivo regrava a mesma linha (upsert), sem duplicar.
 - Amostra sintética nova: `gerar_extrato_aplicacao` reescrito no formato real do BTG (valores fictícios que fecham as mesmas equações) + `gerar_extrato_aplicacao_ilegivel` (o PDF vetorizado, para o teste da recusa).
 

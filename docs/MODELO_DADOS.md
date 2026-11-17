@@ -557,7 +557,7 @@ Este é o ponto central do requisito 2, e a regra é simétrica e explícita:
 
 **Consequência prática:** se a marcação "interno" estiver errada (ou ainda em `sugerida`), o `v_resultado_bruto` continua mostrando todo o dinheiro e o `v_resultado_liquido` só muda depois de uma confirmação humana. Um erro de classificação **nunca** pode esconder dinheiro real do consolidado — porque o consolidado por padrão **não subtrai** nada.
 
-Além disso, o painel mostra as duas visões lado a lado, com a diferença explicitada: "transferências internas confirmadas: R$ 85.000,00 (1 transferência) — ainda em análise: R$ 12.500,00 (3)".
+Além disso, o painel mostra as duas visões lado a lado, com a diferença explicitada: "transferências internas confirmadas: R$ XX.XXX,XX (1 transferência) — ainda em análise: R$ XX.XXX,XX (3)".
 
 ### 9.5 Regras de detecção sugerida (vêm como `sugerida`, nunca aplicadas)
 1. **Prefixo**: entrada e saída com prefixos de fundo diferentes e mesmo valor na mesma competência → candidata.
@@ -565,7 +565,7 @@ Além disso, o painel mostra as duas visões lado a lado, com a diferença expli
 3. **Conta 1041 / 1820 / 1821** (`TRANSFERENCIA ENTRE CONTAS`) → sempre candidata, nunca automática.
 4. **Valor + data** como reforço, nunca como critério único (por causa da regra dos pagamentos iguais).
 
-Detalhe real do caso Fornecedor Exemplo que motivou a regra: em 2026-05 há `ISS NF-218 FORNECEDOR EXEMPLO` crédito em 3003 e `ISS NF-218 FORNECEDOR EXEMPLO` débito em 15501 — mesma NF, mesmo valor (170,00), meses diferentes. É reclassificação, não transferência entre fundos, e a regra por valor/data sozinha erraria. Por isso a regra de prefixo + palavra-chave vem **antes** da de valor/data, e o resultado sempre é `sugerida`.
+Detalhe real do caso Fornecedor Exemplo que motivou a regra: em 2026-05 há `ISS NF-218 FORNECEDOR EXEMPLO` crédito em 3003 e `ISS NF-218 FORNECEDOR EXEMPLO` débito em 15501 — mesma NF, mesmo valor (XXX,XX), meses diferentes. É reclassificação, não transferência entre fundos, e a regra por valor/data sozinha erraria. Por isso a regra de prefixo + palavra-chave vem **antes** da de valor/data, e o resultado sempre é `sugerida`.
 
 ---
 
@@ -597,10 +597,10 @@ Enum `status_duplicata`: `pendente`, `duplicata_confirmada`, `nao_duplicata`.
 - A decisão `duplicata_confirmada` **não apaga**: marca o par e a pendência é resolvida. Opcionalmente, o auditor pode marcar uma das linhas como `status = 'cancelado'` com rastro em `auditoria_log` — cancelamento é decisão, não efeito colateral.
 - A view `v_lancamentos_com_duplicata` mostra a linha repetida marcada, com o número da linha original no arquivo de origem e o número da ocorrência.
 - Casos reais que o modelo já comporta:
-  - `RC.UN.000183` / `RB.49142365` / 185,00 — mesma linha repetida nas linhas 527 e 528 do extrato de 2025-09 → **ocorrências 1 e 2 da mesma tupla** → critério `mesma_tupla_no_arquivo`.
-  - `REPOSICAO DE CAIXA LOCAL` / 1.250,00 — linhas 387 e 388 do extrato de 2026-04 → `mesma_tupla_no_arquivo`.
-  - `COR.MON.DECOB 000032` / 0,09 — linhas 165-166 (2026-09) e 234-235 (2026-10) → `mesma_tupla_no_arquivo` + `mesmo_valor_data_conta`.
-  - `ISS NF-218 FORNECEDOR EXEMPLO` / 170,00 em 2026-04 (débito), 2026-05 (crédito) e 2026-05 (débito) → **`mesmo_valor_data_conta` entre meses diferentes, mas NÃO duplicata** → vai para `nao_duplicata` com parecer "reclassificação interna da mesma NF".
+  - `RC.UN.000183` / `RB.49142365` / XXX,XX — mesma linha repetida nas linhas 527 e 528 do extrato de 2025-09 → **ocorrências 1 e 2 da mesma tupla** → critério `mesma_tupla_no_arquivo`.
+  - `REPOSICAO DE CAIXA LOCAL` / X.XXX,XX — linhas 387 e 388 do extrato de 2026-04 → `mesma_tupla_no_arquivo`.
+  - `COR.MON.DECOB 000032` / X,XX — linhas 165-166 (2026-09) e 234-235 (2026-10) → `mesma_tupla_no_arquivo` + `mesmo_valor_data_conta`.
+  - `ISS NF-218 FORNECEDOR EXEMPLO` / XXX,XX em 2026-04 (débito), 2026-05 (crédito) e 2026-05 (débito) → **`mesmo_valor_data_conta` entre meses diferentes, mas NÃO duplicata** → vai para `nao_duplicata` com parecer "reclassificação interna da mesma NF".
 
 ---
 
@@ -654,10 +654,10 @@ Com a comparação **por fundo**, as transferências internas se cancelam dentro
 | 2025-05 … 2026-10 | **R$ 0,00 em créditos e débitos, nas 18** | idêntico (é a decomposição do mesmo total) |
 
 Exemplo do que muda, 2025-07:
-- Antes: `CONTA CONDOMINIO` (93.680,00) × total do extrato (106.500,00) = **−12.820,00 "divergente"**.
-- Agora: `CONTA CONDOMINIO` (93.680,00) × extrato do fundo CONTA (93.680,00) = **0,00**; BENFEITORIAS 9.180,00 × 9.180,00 = 0,00; FUNDO 2.910,00 × 2.910,00 = 0,00; SALÃO 730,00 × 730,00 = 0,00.
+- Antes: `CONTA CONDOMINIO` (XX.XXX,XX) × total do extrato (XXX.XXX,XX) = **−XX.XXX,XX "divergente"**.
+- Agora: `CONTA CONDOMINIO` (XX.XXX,XX) × extrato do fundo CONTA (XX.XXX,XX) = **0,00**; BENFEITORIAS X.XXX,XX × X.XXX,XX = 0,00; FUNDO X.XXX,XX × X.XXX,XX = 0,00; SALÃO XXX,XX × XXX,XX = 0,00.
 
-As transferências entre fundos (ex.: 85.000,00 de CONTA para PINTURA em 2026-10) aparecem como movimento nos dois fundos e **não** como divergência.
+As transferências entre fundos (ex.: XX.XXX,XX de CONTA para PINTURA em 2026-10) aparecem como movimento nos dois fundos e **não** como divergência.
 
 ### 11.3 `conciliacao_detalhe`
 ```
@@ -670,7 +670,7 @@ lado            text not null          -- 'extrato' | 'balancete'
 valor           numeric(14,2) not null
 observacao      text null
 ```
-Guarda a linha a linha da comparação — é o que permite dizer "a divergência de 2026-10 são 2 transferências de R$ 85.000,00 e R$ 99.060,00", e não só um número.
+Guarda a linha a linha da comparação — é o que permite dizer "a divergência de 2026-10 são 2 transferências de R$ XX.XXX,XX e R$ XX.XXX,XX", e não só um número.
 
 ---
 
@@ -722,7 +722,7 @@ As 68 linhas conciliadas do app antigo estão com fornecedor/CNPJ/NF **vazios** 
 
 **Regra de acesso aos anexos (requisito seu nº 7):** o anexo é **bloqueado por padrão** para o leitor. O auditor libera **anexo por anexo** (`liberado_para_leitor`), e a liberação fica registrada em `auditoria_log`. A policy de storage e a função `fn_anexo_acessivel` estão em `SEGURANCA_RLS.md` §10.
 
-**Por que liberar um a um e não em lote:** mesmo sem dado de morador no comprovante, o documento de uma despesa de R$ 2.950,00 da piscina, combinado com o extrato, permite reconstruir a operação de uma unidade específica. A liberação granular dá controle sem custar nada ao auditor.
+**Por que liberar um a um e não em lote:** mesmo sem dado de morador no comprovante, o documento de uma despesa de R$ X.XXX,XX da piscina, combinado com o extrato, permite reconstruir a operação de uma unidade específica. A liberação granular dá controle sem custar nada ao auditor.
 
 ---
 
@@ -871,7 +871,7 @@ criado_em         timestamptz not null default now()
 unique (condominio_id, ano, mes, bloco, rubrica_alias)
 ```
 - 78 blocos × 4 a 7 rubricas ≈ **420 linhas**.
-- As **21 linhas de anotação** das colunas H/I/J (caderno à mão: "TOTAL FUNDO RESERVA", "desc. IRRF", "gasto 4800.00") **não** viram rubrica: entram em `serie_historica_anotacoes` (ou em `pendencias` do tipo `classificacao_sugerida`), preservando o texto original e a linha.
+- As **21 linhas de anotação** das colunas H/I/J (caderno à mão: "TOTAL FUNDO RESERVA", "desc. IRRF", "gasto XXXX.XX") **não** viram rubrica: entram em `serie_historica_anotacoes` (ou em `pendencias` do tipo `classificacao_sugerida`), preservando o texto original e a linha.
 - A série serve para **tendência de longo prazo** (saldo consolidado, composição de despesas, evolução da cota) e para *seed* do saldo inicial de competências antigas, se um dia vierem a ser importadas.
 - `unique` garante idempotência: reimportar a planilha atualiza, não duplica.
 

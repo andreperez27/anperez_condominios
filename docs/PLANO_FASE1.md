@@ -113,7 +113,7 @@ Se o `hash_sha256` **já existir** para aquele condomínio+layout → o arquivo 
 | `extrato_v2_sintetico.xls` | idem, coluna 0 com `1002 - COTAS CONDOMINIAIS` | layout |
 | `extrato_v1_sintetico.xls` | idem, coluna 0 só com dígitos | layout — **e que o parser não embaralha as colunas** |
 | `extrato_com_duplicata.xlsx` | 2 linhas idênticas (mesma tupla) | occurrence, duplicata candidata |
-| `extrato_com_valor_br.xlsx` | valores como texto `56.870,00` | normalização de valor |
+| `extrato_com_valor_br.xlsx` | valores como texto `XX.XXX,XX` | normalização de valor |
 | `extrato_data_2_digitos.xlsx` | vencimento `VC.10/10/26` |-century do vencimento |
 | `balancete_sintetico.pdf` | 3 páginas, 8 seções, RESUMO FINANCEIRO com 5 fundos | parser de PDF |
 | `caixa_local_sintetico.pdf` | página 1 com 10 lançamentos + 2 páginas de comprovante | parser + anexos |
@@ -165,7 +165,7 @@ O parser **não** interpreta data, não converte valor, não adivinha rubrica. Q
 | `data_lancamento` | `DD/MM/AAAA` | `date` | |
 | `data_vencimento` | `VC.DD/MM/AA` | `date` | Ano de 2 dígitos → 20xx (janela 2020–2049) |
 | `competencia` | cabeçalho `ATÉ:` | `YYYY-MM` | Mês de referência, **nunca** a data do lançamento |
-| `valor` | `0` / `1750.00` / `56.870,00` | `numeric(14,2)` | Por tipo de célula |
+| `valor` | `0` / `XXXX.XX` / `XX.XXX,XX` | `numeric(14,2)` | Por tipo de célula |
 | `tipo_movimento` | coluna Débito/Crédito | `credito`/`debito` | Valor sempre **positivo** |
 | `unidade` | histórico | texto sem zeros | Só por padrão explícito |
 | `documento` | `RB.#########` | texto | |
@@ -233,16 +233,16 @@ Se não bater (tolerância R$ 0,01), o arquivo é **bloqueado** e vira pendênci
 | 3 | Contas de transferência (`1041`, `1820`, `1821`) | Sempre candidata, nunca automática |
 | 4 | Valor + data | **Sozinha, nunca decide** — dois pagamentos iguais podem ser legítimos |
 
-⚠️ **O contraexemplo que motivou a regra:** em 2026-05 há `ISS NF-218 FORNECEDOR EXEMPLO` **crédito** em `3003` (Fundo de Reserva) e **débito** em `15501` (Pintura) — mesmo valor (R$ 170,00), mesma NF, meses diferentes. Uma regra só por valor/data erraria e marcaria uma reclassificação como transferência. Por isso a regra por valor exige **mesma competência**, e a palavra-chave vem **antes**.
+⚠️ **O contraexemplo que motivou a regra:** em 2026-05 há `ISS NF-218 FORNECEDOR EXEMPLO` **crédito** em `3003` (Fundo de Reserva) e **débito** em `15501` (Pintura) — mesmo valor (R$ XXX,XX), mesma NF, meses diferentes. Uma regra só por valor/data erraria e marcaria uma reclassificação como transferência. Por isso a regra por valor exige **mesma competência**, e a palavra-chave vem **antes**.
 
 ### 5.4 Duplicatas: os 4 casos reais catalogados
 
 | Caso | Arquivo | Linhas | Valor |
 |---|---|---|---|
-| Cota do salão (unidade 42) | `extrato_2025-09.xls` | 527 e 528 | R$ 185,00 |
-| Reposição de caixa local | `extrato_2026-04.xls` | 387 e 388 | R$ 1.250,00 |
-| Correção monetária (unidade 17) | `extrato_2026-09.xls` | 165 e 166 | R$ 0,09 |
-| Correção monetária (unidade 17) | `extrato_2026-10.xls` | 234 e 235 | R$ 0,09 |
+| Cota do salão (unidade 42) | `extrato_2025-09.xls` | 527 e 528 | R$ XXX,XX |
+| Reposição de caixa local | `extrato_2026-04.xls` | 387 e 388 | R$ X.XXX,XX |
+| Correção monetária (unidade 17) | `extrato_2026-09.xls` | 165 e 166 | R$ X,XX |
+| Correção monetária (unidade 17) | `extrato_2026-10.xls` | 234 e 235 | R$ X,XX |
 
 ⚠️ **O caso de 2026-04 é o mais instrutivo:** a linha 387 e a 388 são idênticas **no arquivo original** — ou seja, o banco da administradora entregou a mesma transferência duas vezes. Não é o importador duplicando. Por isso a duplicata **precisa** entrar (é fato contábil registrado) **e** precisa ser marcada (é anomalia).
 
@@ -267,9 +267,9 @@ classificar (sugerir) → gravar em staging_lancamentos → relatório
 ```
 extrato_2026-10.xls
   SHA-256: 9f2c…  ·  layout extrato_v3  ·  competência 2026-10
-  ✓ fechamento: créditos 208.250,00 = RESUMO 208.250,00
-  ✓ fechamento: débitos 254.340,00 = RESUMO 254.340,00
-  ✓ saldo: 195.850,00 + 208.250,00 − 254.340,00 = 149.760,00 = RESUMO
+  ✓ fechamento: créditos XXX.XXX,XX = RESUMO XXX.XXX,XX
+  ✓ fechamento: débitos XXX.XXX,XX = RESUMO XXX.XXX,XX
+  ✓ saldo: XXX.XXX,XX + XXX.XXX,XX − XXX.XXX,XX = XXX.XXX,XX = RESUMO
   778 novas  ·  2 duplicatas candidatas  ·  8 sem rubrica  ·  0 erros de parse
 ```
 

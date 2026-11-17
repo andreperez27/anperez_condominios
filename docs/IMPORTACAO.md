@@ -183,7 +183,7 @@ Cada layout tem:
 | # | Armadilha | Tratamento no novo parser |
 |---|---|---|
 | A1 | **Layout v1 lido errado** (o bug do app antigo: data vira histórico, crédito vira débito, unidade não extraída) | Cada layout tem seu próprio mapa de colunas, **testado com fixture real**. O parser v1 fica fora do escopo (D7), mas o detector continua existindo — se um arquivo v1 aparecer, ele é detectado e **vira pendência**, não é processado errado em silêncio |
-| A2 | **4 linhas de total em texto BR** (`56.870,00`) enquanto o corpo é numérico | Conversão por **tipo do valor da célula**, não por coluna: se a célula é `str`, aplica `parse_valor_bruto`; se é número, usa direto. O bloco RESUMO é lido antes de qualquer agregação |
+| A2 | **4 linhas de total em texto BR** (`XX.XXX,XX`) enquanto o corpo é numérico | Conversão por **tipo do valor da célula**, não por coluna: se a célula é `str`, aplica `parse_valor_bruto`; se é número, usa direto. O bloco RESUMO é lido antes de qualquer agregação |
 | A3 | **Datas em `DD/MM/YY`** no vencimento dentro do histórico | `parse_vencimento` com `DD/MM/YY` → century explícito: anos de 2 dígitos são resolvidos pela janela da competência (2020–2049 → 20xx). Nunca `datetime.strptime` com `%y` puro, que tem o bug do "62" virar 2062 |
 | A4 | **Mesmo valor + mesmo histórico em arquivos/competências diferentes** | A chave natural inclui documento, tipo e valor → linhas diferentes **não** colidem. A colisão real (mesma linha repetida) é reconhecida e vira **candidata a duplicata**, não exclusão |
 
@@ -199,7 +199,7 @@ saldo_inicial + créditos - débitos  vs  "SALDO FINAL" do RESUMO
 
 Se não bater (tolerância R$ 0,01), o arquivo é **bloqueado** e vira pendência `divergencia` — com o número da diferença. Isso é o que impede que um erro de leitura entre no banco silenciosamente. É o teste que teria pegado o bug do layout v1.
 
-**Resultado esperado hoje (verificado na análise):** os 18 extratos em escopo fecham **exatamente** contra o próprio bloco RESUMO. Confirmado: 2025-05 creditos 101.950,00 / débitos 97.650,00 / saldo final 61.170,00 — batendo com o extrato.
+**Resultado esperado hoje (verificado na análise):** os 18 extratos em escopo fecham **exatamente** contra o próprio bloco RESUMO. Confirmado: 2025-05 creditos XXX.XXX,XX / débitos XX.XXX,XX / saldo final XX.XXX,XX — batendo com o extrato.
 
 ### 4.3 Parser de balancete (PDF)
 
@@ -215,7 +215,7 @@ Extrai as 8 seções em ordem fixa:
 
 Pontos de atenção:
 - **A seção de despesas atravessa a quebra de página.** O parser precisa manter o "modo" (seção atual) entre as páginas — o app antigo já fazia isso, e a continuidade precisa ser testada.
-- **Valores em texto BR com sinal negativo** (`-34.800,00`) → o sinal é preservado no texto original; a conversão para numérico vem na normalização.
+- **Valores em texto BR com sinal negativo** (`-XX.XXX,XX`) → o sinal é preservado no texto original; a conversão para numérico vem na normalização.
 - **Rótulos com acentuação variável**: `ANTECIPACOES` vs `ANTECIPAÇÕES`, `SALÃO` vs `SALAO`. A normalização de rótulo (sem acento, caixa alta, espaços colapsados) é feita na **etapa 3**, e o resultado é guardado como `alias_normalizado` **junto do texto original** — para a auditoria, o texto cru continua disponível.
 - **`RESUMO COTAS EM ABERTO`** traz a unidade com **6 dígitos** (`000011`, `000013`, `000133`) — normaliza para `11`, `13`, `133` com a mesma regra do extrato.
 
@@ -239,7 +239,7 @@ Lê os 78 blocos e gera **linhas de série histórica**, não lançamentos:
 - Reconhece o cabeçalho do bloco (`DESCRIÇÃO | SALDO ANT. | CRÉDITOS | DÉBITOS | SALDO` ou `DESCRIÇÃO | SALDO ANT. | Aporte | Juros | SALDO`).
 - Distingue o bloco `APLICAÇÃO BANCO EXEMPLO` (outro tipo: aporte/juros) e grava com `bloco = 'aplicacao_btg'`.
 - Grava a **linha de origem** de cada rubrica.
-- As **21 linhas de anotação** das colunas H/I/J (caderno à mão: "TOTAL FUNDO RESERVA", "desc. IRRF", "gasto 4800.00") **não** viram rubrica: vão para `serie_historica_anotacoes` com o texto e a linha de origem, e viram pendência do tipo `classificacao_sugerida`.
+- As **21 linhas de anotação** das colunas H/I/J (caderno à mão: "TOTAL FUNDO RESERVA", "desc. IRRF", "gasto XXXX.XX") **não** viram rubrica: vão para `serie_historica_anotacoes` com o texto e a linha de origem, e viram pendência do tipo `classificacao_sugerida`.
 - 18 blocos (a partir de 07/2025) têm `SALDO FINAL` sem CRÉDITOS/DÉBITOS → gravados com esses dois campos nulos e **pendência** `divergencia` do tipo "fonte incompleta", para não parecer que o mês fecharia sem movimento.
 
 ---
@@ -252,8 +252,8 @@ Determinística e testável. Cada regra tem um teste com o caso real.
 |---|---|---|
 | Data BR → `date` | `02/10/2026` | `2026-10-02` |
 | Vencimento `DD/MM/YY` | `VC.10/10/26` | `2026-10-10` (janela 2020–2049 explícita) |
-| Valor BR (texto) | `56.870,00` | `56870.00` |
-| Valor numérico | `1750.00` | `1750.00` |
+| Valor BR (texto) | `XX.XXX,XX` | `XXXXX.XX` |
+| Valor numérico | `XXXX.XX` | `XXXX.XX` |
 | Competência | `ATÉ: 31/10/2026` | `2026-10` |
 | Unidade | `RC.UN.000012` | `33` (texto, sem zeros à esquerda) |
 | Unidade (acordo) | `RC.DECOB 000061` | `61` |
@@ -285,7 +285,7 @@ Ordem (nunca automática):
 
 O resultado é sempre `status = 'sugerida'` e vive em `staging_transacoes` até a conferência. Nada entra em `transferencias_internas` como `confirmada` sem ação humana. E, como definido em MODELO_DADOS §9.3, **mesmo que a sugestão exista e esteja errada, o consolidado não subtrai nada** — o padrão é `v_resultado_bruto`.
 
-⚠️ **Caso Fornecedor Exemplo, para o parser não errar:** em 2026-05, `ISS NF-218 FORNECEDOR EXEMPLO` aparece como **crédito** em 3003 (FUNDO DE RESERVA) e como **débito** em 15501 (PINTURA) — mesmo valor (170,00), mesma NF. Isso **parece** transferência entre fundos, mas é reclassificação da mesma NF, e a competência também não bate (o crédito é de 05/05, o débito de 25/05). Por isso a regra de valor exige **mesma competência** e **ambos os lados classificados como transferência** (palavra-chave presente). Um ISS não tem palavra-chave de transferência → não vira sugestão. Esse caso vira **pendência** para você decidir.
+⚠️ **Caso Fornecedor Exemplo, para o parser não errar:** em 2026-05, `ISS NF-218 FORNECEDOR EXEMPLO` aparece como **crédito** em 3003 (FUNDO DE RESERVA) e como **débito** em 15501 (PINTURA) — mesmo valor (XXX,XX), mesma NF. Isso **parece** transferência entre fundos, mas é reclassificação da mesma NF, e a competência também não bate (o crédito é de 05/05, o débito de 25/05). Por isso a regra de valor exige **mesma competência** e **ambos os lados classificados como transferência** (palavra-chave presente). Um ISS não tem palavra-chave de transferência → não vira sugestão. Esse caso vira **pendência** para você decidir.
 
 ### 5.3 Detecção de duplicatas candidatas
 
@@ -295,7 +295,7 @@ Critérios:
 
 | Critério | O que casa | Quando acontece |
 |---|---|---|
-| `mesma_tupla_no_arquivo` | mesma tupla semântica (competência, conta, data, documento, tipo, valor, histórico normalizado) | a mesma linha repetida no arquivo (unidade 42 em 2025-09, `REPOSICAO DE CAIXA LOCAL` 1.250,00 em 2026-04, `COR.MON.DECOB 000032` 0,09) |
+| `mesma_tupla_no_arquivo` | mesma tupla semântica (competência, conta, data, documento, tipo, valor, histórico normalizado) | a mesma linha repetida no arquivo (unidade 42 em 2025-09, `REPOSICAO DE CAIXA LOCAL` X.XXX,XX em 2026-04, `COR.MON.DECOB 000032` X,XX) |
 | `mesmo_documento` | mesmo `RB.`/`RC.`/`CB.` em linhas diferentes | o mesmo recibo lançado em duas linhas |
 | `mesmo_valor_data_conta` | mesmo valor, mesma data, mesma conta, **documentos diferentes** | a categoria que exige cuidado: dois pagamentos iguais no mesmo dia podem ser legítimos (regra sua, requisito 4) |
 
@@ -348,9 +348,9 @@ Uma tela por arquivo, com:
 ```
 extrato_2026-10.xls
   SHA-256: 9f2c…  ·  778 linhas  ·  layout extrato_v3  ·  competência 2026-10
-  ✓ fechamento: créditos 208.250,00 = RESUMO 208.250,00
-  ✓ fechamento: débitos 254.340,00 = RESUMO 254.340,00
-  ✓ saldo: 195.850,00 + 208.250,00 − 254.340,00 = 149.760,00 = RESUMO
+  ✓ fechamento: créditos XXX.XXX,XX = RESUMO XXX.XXX,XX
+  ✓ fechamento: débitos XXX.XXX,XX = RESUMO XXX.XXX,XX
+  ✓ saldo: XXX.XXX,XX + XXX.XXX,XX − XXX.XXX,XX = XXX.XXX,XX = RESUMO
   768 novas  ·  2 duplicatas candidatas  ·  8 sem rubrica  ·  0 erros de parse
   [aprovar tudo]  [aprovar selecionadas]  [rejeitar]  [corrigir competência]
 ```
@@ -359,7 +359,7 @@ extrato_2026-10.xls
 | Coluna | Conteúdo |
 |---|---|
 | origem | arquivo · linha 785 · coluna 6 |
-| texto original | `254.340,00` (mostrado como no arquivo) |
+| texto original | `XXX.XXX,XX` (mostrado como no arquivo) |
 | entendido | `Débito TOTAL` do bloco RESUMO → **não é lançamento** (exibido como total, não como linha) |
 | rubrica sugerida | `—` + motivo |
 | unidade | `—` |
@@ -463,13 +463,13 @@ Efeito nos dados reais (verificado na análise):
 
 | Competência | Antes (código antigo) | Agora (por fundo) |
 |---|---|---|
-| 2025-07 | `DIVERGENTE`, créditos −12.820,00, débitos −8.500,00 | **conciliado**, 0,00 em todos os fundos |
-| 2026-02 | `DIVERGENTE`, créditos −110.230,00, débitos −92.500,00 | **conciliado**, 0,00 |
-| 2026-10 | `DIVERGENTE`, créditos −106.380,00, débitos −163.950,00 | **conciliado**, 0,00 |
+| 2025-07 | `DIVERGENTE`, créditos −XX.XXX,XX, débitos −X.XXX,XX | **conciliado**, 0,00 em todos os fundos |
+| 2026-02 | `DIVERGENTE`, créditos −XXX.XXX,XX, débitos −XX.XXX,XX | **conciliado**, 0,00 |
+| 2026-10 | `DIVERGENTE`, créditos −XXX.XXX,XX, débitos −XXX.XXX,XX | **conciliado**, 0,00 |
 
 As diferenças que existiam eram exatamente a soma dos **outros fundos** — dinheiro que se moveu dentro do condomínio, não dinheiro que sumiu. Com a comparação por fundo, elas desaparecem sem nenhum ajuste artificial.
 
-**O que continua aparecendo como divergência real:** reclassificação. Exemplo — 2026-02, `NF-209 FORNECEDOR EXEMPLO` de R$ 92.500,00 está em `3500 FUNDO DE RESERVA DESPESAS` no extrato e em `MANUTENCAO DE PINTURA` no balancete. O valor bate (por isso o total fecha), mas a **rubrica** diverge. Isso aparece em `conciliacao_detalhe` como linha a linha, vira pendência do tipo `divergencia` com a sugestão de reclassificação — e é decisão sua.
+**O que continua aparecendo como divergência real:** reclassificação. Exemplo — 2026-02, `NF-209 FORNECEDOR EXEMPLO` de R$ XX.XXX,XX está em `3500 FUNDO DE RESERVA DESPESAS` no extrato e em `MANUTENCAO DE PINTURA` no balancete. O valor bate (por isso o total fecha), mas a **rubrica** diverge. Isso aparece em `conciliacao_detalhe` como linha a linha, vira pendência do tipo `divergencia` com a sugestão de reclassificação — e é decisão sua.
 
 ⚠️ **Regra importante:** `fn_reconciliar_competencia` **não** altera nenhum lançamento. Ele calcula, grava o resultado e cria pendências. Reclassificar é ato separado (`fn_classificar_lancamento`), com rastro.
 

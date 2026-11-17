@@ -112,32 +112,32 @@ Existem **três layouts diferentes** no mesmo conjunto de arquivos. Isso é cent
 1  Conta Corrente | CONDOMINIO EXEMPLO
 2  Período | DE: | 01/07/2023 | ATÉ: | 31/07/2023
 3  Conta | Data | Histórico | Débito | Crédito
-4  1001 | 03/07/2023 | RC.ATR.UN.000012 RC.00000012 V.10/06/23 | 0 | 995.00
+4  1001 | 03/07/2023 | RC.ATR.UN.0000XX RC.000000XX V.XX/XX/XX | 0 | XXX.XX
 ...
 591 RESUMO - CONDOMINIO EXEMPLO
-592 SALDO INICIAL | ... | 90.800,00      <- texto BR
-593 DÉBITO TOTAL  | ... | 86.500,00      <- texto BR
-594 CRÉDITO TOTAL | ... | 79.500,00      <- texto BR
-595 SALDO FINAL   | ... | 83.800,00      <- texto BR
+592 SALDO INICIAL | ... | XX.XXX,XX      <- texto BR
+593 DÉBITO TOTAL  | ... | XX.XXX,XX      <- texto BR
+594 CRÉDITO TOTAL | ... | XX.XXX,XX      <- texto BR
+595 SALDO FINAL   | ... | XX.XXX,XX      <- texto BR
 ```
 Sem coluna de descrição de conta. Este é o formato que **o parser atual interpreta errado** (ver QUALIDADE_DADOS.md, item 7.1).
 
 **Layout 2 — 5 colunas, "código - descrição" na primeira coluna (2025-07 a 2026-05)**
 ```
 3  Conta | Data | Histórico | Débito | Crédito
-4  1001 - CONDOMINOS EM ATRASO | 01/07/2025 | RC.ATR.UN.000013 RC.00000013 V.10/06/25 | 0 | 1500.00
+4  1001 - CONDOMINOS EM ATRASO | 01/07/2025 | RC.ATR.UN.0000XX RC.000000XX V.XX/XX/XX | 0 | XXXX.XX
 ```
 
 **Layout 3 — 6 colunas, código e descrição separados (2025-05, 2025-06 e 2026-06 a 2026-10)**
 ```
 3  Conta | Descrição Conta | Data | Histórico | Débito | Crédito
-4  1001 | CONDOMINOS EM ATRASO | 01/06/2026 | RC.ATR.UN.000014 RC.00000014 V.10/05/26 | 0 | 1250.00
+4  1001 | CONDOMINOS EM ATRASO | 01/06/2026 | RC.ATR.UN.0000XX RC.000000XX V.XX/XX/XX | 0 | XXXX.XX
 ```
 
 Padrão comum a todos: cabeçalho em 3 linhas; bloco `RESUMO - CONDOMINIO EXEMPLO` no fim com 4 linhas de total (**em texto com formato brasileiro**, enquanto o corpo é numérico); linha em branco antes do RESUMO; nenhuma linha de cabeçalho repetida dentro do arquivo; sem linha de total por conta.
 
 Histórico: campo único e livre, com convenções fixas que carregam toda a informação:
-- `RC.UN.000012` — recebimento de cota da unidade 12 (6 dígitos com zero à esquerda; `RC.ATR.UN` = atraso; `RC.MLT.UN` = multa; `RC.DECOB 000061` = acordo/decoreb)
+- `RC.UN.0000XX` — recebimento de cota da unidade XX (6 dígitos com zero à esquerda; `RC.ATR.UN` = atraso; `RC.MLT.UN` = multa; `RC.DECOB 0000XX` = acordo/decoreb)
 - `RB.00000015` / `RC.00000015` / `CB.00000016` — número do documento/referência bancária
 - `VC.10/10/26` / `V.25/07/25` — vencimento em `DD/MM/YY`
 - `ANTEC.UN.000017` — antecipação
@@ -149,13 +149,13 @@ Uma única aba `resumo do saldo` com **78 blocos** de 7 a 10 linhas, um por mês
 ```
 Saldo referente ao mês 05/2025          <- título do bloco
 DESCRIÇÃO | SALDO ANT. | CRÉDITOS | DÉBITOS | SALDO   <- cabeçalho (muda de grafia ao longo do tempo)
-CONTA CONDOMINIO | 43100.00 | 95200.00 | 88600.00 | 49700.00
-FUNDO DE RESERVA | 3200.00  | 2990.00  | 3200.00  | 2990.00
-SALAO DE FESTAS   | 9700.00  | 550.00   |          | 10250.00
-BENFEITORIAS      | 800.00   | 3400.00  | 5800.00  | -1600.00
-SALDO FINAL       | 56800.00 | 102000.00 | 97700.00 | 61100.00
+CONTA CONDOMINIO | XXXXX.XX | XXXXX.XX | XXXXX.XX | XXXXX.XX
+FUNDO DE RESERVA | XXXX.XX  | XXXX.XX  | XXXX.XX  | XXXX.XX
+SALAO DE FESTAS   | XXXX.XX  | XXX.XX   |          | XXXXX.XX
+BENFEITORIAS      | XXX.XX   | XXXX.XX  | XXXX.XX  | -XXXX.XX
+SALDO FINAL       | XXXXX.XX | XXXXXX.XX | XXXXX.XX | XXXXX.XX
 DESCRIÇÃO | SALDO ANT. | Aporte | Juros | SALDO     <- segundo bloco do mês (aplicação BANCO EXEMPLO)
-APLICAÇÃO BANCO EXEMPLO | 137000.00 | 3200.00 | 1100.00 | 141300.00
+APLICAÇÃO BANCO EXEMPLO | XXXXXX.XX | XXXX.XX | XXXX.XX | XXXXXX.XX
 ```
 
 Pontos de atenção:
@@ -163,8 +163,8 @@ Pontos de atenção:
 - Colunas H, I e J são usadas como **caderno de anotações** (21 linhas com valores digitados à mão, ex.: "TOTAL FUNDO RESERVA", "desc. IRRF", "gasto/credito").
 - A partir de **07/2025 as linhas `SALDO FINAL` perderam as colunas CRÉDITOS e DÉBITOS** (18 dos 78 blocos ficam sem esses dois valores).
 - Rubricas presentes: `CONTA CONDOMINIO`, `FUNDO DE RESERVA`, `SALAO DE FESTAS`, `SALDO FINAL` (em todos os 78) + `BENFEITORIAS` (35), `APLICAÇÃO BANCO EXEMPLO` (31), `FDO P/TROCA TUBULACAO GAS` (15), `Mant. PINTURA` (11).
-- Valores: ponto flutuante com ruído binário (`66211.40999999999`, `1019.4799999999999`).
-- `renamed\planilha_resumo.xlsx` é a versão mais limpa (saldo 1019.48 sem ruído) e com 78 blocos.
+- Valores: ponto flutuante com ruído binário (`XXXXX.XXXXXXXXXXX`, `XXXX.XXXXXXXXXXXX`).
+- `renamed\planilha_resumo.xlsx` é a versão mais limpa (saldo XXXX.XX sem ruído) e com 78 blocos.
 
 ### 3.3 Balancete da administradora (PDF)
 
@@ -174,7 +174,7 @@ Pontos de atenção:
 - **Pág. 2:** continuação das despesas ordinárias (7 linhas + TOTAL), `RECEBIMENTO DE CONTAS EXTRAORDINÁRIAS` (5 linhas + TOTAL), `DESPESAS DE CONTAS EXTRAORDINÁRIAS` (3 linhas + TOTAL), `RESUMO DE INADIMPLÊNCIA` (5 totais), `RESUMO COTAS EM ABERTO` (código de unidade com 6 dígitos + quantidade + valor + TOTAL)
 - **Pág. 3:** `RESUMO FINANCEIRO` — quadro `DESCRIÇÃO | SALDO ANT. | CRÉDITOS | DÉBITOS | SALDO FINAL` com uma linha por fundo (CONTA CONDOMINIO, CONTA BENFEITORIAS, FUNDO DE RESERVA, MANUTENCAO DE PINTURA, SALAO DE FESTAS) e a linha `SALDO FINAL`; depois `SALDO CAIXA LOCAL EM DD/MM/YYYY` e `SALDO EM CONTAS BANCÁRIAS DO CONDOMÍNIO` (banco, agência/conta, valor)
 
-Todos os valores em **texto com formato brasileiro** (`-34.800,00`) e despesas com sinal negativo.
+Todos os valores em **texto com formato brasileiro** (`-XX.XXX,XX`) e despesas com sinal negativo.
 
 ### 3.4 Conta de despesas locais (PDF, "Conta Despesas Locais")
 
@@ -244,7 +244,7 @@ Não há banco de dados. Todo o "esquema" está em `src\models.py` (dataclasses)
 
 **Regras de parsing que precisam ser preservadas na migração** (documentadas em `AGENTS.md` e validadas por 29 testes):
 - Unidade só é reconhecida por padrão explícito (`RC.UN.######`, `UN.######`, `UNID. ######`, `DECOB ######`) — **nunca** número solto.
-- Valor em formato BR (`158.380,00`) é tratado por `parse_valor_bruto`.
+- Valor em formato BR (`XXX.XXX,XX`) é tratado por `parse_valor_bruto`.
 - Competência vem do cabeçalho "Período", no formato interno `YYYY-MM`.
 - Vencimento vem do histórico, sempre com 2 dígitos de ano (`%d/%m/%y`).
 - CSV de saída sempre em `utf-8-sig` (BOM) para abrir no Excel em pt-BR.

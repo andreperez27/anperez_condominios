@@ -938,7 +938,7 @@ alter table public.anexos
 
 - **Padrão: bloqueado.** Nenhum anexo é acessível ao leitor até ser liberado explicitamente.
 - A liberação é **por anexo**, feita pelo auditor, e é registrada em `auditoria_log`.
-- O motivo da regra: mesmo sem dado de morador no comprovante, o documento de uma despesa de **R$ 2.950,00** da piscina, quando combinado com o extrato, permite reconstruir a operação de uma unidade específica. A liberação granular dá controle sem custar nada ao auditor.
+- O motivo da regra: mesmo sem dado de morador no comprovante, o documento de uma despesa de **R$ X.XXX,XX** da piscina, quando combinado com o extrato, permite reconstruir a operação de uma unidade específica. A liberação granular dá controle sem custar nada ao auditor.
 
 ### 10.2 A policy de storage
 
@@ -1213,7 +1213,7 @@ Não existe nome de morador, CPF ou endereço em nenhuma fonte contábil — já
 
 | Dado | Natureza | Exemplo |
 |---|---|---|
-| Quais unidades pagaram e quanto | Financeiro + endereçável | "unidade 74 pagou 2.955,00 de água em 2026-08" |
+| Quais unidades pagaram e quanto | Financeiro + endereçável | "unidade 74 pagou X.XXX,XX de água em 2026-08" |
 | Quais unidades estão inadimplentes | Sensível, com impacto patrimonial | lista de inadimplentes por competência |
 | Consumo individual de água/gás | Sensível (rotina de habitação) | 72 unidades × 18 meses |
 | Histórico de valores discrepantes | Perfil de comportamento | "unidade 131 tem 35 alertas" |
@@ -1225,7 +1225,7 @@ A LGPD (Lei 13.700,00/2018) categoriza isso como **dado pessoal** — o número 
 1. **O dado nominal continua existindo** — necessário para auditoria, espelho de boleto e análise de consumo. Não se apaga dado; controla-se o acesso.
 2. **O leitor não alcança a linha** — privilégio negado (§3.2), não botão escondido.
 3. **Agregados são a entrega ao leitor** — e não são reidentificáveis: nada por unidade.
-   - ⚠️ **Small-cell risk**: um agregado como "fundos de benfeitorias: 1 unidade pagou R$ 47,00" é praticamente nominal. Por isso existe o **limiar mínimo de agregação** (§6.2), padrão 5, aplicado a toda agregação apoiada em dado ligado a unidade. As linhas suprimidas voltam com `suprimido = true` e valores `NULL` — o front mostra "dado suprimido por limiar de privacidade", **nunca** R$ 0,00 (que pareceria "não houve gasto").
+   - ⚠️ **Small-cell risk**: um agregado como "fundos de benfeitorias: 1 unidade pagou R$ XX,XX" é praticamente nominal. Por isso existe o **limiar mínimo de agregação** (§6.2), padrão 5, aplicado a toda agregação apoiada em dado ligado a unidade. As linhas suprimidas voltam com `suprimido = true` e valores `NULL` — o front mostra "dado suprimido por limiar de privacidade", **nunca** R$ 0,00 (que pareceria "não houve gasto").
 4. **Registro de acesso** (§8) — todas as escritas e as leituras do leitor.
 5. **Finalidade** — o propósito do acesso fica declarado por papel (`finalidade` em `membros`) e auditado.
 6. **Retenção** — lançamentos são preservados (obrigação contábil); o que expira é o `acesso_log`, conforme política do condomínio.

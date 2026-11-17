@@ -33,7 +33,12 @@ Documentação de referência: `docs\`. As decisões e o histórico estão em `d
 3. **Nunca versionar dado do condomínio.** O `.gitignore` bloqueia `*.xls`, `*.xlsx`, `*.pdf`, `*.csv` globalmente, com exceção explícita para `docs\`, `supabase\migrations\`, `supabase\tests\` e `supabase\seed.sql`.
 4. **Nunca commitar `.env.local`**, chave de `service_role` ou senha de role do Postgres.
 5. **Nunca enviar dado do condomínio para serviço externo.** Parsing é local.
-6. **Nunca criar tabela, função ou view sem:**
+6. **Nunca citar valor real do condomínio nos `docs\` versionados.** O
+   repositório é público (GitHub Pages). Valores reais (saldos, ocorrências,
+   totais por competência) ficam no banco e em `dados_trabalho\` (fora do
+   Git). Nos docs, mascare a forma (`XX.XXX,XX`) e cite a fonte local. O
+   fixture sintético (1.030,00 / 1.080,00 / 2.803,00) pode ser citado.
+7. **Nunca criar tabela, função ou view sem:**
    - `enable row level security` **e** `force row level security` (tabelas de negócio);
    - `revoke` de `public`, `anon` e `authenticated` (revoke **triplo** — ver abaixo);
    - filtro de tenant explícito;
