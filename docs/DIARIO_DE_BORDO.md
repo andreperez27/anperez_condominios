@@ -4174,5 +4174,116 @@ Data: 16/11/2026. Motivo: o usuário relatou "tela de enviar documentos nao tem 
 
 ## Validação
 
-- No app: envio real mostra no campo e no resumo "recebido — aguardando importação (versão 1)"; a nota "Nenhum saldo é alterado agora." aparece; o painel NÃO reinicia mais; a cobertura passa a exibir o documento recebido após o envio.
+- No app: envio real mostra no campo e no resumo "recebido - aguardando importação (versão 1)"; a nota "Nenhum saldo é alterado agora." aparece; o painel NÃO reinicia mais; a cobertura passa a exibir o documento recebido após o envio.
 - Artefatos sintéticos do envio de teste (byte, hash, nome de arquivo) apagados do banco e do bucket logo depois; nada de teste ficou no ambiente.
+
+---
+
+# Auditoria de segurança do Git (17/11/2026)
+
+**Gatilho:** antes de rebasar/push dos 40 commits locais para o repo público,
+o usuário pediu auditoria em 3 etapas (revisão da sanitização, auditoria do
+histórico, plano de higienização), com regra de **somente leitura** — nada de
+filter-repo, rebase, push, migrations, Pages ou usuários. Relatório entregue
+e **aguardando autorização explícita**.
+
+## Etapa 1 — revisão do commit de sanitização
+
+- Retrato: 9 arquivos (AGENTS.md + 8 docs), 225 inserções/174 remoções
+  (substituições emparelhadas + prosa nova). Todas as trocas são
+  dígito→X preservando a forma; nenhuma linha ganha/perdida.
+- Verificação independente (script fora do Git): 284 tokens reais na
+  versão anterior pontilhados por padrão completo vs 288 máscaras na nova;
+  reconciliação por multiconjunto fechou em 360 reais → 356 máscaras fora
+  de prosa. Divergências explicadas: +4 máscaras de EXEMPLO da forma
+  (`XX.XXX,XX`) na prosa nova do próprio commit; literais de ruído binário
+  mascarados com contagem de X levemente diferente da forma exata
+  (cosmético, sem vazamento); a numeração de andar da L301 do
+  QUALIDADE_DADOS mantida de propósito; falso positivo de fixture no
+  diário L1412.
+- **Achados remanescentes nos docs atuais** (não cobertos pela sanitização
+  de valores): (a) 14 referências de unidade/documento REAIS
+  (`RC.UN.######`, `RC.ATR.UN.######`, `RC.DECOB ######`, `RB.#########`,
+  `MUL.DECOB UN.######`, `COR.MON.DECOB ######`) — incluem casos reais de
+  inadimplência/multa/acordo, dado sensível pela própria classificação
+  LGPD do projeto; (b) o nome real do banco das aplicações (53 menções em
+  docs; ~130 em docs+código); (c) números de NF/Doc no padrão `NF-2xx`
+  (substitutos da Etapa 9); (d) `postgresql://postgres:postgres@` (default
+  local, não é segredo). A regra 6 do AGENTS.md está confirmada (L36-41).
+
+## Etapa 2 — auditoria do histórico
+
+**Descoberta estrutural:** o histórico publicado NO É o original. O repo
+foi REINICIADO em 13/11 (Etapa 9: "histórico reiniciado com estado
+sanitizado", commit raiz `7252e22`) — o histórico pré-sanitização NUNCA foi
+ao GitHub (reflog local só a partir de `bbac3c7`; backup original em bundle
+fora do repositório, em `~\.opencode\backups\`). O publicado tem 5 commits.
+
+**O que está publicado hoje (no ar desde 14/11):**
+- Valores monetários nos docs (~250 tokens): comprovado por cruzamento com
+  a fonte real (somente leitura da pasta origem) que são os **SUBSTITUTOS
+  plausíveis da Etapa 9** — os totais do RESUMO de 2025-05 e 2026-02 e os
+  casos de reposição de caixa de 2026-04 divergem dos valores reais. Ou
+  seja: o publicado expõe o **porte** das finanças (magnitudes próximas),
+  não os valores exatos.
+- **Referências de unidade/documento REAIS** (14 distintas, ver lista da
+  Etapa 1) — estas sim são reais e estão públicas.
+- **Identidade do condomínio**: MODELO_DADOS L97 traz o nome real do
+  condomínio + CNPJ parcial (3 primeiros dígitos); o `seed.sql` traz a
+  cidade real. Nome publicado desde 14/11.
+- NFs substitutas (`NF-2xx`), e-mails só de teste, nenhum segredo, nenhum
+  JWT, nenhum DSN com senha, nenhum arquivo de dado (`.xls`/`.pdf`),
+  `seed.sql` sem valores, nome do banco real NÃO publicado.
+
+**Os 40 commits locais (nunca enviados) contêm dado real genuíno:**
+- Diário pré-sanitização: ~360 tokens monetários reais (carga BTG,
+  extratos promovidos, ocorrência de continuidade, composição do Fundo de
+  Reserva). Primeira introdução mapeada por valor (etapas A–36, 15–17/11).
+- **Código versionado no HEAD com valores reais** (a sanitização de
+  `4455dda` cobriu só `docs\`): `scripts/testes/test_historico_btg.py`
+  (14 tokens), `scripts/testes/gerar_amostras.py` (3),
+  `scripts/importador/parsers/extrato.py` (1, em comentário),
+  `front/tests/painel_etapa_c.test.js` + `dashboard_etapa_c.test.jsx`
+  (composição real do Fundo de Reserva em comentários e asserções),
+  `supabase/fixtures/ambiente_teste.sql` + `supabase/tests/21` e `22`
+  (fixture calibrado com os valores reais do painel). Total ~33 tokens.
+- Identidade completa em ~13 arquivos (bootstrap SQL, fixture, docs,
+  testes) + CNPJ parcial no MODELO_DADOS; nome do banco em ~25 arquivos.- **Higiene limpa em todo o histórico (45 commits):** nenhum `.env.local`,
+  nenhum `dados_trabalho`, nenhum `.xls/.xlsx/.pdf`, nenhum
+  `supabase/.temp`, nenhum e-mail real, nenhum JWT, nenhum DSN com senha,
+  nenhuma credencial (menções a `service_role`/`SUPABASE_ACCESS_TOKEN` são
+  só regras/checklists). Branch único (`main`), sem tags, sem stash,
+  `ls-remote` = stub de 1 byte. 35 blobs dangling locais (de amends) —
+  contêm só fixture/testes já presentes no HEAD e NÃO vão no push (objetos
+  não alcançáveis não são enviados).
+
+## Etapa 3 — plano de higienização (apresentado, aguardando OK)
+
+**Alternativa A — manter histórico como está:** push direto; o histórico
+publicado passa a conter os valores exatos reais (diário + código) e a
+identidade completa; os riscos ficam documentados. Custo zero de reescrita.
+
+**Alternativa B — reescrever com git-filter-repo:**
+- **B1 (escopo mínimo, recomendado):** reescrever APENAS os 40 commits não
+  enviados (`--refs` do stub ao `main`) com `--replace-text` +
+  `--replace-message`. Como nunca foram publicados: **push normal, sem
+  force**, sem cachês do GitHub; os hashes dos 40 mudam; o publicado fica
+  intacto. O replace-text trata: valores de docs → máscara de forma;
+  valores de código/testes → substitutos sintéticos coerentes (caso a
+  caso, para os testes continuarem passando); identidade → nome fictício;
+  banco real → "BANCO EXEMPLO" (prosa; identificadores de código a
+  decidir); refs de unidade → máscara.
+- **B2 (escopo total):** reescrever TODAS as refs (inclui o publicado) +
+  force push com `--force-with-lease` — mascara também as refs de unidade
+  já públicas. Limitações a documentar: commits antigos podem continuar
+  acessíveis por SHA em cachês/API/forks/zips por tempo indeterminado
+  (eventual GC); indexadores de busca retêm conteúdo; qualquer clone prévio
+  conserva o original; mitigação adicional = contato com o suporte do
+  GitHub para purge.
+- Em ambas: backup ANTES (bundle `--all` em `~\.opencode\backups\`, padrão
+  da Etapa 9), verificação posterior com os mesmos varredores (git grep
+  sobre todo o histórico = zero padrões), e atenção: a bateria pgTAP zera o
+  banco local — rodar só os testes do front na verificação, ou reimportar.
+
+**Estado:** relatório entregue; NADA executado além de leitura; aguardando
+autorização do usuário para escolher A / B1 / B2 e só então tocar no Git.
