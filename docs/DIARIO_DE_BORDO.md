@@ -3255,6 +3255,77 @@ Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida",
 
 ---
 
+# Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
+
+Data: 17/11/2026. Contexto: na Etapa 33 o PDF vetorizado de set/2026 foi
+**recusado** (sem camada de texto). O usuário apontou que o app antigo
+(`~\Desktop\condominio\app condominial`) **lê esse PDF** — o
+`scripts/monitor_btg.py` dele, com a planilha `Planilhas/monitor_btg_investimentos.xlsx`
+e o histórico `output/monitor_btg_dados.json`.
+
+## O que foi feito
+
+**1. O truque do app antigo, portado para o nosso parser.** O
+`monitor_btg.py` antigo não faz OCR: ele lê os NÚMEROS (que saem como texto)
+pela **identidade contábil** de cada bloco. Portei essa via para
+`parsers/extrato_aplicacao.py` (`_parse_layout_numerico`):
+
+- a página do **Sumário** é a que tem percentuais, ≥12 números e nenhuma data;
+  nela, a **conta corrente** é o bloco com os 4 valores IGUAIS (o saldo dela
+  não se moveu no mês), o **total** é o que fecha bruto = conta + fundos, e
+  os **fundos** é o que sobra;
+- a linha **"Total em fundos"** é a que fecha bruto − IR = líquido E bate com
+  o Sumário;
+- a **competência** vem da data mais recente do documento (`RE_DATA_BTG` agora
+  casa datas no INÍCIO de linha, porque neste layout a data vem colada aos
+  números);
+- a leitura é recusada se a conta corrente mudou no mês (as movimentações
+  dela não se leem neste layout) ou se a variação dos fundos não bate com a
+  variação do patrimônio.
+
+**2. Setembro/2026 PROMOVIDO.** Reprocessado: validado pelas equações E1–E6
+(todas OK), cruzado com o JSON do app antigo (patrimônio 99.428,81,
+rendimento 892,98, sem entradas nem saídas — idêntico) e promovido. A posição
+no banco agora encadeia: **set 98.535,83 → 99.428,81 → out 41.082,01** — o
+saldo anterior de outubro é exatamente o saldo final de setembro. O fluxo
+(`pendentes.py`) ganhou o caminho do período não escrito: no layout numérico
+a competência vem das datas do arquivo e a conferência é a data não ser
+posterior ao fim da competência (`periodo_confirmado`/`data_mais_recente` em
+`DadosExtratoAplicacao`).
+
+**3. O monitor do app antigo, copiado para cá.** O usuário autorizou a cópia:
+
+- `scripts/monitor_btg.py` — o script, **versionável** (adaptado: lê os PDFs
+  de `dados_origem/`, grava em `dados_trabalho/monitor_btg/`, e sem PDF novo
+  regenera a planilha do histórico);
+- `dados_origem/monitor_btg/monitor_btg_dados.json` e
+  `monitor_btg_investimentos.xlsx` — o histórico e a planilha, FORA do Git
+  (dado do condomínio; o `.gitignore` já bloqueia a pasta);
+- **conferência cruzada**: o monitor regerado na nova casa mostra
+  set 99.428,81 (rendimento 892,98) e out 41.082,01 (aporte 27.502,95,
+  resgate 86.000,00) — os mesmos números do importador. A fonte de verdade da
+  posição no painel segue sendo o **extrato lido pelo importador**; o monitor
+  é derivado, serve de teste independente.
+
+## Decisões
+
+- **Não usar o JSON do monitor como fonte do painel**: duplicaria o estado
+  (o extrato no bucket já é a verdade). O monitor fica como conferência.
+- O `extrato_ilegivel` sintético (que não fecha nenhuma identidade) continua
+  **recusado**, agora com a mensagem da leitura numérica — as duas falhas de
+  teste viraram correção de mensagem, não de comportamento.
+
+## Estado e pendências
+
+- Python: 57 passed/1 skipped. Banco: `aplicacao_financeira_competencia` com 2
+  linhas (set e out), ambas `importado`/`extrato_aplicacao_v1`.
+- Fila do importador: só o `.xls` da conta corrente (out/2026), pendência da
+  Etapa 34 (classificação → staging → aprovação → conciliação).
+- O card do front agora mostra setembro com o movimento dele (rendimento
+  892,98, sem aporte nem resgate).
+
+---
+
 # Etapa 34 (pós-E) — ETAPA E (fatia 1): o PARSER do extrato da conta corrente (planilha .xls)
 
 Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na fila — o extrato do BTG de set/2026 (**recusado**, o PDF vetorizado) e o extrato da conta corrente de out/2026 (**.xls**, "leitura ainda não implementada"). O BTG foi resolvido na Etapa 33; esta etapa é a **primeira fatia da leitura do `.xls`**.

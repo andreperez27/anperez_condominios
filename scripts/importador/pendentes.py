@@ -229,7 +229,7 @@ def _ler_extrato_aplicacao(
       * ``recusado``   — o documento NAO pode ser lido (PDF sem texto
         legivel, competencia diferente, ou o condominio sem a aplicacao).
     """
-    from .competencia import validar_mes_cheio
+    from .competencia import ultimo_dia_do_mes, validar_mes_cheio
     from .parsers.extrato_aplicacao import (
         ExtratoAplicacaoLegivelError,
         parse_extrato_aplicacao,
@@ -256,8 +256,27 @@ def _ler_extrato_aplicacao(
             f"nao corresponde a competencia escolhida ({competencia})"
         )
     ok, motivo = validar_mes_cheio(dados.periodo)
-    if not ok:
+    if not ok and dados.periodo is not None:
         return "recusado", f"periodo recusado: {motivo}"
+    if dados.periodo is None:
+        # O LAYOUT NUMERICO (os rotulos vetorizados): o periodo nao esta
+        # escrito no documento — a competencia vem das DATAS do proprio
+        # arquivo. A conferencia que sobra e' a data: ela nao pode ser
+        # posterior ao fim da competencia escolhida.
+        if not dados.competencia:
+            return "recusado", (
+                "o extrato da conta de investimento nao tem data legivel — "
+                "peca uma nova emissao do extrato ao BTG"
+            )
+        if dados.data_mais_recente is not None:
+            ano, mes = (int(parte) for parte in competencia.split("-"))
+            fim = ultimo_dia_do_mes(ano, mes)
+            if dados.data_mais_recente > fim:
+                return "recusado", (
+                    f"a data mais recente do documento "
+                    f"({dados.data_mais_recente.strftime('%d/%m/%Y')}) e' posterior ao "
+                    f"fim da competencia ({fim.strftime('%d/%m/%Y')})"
+                )
 
     # --- as validacoes cruzadas DENTRO do documento ---
     falhas = reprovou(validar_extrato_aplicacao(dados))

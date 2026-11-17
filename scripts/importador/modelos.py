@@ -185,6 +185,12 @@ class DadosExtratoAplicacao:
 
     competencia: str = ""
     periodo: Periodo | None = None
+    #: O periodo foi escrito no documento? (no layout NUMERICO, os rotulos
+    #: sao vetorizados: o periodo nao se le — a competencia vem das DATAS
+    #: do proprio arquivo e o periodo fica em ``None``).
+    periodo_confirmado: bool = True
+    #: A data mais recente encontrada no documento (o layout numerico).
+    data_mais_recente: date | None = None
 
     #: O saldo LIQUIDO total da conta no inicio do mes (a linha 'Total' do
     #: Sumario) e no fim do mes.

@@ -184,11 +184,38 @@ saldo_final = saldo_anterior + aportes + rendimentos − resgates − impostos
 | **E5** | As aplicações internas (vistos na conta corrente) = o total de aplicações dos fundos. |
 | **E6** | A equação da aplicação (o `saldo_final` bate com a conta). |
 
-**Um PDF sem texto legível é recusado.** O BTG às vezes emite o extrato com
-os rótulos **vetorizados** (desenhados, não escritos): só os números saem,
-e sem OCR não dá para saber qual número é qual. Nesse caso o documento
-fica `recusado`, com a mensagem pedindo **uma nova emissão** — o importador
-nunca computa número de documento que não leu.
+**Um PDF sem rótulos legíveis tem um SEGUNDO leitor (pela identidade contábil).**
+O BTG às vezes emite o extrato com os rótulos **vetorizados** (desenhados, não
+escritos): só os números saem como texto. Nesse caso o parser usa o **layout
+numérico** (`_parse_layout_numerico`), que NÃO depende de rótulo nenhum — ele
+procura, por identidade contábil:
+
+* a página do **Sumário** (a com percentuais, ≥12 números e nenhuma data) e
+  nela os três blocos de quatro valores: a **conta corrente** é o bloco com os
+  4 valores IGUAIS, o **total** é o que fecha bruto inicial = conta + fundos,
+  e os **fundos** são o que sobra;
+* a linha **"Total em fundos"** (a que fecha bruto − IR = líquido E cujos
+  bruto/líquido batem com o Sumário);
+* a **competência** pela data mais recente do documento (`dd/mm/aa`).
+
+A leitura só é aceita se **TODAS as conferências fecharem**: a conta corrente
+não pode ter mudado no mês (neste layout as movimentações dela não se leem) e
+a variação dos fundos tem de bater com a variação do patrimônio. Em qualquer
+divergência — ou se os blocos não são encontrados — o documento fica
+`recusado`, com a mensagem pedindo **uma nova emissão**. Nunca se chuta valor:
+o número só entra se a identidade o provar. (Prova real: o extrato de set/2026,
+vetorizado, foi lido por essa via e o resultado — 99.428,81 — é exatamente o
+saldo anterior que o extrato de out/2026, rotulado, mostra.)
+
+> **O monitor da conta BTG.** O app antigo mantinha
+> `Planilhas/monitor_btg_investimentos.xlsx` (script `monitor_btg.py`). A cópia
+> versionável do script está em `scripts/monitor_btg.py` (adaptado para ler os
+> PDFs de `dados_origem/` e gravar em `dados_trabalho/monitor_btg/`) e o
+> histórico já processado (set e out/2026) foi copiado para
+> `dados_origem/monitor_btg/` — fora do Git. Ele serve de **conferência
+> cruzada**: os números do monitor batem com os do importador (99.428,81 e
+> 41.082,01). A fonte de verdade da posição no painel segue sendo o extrato
+> lido pelo importador — o monitor é derivado.
 
 ---
 
@@ -216,7 +243,7 @@ O que ele faz:
 3. Confere pelo **conteúdo** (nunca pelo nome): o hash SHA-256 tem de bater; o tipo detectado tem de casar com o campo do envio; o período interno tem de casar com a competência escolhida.
 4. Em qualquer divergência (ou se o objeto não existe no bucket) → status `recusado` com o motivo; o arquivo **continua no bucket** para correção.
 5. Balancete e despesas locais válidos seguem o fluxo existente (validar → promover, na mesma transação e com as mesmas travas).
-6. **Extrato da conta de investimento (o BTG)**: tem leitura própria (o PDF não passa pelo detector genérico). O documento é lido, conferido pelas equações da conta e promovido para a aplicação (a posição da conta de investimento, uma linha por competência). Um PDF **sem camada de texto legível** (os rótulos vetorizados) é **recusado com o motivo** — sem OCR não se chuta valor: o certo é pedir uma nova emissão ao banco.
+6. **Extrato da conta de investimento (o BTG)**: tem leitura própria (o PDF não passa pelo detector genérico). O documento é lido, conferido pelas equações da conta e promovido para a aplicação (a posição da conta de investimento, uma linha por competência). Um PDF **sem rótulos legíveis** (os vetorizados) é lido pelo **layout numérico** (pela identidade contábil — ver §3.3); se a identidade não fechar, é **recusado com o motivo** — sem OCR não se chuta valor: o certo é pedir uma nova emissão ao banco.
 7. **Extrato da conta corrente** (a planilha `.xls`): o conteúdo continua **não lido** (a leitura da planilha é a ETAPA E). Fica como `recebido`, com a mensagem clara no registro; aparece na cobertura como "recebido (leitura pendente)" — nunca como importado.
 8. O importador NÃO apaga objetos do bucket, não loga conteúdo de arquivo e falha em um arquivo não perde os demais.
 

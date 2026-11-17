@@ -34,6 +34,7 @@ e' pedir uma NOVA EMISSAO ao banco (e reenviar o arquivo).
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 from ..modelos import DadosExtratoAplicacao
@@ -136,19 +137,249 @@ def _garantir_legivel(linhas: list[str]) -> None:
     ):
         return
 
-    if len("".join(linhas)) < 1500:
+    raise ExtratoAplicacaoLegivelError(
+        "o PDF do extrato nao tem a camada de texto dos rotulos (eles vieram "
+        "VETORIZADOS, desenhados): o arquivo so pode ser lido pela identidade "
+        "contabil do layout numerico — e a leitura so e' aceita se TODAS as "
+        "conferencias fecharem. Se o arquivo nao for lido, peça uma NOVA "
+        "EMISSAO do extrato ao BTG (PDF com texto selecionavel) e envie o "
+        "arquivo de novo."
+    )
+
+
+# ===========================================================================
+# O LAYOUT NUMERICO (os numeros sao texto, os rotulos sao desenho)
+# ===========================================================================
+#
+# Quando o BTG emite o extrato com os rotulos vetorizados, sobram os
+# NUMEROS como texto. A leitura e' feita pela IDENTIDADE CONTABIL de cada
+# bloco — nunca por um rotulo (que nao existe no arquivo):
+#
+#   * a CONTA CORRENTE e' o bloco cujos 4 valores sao IGUAIS (o saldo dela
+#     nao mudou no mes — e' o que prova que nao houve movimento);
+#   * o TOTAL e' o bloco cujo bruto inicial = o da conta corrente + o dos
+#     fundos;
+#   * os FUNDOS sao o bloco que sobra;
+#   * a linha "Total em fundos" e' a que fecha bruto - IR (- IOF) = liquido,
+#     E o seu bruto/liquido tem de bater com o do Sumario.
+#
+# Se qualquer uma dessas identities nao fechar, o arquivo e' RECUSADO:
+# a leitura numerica nunca e' uma aposta.
+
+#: Uma linha que e' SO numeros (a linha "99,97%" nao e' — o '%' nao casa).
+RE_LINHA_DE_NUMEROS = re.compile(r"^-?\d{1,3}(?:\.\d{3})*,\d{2,8}$")
+
+#: Uma data no formato do BTG (dd/mm/aa) no INICIO de uma linha.
+RE_DATA_BTG = re.compile(r"^(\d{2})/(\d{2})/(\d{2})\b")
+
+#: Uma porcentagem da distribuicao da carteira.
+RE_PERCENTUAL = re.compile(r"^\d+[.,]\d+%(-)?$")
+
+
+def _valores_de_linha_de_numeros(linha: str) -> list[float]:
+    """Os valores de uma linha que e' SO numeros (vazio se nao for)."""
+    partes = linha.split()
+    if not partes:
+        return []
+    valores: list[float] = []
+    for parte in partes:
+        if not RE_LINHA_DE_NUMEROS.match(parte):
+            return []
+        convertido = valor_br(parte)
+        if convertido is None:
+            return []
+        valores.append(convertido)
+    return valores
+
+
+def _paginas_do_pdf(caminho: Path) -> list[list[str]]:
+    """As linhas de texto de cada pagina do PDF."""
+    import pdfplumber
+
+    paginas: list[list[str]] = []
+    with pdfplumber.open(str(caminho)) as pdf:
+        for pagina in pdf.pages:
+            texto = pagina.extract_text() or ""
+            paginas.append([linha.strip() for linha in texto.split("\n") if linha.strip()])
+    return paginas
+
+
+def _blocos_do_sumario(paginas: list[list[str]]) -> tuple[list[float], list[float], list[float]] | None:
+    """Os tres blocos do Sumario (conta corrente, fundos e total).
+
+    A pagina do Sumario e' a que tem percentuais, pelo menos 12 numeros e
+    NENHUMA data (as paginas de fundo tem datas).
+    """
+    for pagina in paginas:
+        percentuais = [l for l in pagina if RE_PERCENTUAL.match(l)]
+        if len(percentuais) < 2:
+            continue
+        if any(RE_DATA_BTG.match(l) for l in pagina):
+            continue
+        numeros: list[float] = []
+        for linha in pagina:
+            numeros.extend(_valores_de_linha_de_numeros(linha))
+        if len(numeros) < 12:
+            continue
+        blocos = [numeros[inicio:inicio + 4] for inicio in range(0, 12, 4)]
+
+        # a conta corrente: o bloco com os 4 valores iguais
+        conta_corrente = next(
+            (b for b in blocos if b[0] == b[1] == b[2] == b[3]), None
+        )
+        if conta_corrente is None:
+            continue
+        resto = [b for b in blocos if b != conta_corrente]
+        if len(resto) < 2:
+            continue
+        # o total: o bloco cujo bruto inicial = o da conta corrente + o do outro
+        total = next(
+            (
+                b
+                for b in resto
+                if abs(b[0] - (resto[0][0] + conta_corrente[0])) <= 0.02
+            ),
+            None,
+        )
+        if total is None:
+            continue
+        fundos = next(b for b in resto if b != total)
+        return conta_corrente, fundos, total
+    return None
+
+
+def _total_em_fundos(
+    paginas: list[list[str]], fundos: list[float]
+) -> tuple[float, float] | None:
+    """A linha "Total em fundos" (o liquido e a variacao nominal).
+
+    A linha e'Achada pela identidade (bruto - IR = liquido) E pelo batimento
+    com o Sumario (o bruto e o liquido tem de ser os do Sumario).
+    """
+    for pagina in paginas:
+        for linha in pagina:
+            valores = _valores_de_linha_de_numeros(linha)
+            if len(valores) != 4:
+                continue
+            bruto, ir, liquido, variacao = valores
+            if abs(bruto - ir - liquido) > 0.02:
+                continue
+            if abs(bruto - fundos[2]) > 0.02 or abs(liquido - fundos[3]) > 0.02:
+                continue
+            return round(liquido, 2), round(variacao, 2)
+    return None
+
+
+def _competencia_das_datas(paginas: list[list[str]]) -> tuple[str, date | None]:
+    """A competencia pela data mais recente do documento (dd/mm/aa)."""
+    datas: list[date] = []
+    for pagina in paginas:
+        for linha in pagina:
+            achado = RE_DATA_BTG.match(linha)
+            if achado:
+                try:
+                    datas.append(
+                        date(
+                            2000 + int(achado.group(3)),
+                            int(achado.group(2)),
+                            int(achado.group(1)),
+                        )
+                    )
+                except ValueError:
+                    continue
+    if not datas:
+        return "", None
+    ultima = max(datas)
+    return f"{ultima.year:04d}-{ultima.month:02d}", ultima
+
+
+def _parse_layout_numerico(caminho: Path) -> DadosExtratoAplicacao:
+    """Le o extrato SEM ROTULOS — pela identidade contabil de cada bloco."""
+    paginas = _paginas_do_pdf(caminho)
+
+    blocos = _blocos_do_sumario(paginas)
+    if blocos is None:
         raise ExtratoAplicacaoLegivelError(
-            "o PDF do extrato nao tem camada de texto utilizavel: os rotulos vieram "
-            "VETORIZADOS (desenhados, nao escritos) e, com eles, os numeros que dizem "
-            "o que entrou e o que saiu da conta corrente tambem nao da' para ler. "
-            "Sem OCR nao e' possivel ler os valores com seguranca: peca uma NOVA "
+            "o PDF nao tem os numeros do Sumario em forma legivel (a leitura "
+            "numerica exige os tres blocos de quatro valores): peca uma NOVA "
             "EMISSAO do extrato ao BTG (PDF com texto selecionavel) e envie o "
             "arquivo de novo."
         )
-    raise ExtratoAplicacaoLegivelError(
-        "o arquivo nao parece um extrato da conta de investimento do BTG "
-        "(faltam o titulo 'Extrato da Conta Investimento' e o Sumario)."
-    )
+    conta_corrente, fundos, total = blocos
+
+    totais_fundos = _total_em_fundos(paginas, fundos)
+    if totais_fundos is None:
+        raise ExtratoAplicacaoLegivelError(
+            "o PDF nao tem a linha 'Total em fundos' legivel (a leitura numerica "
+            "exige a linha que fecha bruto - IR = liquido): peca uma NOVA EMISSAO "
+            "do extrato ao BTG (PDF com texto selecionavel) e envie o arquivo de novo."
+        )
+    _, variacao = totais_fundos
+
+    saldo_anterior = round(total[1], 2)
+    saldo_final = round(total[3], 2)
+
+    # --- a conta corrente NAO se moveu (e' o que prova que nao houve
+    #     entrada nem saida externa no mes) ---
+    conta_corrente_anterior = round(total[1] - fundos[1], 2)
+    conta_corrente_final = round(total[3] - fundos[3], 2)
+    if abs(conta_corrente_anterior - conta_corrente_final) > 0.02:
+        raise ExtratoAplicacaoLegivelError(
+            "a leitura numerica nao fecha: a conta corrente mudou no mes "
+            f"({conta_corrente_anterior:.2f} -> {conta_corrente_final:.2f}) e as "
+            "movimentacoes dela nao podem ser lidas neste layout — peça uma "
+            "nova emissao do extrato ao BTG"
+        )
+
+    # --- a variacao dos fundos tem de ser a variacao do patrimonio ---
+    if abs((saldo_final - saldo_anterior) - variacao) > 0.02:
+        raise ExtratoAplicacaoLegivelError(
+            "a leitura numerica nao fecha: a variacao dos fundos "
+            f"({variacao:.2f}) nao bate com a variacao do patrimonio "
+            f"({saldo_final - saldo_anterior:.2f}) — peça uma nova emissao do "
+            "extrato ao BTG"
+        )
+
+    dados = DadosExtratoAplicacao()
+    competencia, data_mais_recente = _competencia_das_datas(paginas)
+    dados.competencia = competencia
+    dados.periodo = None
+    dados.periodo_confirmado = False
+    dados.data_mais_recente = data_mais_recente
+    dados.saldo_anterior = saldo_anterior
+    dados.saldo_final = saldo_final
+    dados.saldo_conta_corrente_anterior = conta_corrente_anterior
+    dados.saldo_conta_corrente_final = conta_corrente_final
+    dados.saldo_fundos_anterior = round(fundos[1], 2)
+    dados.saldo_fundos_final = round(fundos[3], 2)
+    dados.creditos_conta_corrente = 0.0
+    dados.debitos_conta_corrente = 0.0
+    dados.saldo_movimentacao_anterior = conta_corrente_anterior
+    dados.saldo_movimentacao_final = conta_corrente_final
+    dados.resgates_internos = 0.0
+    dados.aplicacoes_internas = 0.0
+    dados.rendimentos = variacao
+    dados.impostos_tarifas = 0.0
+    dados.aportes = 0.0
+    dados.resgates = 0.0
+    dados.totais_impressos = {
+        "sumario_total_anterior": saldo_anterior,
+        "sumario_total_atual": saldo_final,
+        "sumario_conta_corrente_anterior": conta_corrente_anterior,
+        "sumario_conta_corrente_atual": conta_corrente_final,
+        "sumario_fundos_anterior": round(fundos[1], 2),
+        "sumario_fundos_atual": round(fundos[3], 2),
+        "conta_corrente_posicao": conta_corrente_final,
+        "total_em_fundos_bruto": round(fundos[2], 2),
+        "total_em_fundos_liquido": round(fundos[3], 2),
+        "variacao_nominal": variacao,
+        "resgates_internos": 0.0,
+        "aplicacoes_internas": 0.0,
+        "resgates_internos_fundos": 0.0,
+        "aplicacoes_internas_fundos": 0.0,
+        "layout": "numerico",
+    }
+    return dados
 
 
 def _fim_do_sumario(linhas: list[str], inicio: int) -> int:
@@ -372,12 +603,25 @@ def _ler_total_em_fundos(linhas: list[str]) -> dict[str, float | None]:
 def parse_extrato_aplicacao(caminho: str | Path) -> DadosExtratoAplicacao:
     """Le o extrato da conta de investimento e devolve os dados extraidos.
 
-    Levanta `ExtratoAplicacaoLegivelError` quando o PDF nao tem os rotulos
-    (camada de texto vetorizada): nesse caso NAO se inventa numero nenhum.
+    Dois layouts:
+      * o ROTULADO (os rotulos como texto) — a leitura completa (sumario,
+        conta corrente e fundos);
+      * o NUMERICO (os rotulos vetorizados) — a leitura pela identidade
+        contabil (so o que a identidade prova).
+
+    Levanta `ExtratoAplicacaoLegivelError` quando o arquivo nao permite
+    nenhuma das duas leituras com seguranca: nesse caso NAO se inventa
+    numero nenhum.
     """
     caminho = Path(caminho)
     linhas = linhas_do_pdf(caminho)
-    _garantir_legivel(linhas)
+
+    try:
+        _garantir_legivel(linhas)
+    except ExtratoAplicacaoLegivelError:
+        # o layout ROTULADO nao existe: tenta o NUMERICO (pela identidade
+        # contabil). Se ele nao fechar, o arquivo e' recusado.
+        return _parse_layout_numerico(caminho)
 
     dados = DadosExtratoAplicacao()
 
