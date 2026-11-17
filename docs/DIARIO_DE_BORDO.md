@@ -3565,6 +3565,95 @@ Estado do remoto apos o drift: INALTERADO (somente leitura; TEMP table
 descartada ao fim da sessao). Aguardando autorizacao do usuario para o
 backup (Gate A, §4.9).
 
+## BACKUP REMOTO executado (17/11/2026) — Gate A §4.9, sem alteracoes
+
+O usuario rodou os 7 dumps do procedimento do Gate A com `--linked`
+(senha no prompt interativo, NADA em historico/arquivo). Artefatos em
+`dados_trabalho\backup_remoto_17_11\` (FORA do Git), com SHA-256:
+
+| Artefato | Bytes | SHA-256 (prefixo) |
+|---|---|---|
+| 01_public_schema.sql | 182.707 | A78C987E… |
+| 02_public_data.sql | 7.243 | 0ED3FA0F… |
+| 03_storage_schema.sql | 118.422 | 60C70185… |
+| 04_storage_data.sql | 2.218 | F71E5452… |
+| 05_migrations_history.sql | 887 | 18B99FBB… |
+| 06_roles.sql | 591 | C79A577A… |
+| 07_migrations_history_data.sql | 266.001 | 5B635B9B… |
+
+Observacoes: (1) o pg_dump avisou FK CIRCULAR em `lancamentos` no dump
+data-only — tratado: o dump do CLI abre com
+`SET session_replication_role = replica;` (desliga triggers na
+restauracao), que e' exatamente o hint do proprio pg_dump; (2) o dump
+de DADOS do public tem 7 KB — o remoto NAO tem dado real (so
+configuracao); risco de perda de dado na aplicacao das migrations e'
+minimo; (3) restauracao na ordem: roles (06) -> estrutura (01/03/05)
+-> dados (02/04/07).
+
+## AJUSTE DA CONTAGEM e PLANEJAMENTO DAS MIGRATIONS PENDENTES
+
+`npx supabase migration list` corrigiu a contagem: o remoto esta
+**27 migrations atras** (nao 28 — o listing anterior estava truncado e
+nao mostrava a 03600 e as 10000-10400). O bloco pendente e' exatamente
+o `20261113002000` ao `20261117010000` (27 arquivos).
+
+**Etapa ZERO (prerequisito, NAO e' migration):** o
+`supabase/bootstrap/01-zerar_privilegios_remoto.sql` — sanar a CLASSE
+A do drift (T50: defaults do postgres sobre storage; T51/F-01:
+app_owner com CREATE). Verificacao: drift de novo; n10/n14 devem virar
+ok ANTES de qualquer `db push`.
+
+**O bloco pendente em 5 grupos:**
+
+- **Grupo 1 — endurecimento Fase 1/1.1 (02000-02400):** RLS de
+  `pendencias` (A1), coalesce nas agregacoes (A5), policy de update de
+  anexos (A2, drop+recreate), privilégios do anon no storage (A7,
+  revoke triplo; a 02400 completa e registra grant na lista
+  permitida);
+- **Grupo 2 — Fase 1.2 (02450-02650):** default privileges de PUBLIC
+  (02450), integridade de tenant nas RPCs (02500 — reescreve
+  fn_aprovar_staging), regularizacao do app_owner (02550 — e' o que
+  mata o T58 do drift; faz `delete from config_grants_permitidos` de
+  uma entrada inoperante e purga `acesso_log` antigo), conciliacao com
+  estados (02600 — cria tabelas/funcoes; delete cirurgico dentro de
+  funcao), auditoria hibrida (02650 — cria a trilha tecnica com 12
+  triggers, coluna txid — T54/T55);
+- **Grupo 3 — Fase 1.3/1.4 (02700-03010):** estado da competencia
+  (02700), v_meus_condominios (02800), leituras da conciliacao (02900),
+  catalogo de granularidade COM CONTEUDO (03000 — popula
+  `granularidade_ordem`, que no remoto esta VAZIA), inicializacao de
+  visibilidade (03010 — drop+recreate de trigger em `condominios`);
+- **Grupo 4 — Etapas B/C do painel (03100-03600):** saldos por fundo
+  (03100), caixa local (03200), composicao do balancete (03300),
+  fundo_origem da aplicacao (03400 — drop/re-add de CHECK),
+  **aplicacao_financeira + v_saldos_aplicacoes (03500 — drop view +
+  recria; entrada em config_grants_permitidos; dependencia DIRETA da
+  17010000)**, cobertura de documentos (03600);
+- **Grupo 5 — Etapa F2 e BTG (10000-10400, 17010000):** enum de status
+  do envio (10000 — `alter type add value` em migration PROPRIA, que
+  e' obrigatorio no Postgres), bucket `documentos` + policies (10100 —
+  drop/recreate), colunas/travas do envio (10200 — drop/re-add de FK),
+  RPCs do envio pelo app (10300), view da cobertura (10400) e a
+  migration do BTG (17010000 — alter table + 3 formas da equacao +
+  recria da view com barrier; e' a ULTIMA).
+
+**Operacoes destrutivas do bloco (todas idempotentes e por design):
+drop/recreate de policies (02200, 03200, 03300, 03500, 03600, 10100),
+drop/recreate de view (03500), drop/re-add de CHECK e FK (03400,
+10200), drop/recreate de trigger (03010), deletes cirurgicos dentro de
+SECURITY DEFINER (02500/02600/02700), delete de entrada de
+config_grants (02550) e purga de acesso_log antigo (02550). NENHUM
+drop de tabela de negocio, NENHUM trunc, NENHUM dado real afetado (o
+remoto nao tem).**
+
+**Verificacao apos o push (§4.10):** `migration list` = 48/48;
+drift de novo — TUDO ok exceto as 3 informativas; `select count(*)`
+em `config_grants_permitidos` (o §4.10 antigo falava em 24 linhas —
+com as migrations novas o numero exato sai do teste 22 da bateria);
+`granularidade_ordem` populada; `db push --dry-run` ANTES listando
+27 pendentes. Depois do push: aplicacao da CARGA (16 do seed) e' uma
+DECISAO SEPARADA do usuario.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
