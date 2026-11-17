@@ -3684,6 +3684,24 @@ esperado TUDO ok exceto as 3 informativas (T47/T48/T59); as 9 falhas
 anteriores devem zerar (Classe A pelo bootstrap + 02550; Classe B pelo
 push). Depois: a CARGA (16 do seed) aguarda OK explicito do usuario.
 
+## VERIFICACAO FINAL OK — etapa 1 ENCERRADA (17/11/2026)
+
+O drift rodou de novo no remoto: **"DRIFT OK — todas as 21
+verificacoes passaram (3 informativa(s))"** — 0 falhas. As 9 falhas
+de antes zeraram (Classe A: bootstrap + 02550; Classe B: push) e as
+3 informativas sao as de sempre (T47/T48 residual da plataforma,
+T59 service_role herdado). A conferencia de referencia bateu com o
+local: `config_grants_permitidos` = **28**, `granularidade_ordem` =
+**3**, 43 tabelas em `public`. O remoto esta no MESMO estado
+estrutural e de seguranca do local (bateria BUILD OK 584).
+
+**Pendencia unica: a CARGA HISTORICA (etapa 2)** — 16 competencias do
+seed 2025-05..2026-08, origem `planilha_historica`, `fonte_id = null`,
+savepoint por linha. Precisa no remoto: condominio + fundo com
+`natureza='aplicacao_financeira'` ativo. A ocorrencia
+`continuidade_extrato_real` (985,14) segue PRESERVADA (sem ajuste
+automatico). So com OK explicito do usuario.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
