@@ -3736,6 +3736,55 @@ cadastro: carga `carga_btg_historico` no remoto — dry-run primeiro
 via `Read-Host -MaskInput` (o psycopg2 nao tem prompt de senha). A
 ocorrencia `continuidade_extrato_real` (985,14) segue PRESERVADA.
 
+## ETAPA 2 EXECUTADA — cadastro + carga BTG no remoto (17/11/2026)
+
+**Cadastro OK** (`dados_trabalho\cadastro_remoto_condominio.sql`,
+psql do usuario): `INSERT 0 1` (condominio) + `INSERT 0 7` (fundos).
+Conferencias: condominio = 1, fundos = 7, aplicacao_financeira_ativa
+= 1, `config_visibilidade` = **4** (uma por granularidade — esperado;
+o local tem 4 por condominio tambem: 8 no total com os 2 condominios
+do seed e do e2e). A conferencia do arquivo dizia "esperado 1" —
+numero errado meu; corrigido o comentario no arquivo.
+
+**Carga OK** (dry-run conferido antes, depois `--aplicar`): **16
+insercoes** (2025-05 a 2026-08), origem `planilha_historica`,
+`linhas_que_o_banco_recusa: []` — as 16 fecham a equacao (o CHECK
+`aplicacao_financeira_equacao` e' a ultima palavra). 2026-06 fecha com
+a planilha corrigida (94.680,84 + 423,60 = 95.104,44). Saldo final de
+2026-08 = 97.550,69. Registro da operacao em
+`dados_trabalho\btg_historico\carga_btg_historico.json`.
+
+**"CONFERENCIA FALHOU: esperadas 18 ... encontradas 16" — artefato do
+criterio fixo, NAO e' problema de dado:** o `cli.py:294` hardcodeia
+`esperado = 18` (16 do seed + extratos reais de 09 e 10/2026), que e'
+o estado do LOCAL (onde esses extratos ja foram promovidos pelo fluxo
+mensal). No remoto virgem eles ainda nao existem (entram pelo fluxo
+mensal, decisao separada), entao 16 e' o certo. A mensagem pede
+"REPORTAR AO AUDITOR" — este paragrafo e' o report. Ajuste do CLI
+(esperado calculado ou mensagem condicional) fica como pendencia
+PEQUENA a decidir.
+
+**Ocorrencia 985,14 PRESERVADA:** a conferencia de continuidade do
+`historico_btg.py` (L913) procura 09/2026 com `origem='extrato'` no
+banco — no remoto ainda nao existe, entao a ocorrencia nao reapareceu
+AINDA. Quando o extrato real de 09/2026 for importado/promovido no
+remoto, o delta de 985,14 (98.535,83 vs 97.550,69) sera' acusado de
+novo, SEM correcao automatica, como sempre. A ocorrencia segue
+documentada no diario (4 pontos) e a decisao continua pendente do
+usuario. Nota: o registro JSON e' por execucao (caminho fixo) — a
+execucao do remoto SOBRESCREVEU o registro da execucao local; os
+numeros da ocorrencia estao preservados aqui no diario.
+
+**Pendencias abertas:** (1) verificacao final da carga no remoto com
+`dados_trabalho\verifica_carga_remota.sql` (5 blocos: por origem,
+lista das 16, equacao nas 3 formas, continuidade interna — a quebra
+conhecida de 2025-07 vem da planilha e ja' esta na Auditoria como
+`saldo_anterior_diverge` — e a ausencia de 09/2026 'extrato');
+(2) decidir o ajuste do `esperado = 18` do CLI; (3) a ocorrencia
+985,14 aguarda decisao do usuario; (4) rubricas/aliases/contas_origem
+e usuarios reais do remoto: cadastro separado, quando o fluxo mensal
+for ligado la'.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
