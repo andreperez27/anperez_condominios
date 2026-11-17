@@ -3443,6 +3443,34 @@ montado; aplicacao so depois de OK explicito, em duas etapas. A senha
 do remoto NAO esta em arquivo nenhum do repo (o `supabase/.temp/
 pooler-url` traz so usuario/host) — o usuario executa.
 
+**4. O painel local ficou SEM DADOS e foi reposto (procedimento do app).**
+Causa: a bateria (`run_tests.ps1`) zera o banco e a reimportacao
+pos-bateria repoe SO os extratos do BTG — os 17 meses de balancetes
+(2025-05..2026-09) ficaram de fora (composicao, caixa local,
+serie historica e conciliacoes vazios; so sobravam artefatos do e2e).
+Reposicao: `receber` da pasta real do app antigo
+(`data\renamed`, SOMENTE LEITURA — os 54 documentos sao duplicata exata
+e sao REGISTRADOS de novo, linhas 108-112 do `cli.py`) + `processar`
+(18 competencias validadas nas sete validacoes e promovidas).
+
+- **LICAO (violacao corrigida na hora): `receber` SEM `--sem-mover`
+  MOVE os arquivos que nao sao duplicata** — os 3 de 2026-10
+  (balancete, despesas locais, extrato) sairam da pasta real
+  (55 -> 52). Restabelecidos com copia (pasta real de volta a 55).
+  A regra daqui pra frente: `receber` da pasta real SEMPRE com
+  `--sem-mover`;
+- **outubro de 2026 foi promovido por engano** (o `processar` le a pasta
+  organizada inteira; a decisao anterior era deixar 2026-10 FORA — o
+  proprio `--help` usa `--ignorar 2026-10` de exemplo). Revertido:
+  `serie_historica_resumo` (6), `balancete_composicao` (31),
+  `caixa_local_competencia` (1) e os 2 `status_competencia`
+  (balancete/caixa_local) de 2026-10 apagados; as 2 fontes voltaram a
+  `detectado`. O outubro do app (14 lancamentos do extrato classificado,
+  2 conciliacoes) NAO foi tocado;
+- estado final: 17 meses de balancete + caixa local + serie (2025-05 a
+  2026-09), 18 posicoes de BTG, outubro so com o extrato do e2e como
+  antes.
+
 ---
 
 # Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
