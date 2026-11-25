@@ -239,7 +239,12 @@ begin
                               -- funcao TRIGGER de guarda do subtipo (P2.5b):
                               -- nao e chamavel diretamente; a prova de execucao
                               -- e a bateria 28 (subtipo valido/invalido)
-                              'fn_validar_subtipo_documental')
+                              'fn_validar_subtipo_documental',
+                               -- funcoes TRIGGER de P2.5b (24/11): nao sao
+                               -- chamaveis diretamente e nao tem EXECUTE para
+                               -- authenticated; a prova e a bateria 28
+                               'fn_preencher_nome_padronizado_conta_origem',
+                               'fn_proteger_original_conta_origem')
        and not exists (
             select 1 from cobertura_casos c where c.fnome = p.proname
        );

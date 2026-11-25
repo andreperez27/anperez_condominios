@@ -19,7 +19,9 @@
 -- ============================================================================
 
 begin;
-select extensions.plan(34);
+-- Os 14 cenarios acima totalizam 21 assercoes; o plano antigo (34) era
+-- remnant de um rascunho maior e derrubava a bateria por "Bad plan".
+select extensions.plan(21);
 
 -- helpers de teste (do 00_preparacao)
 --   public.test_cond_a() -> uuid do condomínio A

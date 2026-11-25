@@ -115,9 +115,11 @@ select extensions.is(
       where condominio_id = public.test_cond_a() and ano = 2026 and mes = 10),
     1030, 'V15 resultado bruto = 1080 - 50 debitos da transferencia');
 
--- V16: v_importacao_resumo é o agregado operacional — o leitor lê, sem staging
+-- V16: v_importacao_resumo é o agregado operacional — o leitor lê, sem staging.
+-- A view agrupa por (condominio, fonte, status): a soma preserva a contagem
+-- de fontes mesmo quando ha mais de um status para a mesma fonte.
 select extensions.is(
-    (select qtd_fontes::int from public.v_importacao_resumo
+    (select coalesce(sum(qtd_fontes), 0)::int from public.v_importacao_resumo
       where condominio_id = public.test_cond_a() and fonte = 'extrato'),
     1, 'V16 leitor le o resumo de importacao (1 fonte, sem detalhe de staging)');
 
