@@ -7362,3 +7362,55 @@ O ANPEREZ Condominios deve funcionar como aplicativo independente no navegador (
 - Diario atualizado.
 
 ---
+
+## 25/11/2026 — Etapa B: pre-checks, divida de teste do 08 e implementacao
+
+**Modo.** Implementacao LOCAL. Nenhuma escrita no Supabase remoto, nenhuma publicacao. Bateria rodada antes e depois, sempre no banco local.
+
+### Pre-checks (antes da B)
+- `05_drift_grants`: zero drift, todos os checks OK. `07_matriz_funcoes`: verde (76 asserções). Revalidados no inicio da Etapa B.
+- Baseline `supabase test db`: `docs/BASELINE_TESTES_DB_25_11_2026.md`.
+- Correcoes permitidas ja commitadas: 06 (soma de `qtd_fontes`), 27 (`plan(21)`) e duas trigger functions de P2.5b na lista de excecoes do 08.
+
+### Divida de teste — 22 RPCs sem caso na bateria 08
+Separadas por decisao do proprietario. Nao se escreveram casos nesta etapa.
+
+**A. Ja tem teste REAL em outro arquivo (15) — aparecem sem cobertura apenas porque `track_functions=none` impede o Bloco C do 08 de executar:**
+- `fn_vincular_documento`, `fn_rejeitar_vinculo`, `fn_documentos_do_lancamento`, `fn_lancamentos_do_documento`, `fn_documentos_sem_lancamento` — teste 27 (e 28).
+- `fn_criar_conta_mapeada`, `fn_renomear_conta_mapeada`, `fn_consultar_contas_mapeadas`, `fn_adicionar_identificacao_conta`, `fn_adicionar_apelido_conta`, `fn_desativar_identificacao_conta`, `fn_reativar_identificacao_conta`, `fn_registrar_identificacao_pendente`, `fn_associar_identificacao_pendente`, `fn_desativar_conta_mapeada` — teste 26.
+
+**B. Nao tem nenhum teste real (7):**
+- `fn_auditar_mapeamento`, `fn_exige_admin_mapeamento` (auxiliares internos de contas mapeadas);
+- `fn_consultar_identificacoes_pendentes`, `fn_editar_conta_mapeada`;
+- `fn_importar_extrato_web`, `fn_normalizar_identificacao_importacao`;
+- `fn_confirmar_vinculo` (no 28 so ha checagem de grant, nao chamada de teste).
+
+### Proposta (para decisao futura, NAO executada)
+O 08 pode ser verificado sem enfraquecimento usando o runner do proprio projeto: `run_tests.ps1` ja liga `track_functions='all'` e prepara o fixture `/tmp`. As 22 funcoes receberiam casos reais (sucesso como auditor, negacao 42501 como leitor) e o veredito passaria a ser executado. `supabase test db` isolado continuaria sem executar casos — por isso a proposta e manter o 08 como falha conhecida desse runner ate o proprietario decidir. Nenhuma configuracao `track_functions` do projeto foi alterada; a usada temporariamente na investigacao foi restaurada para `none`.
+
+---
+
+## 25/11/2026 — Etapa B: leitura por lancamento com documentos (backend)
+
+**Modo.** Implementacao LOCAL. Nenhum push, nenhuma escrita no Supabase remoto, nenhuma publicacao.
+
+### O que foi feito
+1. **Migration** `20261125000100_v_lancamentos_com_documentos.sql` (idempotente): view `public.v_lancamentos_com_documentos` com `security_barrier = true`, owner `app_owner`, `revoke all` de `public/anon/authenticated`, `grant select` somente a `authenticated` e registro em `config_grants_permitidos` (drift T42). O filtro de tenant (`fn_acessa_condominio`) e de papel (`fn_e_membro` auditor/sindico/conselho) esta DENTRO da view, porque o owner tem BYPASSRLS e o RLS das tabelas base nao a protege.
+2. **Colunas derivadas, sem estado proprio:** `situacao_documento` (`SEM_DOCUMENTO`/`SUGERIDO`/`CONFIRMADO`), `qtd_documentos_confirmados` e `qtd_documentos_sugeridos`, ao lado dos dados do lancamento. A fonte do vinculo e `documento_lancamento` (REJEITADO e' ignorado na leitura); valor, classificacao e conciliacao continuam com seus donos originais.
+3. **Teste pgTAP** `29_lancamentos_com_documentos.test.sql` (29 asserções): estrutura de seguranca, matriz view x papel, isolamento entre condominios e a prova de que lancamento sem documento mantem valor e status de conciliacao — antes, durante e depois de vincular e desvincular.
+
+### Verificacoes
+- `supabase test db`: `Files=30, Tests=468`. `05_drift_grants` (zero drift) e `07_matriz_funcoes` verdes no inicio e no fim. Nova bateria 29: 29/29 verde; 06 (55/55) e 27 (21/21) verdes.
+- Falhas restantes: exatamente o subconjunto do baseline (02, 03, 04, 08, 21, 22, 26). Nenhuma falha nova.
+
+### Decisoes tomadas
+- Leitor recebe ZERO linhas — nem contagem, nem indicador. Sindico e conselho fiscal leem (mesmo conjunto da RPC `fn_documentos_do_lancamento`); a lupa continua restrita ao auditor (Etapa C).
+- Ausencia de documento nao invalida lancamento: a view e derivada e nao escreve em tabela alguma.
+- Os 22 casos de cobertura do 08 NAO foram escritos; divida de teste registrada acima. Configuracao `track_functions` intacta.
+
+### Entregaveis
+- `supabase/migrations/20261125000100_v_lancamentos_com_documentos.sql` (novo, aplicado apenas no banco local).
+- `supabase/tests/29_lancamentos_com_documentos.test.sql` (novo).
+- Diario e baseline atualizados.
+
+---
