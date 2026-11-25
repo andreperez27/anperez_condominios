@@ -12,24 +12,32 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:ambiente": "node scripts/verifica-front.mjs",
-    "check:segredos": "node scripts/verifica-front.mjs --segredos"
+    "check:segredos": "node scripts/verifica-front.mjs --segredos",
+    "check:producao": "node scripts/validar-producao.js",
+    "check:tipos": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",
+    "@tesseract.js-data/por": "1.0.0",
+    "pdfjs-dist": "4.10.38",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.1.5"
+    "react-router-dom": "^7.1.5",
+    "tesseract.js": "7.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
+    "@types/node": "24.10.1",
     "@vitejs/plugin-react": "^6.0.0",
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^15.14.0",
     "jsdom": "^25.0.1",
+    "typescript": "^5.9.3",
     "vite": "^8.0.0",
     "vitest": "^3.0.5"
   },

@@ -225,6 +225,13 @@ export function aplicacoesDaCompetencia(aplicacoes, competenciaId) {
 /**
  * O SALDO TOTAL do mes: as contas na administradora (que conferem com o balancete) e
  * as aplicacoes (que vem do extrato do sindico) — SEPARADOS.
+ *
+ * QUANDO FALTA O BALANCETE DO MES: sem a linha de total, o saldo da
+ * administradora e' DESCONHECIDO — mas a posicao das aplicacoes pode existir
+ * (o extrato do sindico chegou). Nesse caso o total volta PARCIAL: so as
+ * aplicacoes, com `parcial: true`, para a interface mostrar o valor com o
+ * selo "parcial" — nunca como se fosse o saldo total do mes. Sem nenhuma
+ * posicao, o total continua `null` (vazio, nunca 0,00).
  */
 export function saldoTotalDoMes(saldos, aplicacoes, competenciaId) {
   const { total } = saldosDaCompetencia(saldos, competenciaId)
@@ -233,10 +240,13 @@ export function saldoTotalDoMes(saldos, aplicacoes, competenciaId) {
     ? Number(total.saldo_final)
     : null
   const valorAplicacoes = ativas.reduce((s, a) => s + Number(a.saldo_atual || 0), 0)
+  const temAplicacoes = ativas.length > 0
+  const parcial = administradora === null && temAplicacoes
   return {
     administradora,
-    aplicacoes: ativas.length ? valorAplicacoes : null,
-    total: administradora === null ? null : administradora + valorAplicacoes,
+    aplicacoes: temAplicacoes ? valorAplicacoes : null,
+    total: administradora === null ? (parcial ? valorAplicacoes : null) : administradora + valorAplicacoes,
+    parcial,
   }
 }
 

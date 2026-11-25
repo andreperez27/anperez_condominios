@@ -228,7 +228,7 @@ describe('painel de envio — o envio em si', () => {
     renderizar()
     await screen.findByText('Balancete mensal')
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
 
     expect(await screen.findByText(/escolha ao menos um arquivo/i)).toBeInTheDocument()
     // nao saiu da edicao: os campos continuam visiveis
@@ -257,7 +257,7 @@ describe('painel de envio — o envio em si', () => {
 
     // o arquivo saiu: clicar em Enviar mostra o aviso, e a RPC de registrar
     // NUNCA e chamada (o arquivo nao iria para o mes novo)
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
     expect(await screen.findByText(/escolha ao menos um arquivo/i)).toBeInTheDocument()
     expect(mocks.upload).not.toHaveBeenCalled()
     expect(mocks.rpc.mock.calls.some((c) => c[0] === 'fn_registrar_envio_documento')).toBe(false)
@@ -278,7 +278,7 @@ describe('painel de envio — o envio em si', () => {
     await screen.findByText('Balancete mensal')
     await selecionarBalancete()
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
 
     await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1))
     expect(screen.getAllByText(/recebido — aguardando importação \(versão 1\)/i).length).toBeGreaterThan(0)
@@ -304,7 +304,7 @@ describe('painel de envio — o envio em si', () => {
     await screen.findByText('Balancete mensal')
     await selecionarBalancete()
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
 
     await waitFor(() =>
       expect(screen.getAllByText(/já enviado em 10\/11\/2026/i).length).toBeGreaterThan(0),
@@ -330,7 +330,7 @@ describe('painel de envio — o envio em si', () => {
     await screen.findByText('Balancete mensal')
     await selecionarBalancete('outro.pdf')
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
     // a confirmacao aparece ANTES do upload
     expect(await screen.findByText(/Aceitar a versão 2|Será enviado como nova versão/i)).toBeInTheDocument()
     expect(mocks.upload).not.toHaveBeenCalled()
@@ -367,7 +367,7 @@ describe('painel de envio — o envio em si', () => {
     // espera o hash do campo terminar (a assinatura some)
     await waitFor(() => expect(campoD.textContent).not.toMatch(/calculando assinatura/i))
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
 
     expect(await screen.findByText(/Resultado do envio/i)).toBeInTheDocument()
     expect(screen.getAllByText(/não foi possível enviar/i).length).toBeGreaterThan(0)
@@ -391,7 +391,7 @@ describe('painel de envio — o envio em si', () => {
     await screen.findByText('Balancete mensal')
     await selecionarBalancete('reenviado.pdf')
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar documentos/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Enviar arquivos/i }))
 
     await waitFor(() =>
       expect(screen.getAllByText(/reenviado — voltou para a fila de importação/i).length).toBeGreaterThan(0),

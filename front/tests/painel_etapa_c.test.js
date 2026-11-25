@@ -122,6 +122,25 @@ describe('painel — saldos por fundo', () => {
     expect(aplicacoes).toBeNull()
     expect(total).toBe(administradora)
   })
+
+  it('sem o balancete do mes, o total volta PARCIAL (so as aplicacoes)', () => {
+    const t = saldoTotalDoMes([], APLICACOES, COMP)
+    expect(t.administradora).toBeNull()
+    expect(t.aplicacoes).toBe(4255)
+    expect(t.total).toBe(4255)
+    expect(t.parcial).toBe(true)
+  })
+
+  it('sem balancete e sem posicao de aplicacao, o total e vazio (null, nunca 0)', () => {
+    const t = saldoTotalDoMes([], [], COMP)
+    expect(t.total).toBeNull()
+    expect(t.parcial).toBe(false)
+  })
+
+  it('com o balancete, o total NAO e parcial', () => {
+    const t = saldoTotalDoMes(SALDOS, APLICACOES, COMP)
+    expect(t.parcial).toBe(false)
+  })
 })
 
 describe('painel — o total de um recurso (administradora + aplicacao)', () => {

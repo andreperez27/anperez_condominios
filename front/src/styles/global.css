@@ -2,6 +2,8 @@
 @import './componentes.css';
 @import './painel.css';
 @import '/src/styles/envio.css';
+@import '/src/styles/contas.css';
+@import '/src/styles/importacao.css';
 
 *,
 *::before,

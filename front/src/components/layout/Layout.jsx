@@ -4,7 +4,10 @@ import Barra from './Barra.jsx'
 import MenuLateral from './MenuLateral.jsx'
 import MenuUsuario from './MenuUsuario.jsx'
 import SeletorCondominio from './SeletorCondominio.jsx'
+import PainelEnvioDocumentos from '../envio/PainelEnvioDocumentos.jsx'
+import ImportacaoExtrato from '../../features/importacao/ImportacaoExtrato.jsx'
 import { useSessao } from '../../context/SessaoContexto.jsx'
+import { mesCorrente, mesSeguinte, paraPeriodo } from '../../lib/envioDocumentos.js'
 
 export default function Layout() {
   const {
@@ -12,6 +15,8 @@ export default function Layout() {
     condominios,
     condominioAtivo,
     setCondominioAtivo,
+    competencias,
+    competenciaAtiva,
     papeis,
     sair,
   } = useSessao()
@@ -19,6 +24,8 @@ export default function Layout() {
   const [menuAberto, setMenuAberto] = useState(false)
   const [menuUsuario, setMenuUsuario] = useState(false)
   const [celular, setCelular] = useState(false)
+  const [envioAberto, setEnvioAberto] = useState(false)
+  const [importacaoAberta, setImportacaoAberta] = useState(false)
 
   // No celular o menu e um painel sobreposto; no desktop, uma coluna fixa
   // que pode ser recolhida para uma faixa de icones.
@@ -40,7 +47,17 @@ export default function Layout() {
     else setRecolhido((v) => !v)
   }
 
+  // As acoes de "Entrada de dados" abrem os modais daqui (nao tem rota).
+  function abrirAcao(acao) {
+    if (acao === 'enviar-arquivos') setEnvioAberto(true)
+    if (acao === 'importar-lancamentos') setImportacaoAberta(true)
+  }
+
   const condominio = condominios.find((c) => c.id === condominioAtivo) || null
+  const competencia = competencias.find((c) => c.id === competenciaAtiva) || null
+  const mesEnvioPadrao = competencia
+    ? mesSeguinte(paraPeriodo(competencia.ano, competencia.mes))
+    : mesCorrente()
 
   return (
     <div className={`app ${recolhido ? 'app--recolhido' : ''}`.trim()}>
@@ -61,6 +78,7 @@ export default function Layout() {
             papeis={papeis}
             recolhido={recolhido && !(celular && menuAberto)}
             aoNavegar={() => setMenuAberto(false)}
+            aoAcao={abrirAcao}
           />
         </div>
 
@@ -92,6 +110,18 @@ export default function Layout() {
         papeis={papeis}
         condominios={condominios}
         aoSair={sair}
+      />
+
+      {/* Entrada de dados: os modais vivem no Layout porque o menu inteiro
+          (inclusive nas outras telas) abre o mesmo fluxo. */}
+      <PainelEnvioDocumentos
+        aberto={envioAberto}
+        aoFechar={() => setEnvioAberto(false)}
+        mesInicial={mesEnvioPadrao}
+      />
+      <ImportacaoExtrato
+        aberto={importacaoAberta}
+        aoFechar={() => setImportacaoAberta(false)}
       />
     </div>
   )

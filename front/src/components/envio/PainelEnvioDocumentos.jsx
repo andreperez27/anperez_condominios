@@ -422,11 +422,11 @@ export default function PainelEnvioDocumentos({
   const totalPronto = visiveis.filter((c) => campoDoTipo(c.tipo).status === STATUS.pronto).length
 
   return (
-    <div className="modal modal--envio" role="dialog" aria-modal="true" aria-label="Enviar documentos">
+    <div className="modal modal--envio" role="dialog" aria-modal="true" aria-label="Enviar arquivos">
       <div className="modal__fundo" onClick={aoFechar} />
       <div className="envio__caixa">
         <header className="envio__cabecalho">
-          <h3>Enviar documentos</h3>
+          <h3>Enviar arquivos</h3>
           <button type="button" className="modal__fechar" onClick={aoFechar} aria-label="Fechar">
             <Icone nome="fechar" tamanho={18} />
           </button>
@@ -544,7 +544,7 @@ export default function PainelEnvioDocumentos({
                 carregando={fase === 'enviando'}
                 onClick={enviar}
               >
-                Enviar documentos
+                Enviar arquivos
               </Botao>
             </>
           ) : null}

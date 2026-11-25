@@ -251,3 +251,14 @@
   .indicador { padding: var(--e-3) var(--e-4); }
   .indicador__valor { font-size: var(--t-22); }
 }
+
+/* --------------------------------------------------------------- extrato */
+/* As tres telas do extrato (Consolidado, Analitico e Classificacao) usam a
+   mesma moldura do painel; a nota de origem fica discreta abaixo do conteudo. */
+.extrato-secao { display: block; }
+.extrato-nota {
+  margin: var(--e-4) 0 0;
+  color: var(--texto-suave);
+  font-size: var(--t-12);
+  line-height: 1.5;
+}

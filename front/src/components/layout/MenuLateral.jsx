@@ -1,17 +1,20 @@
 import { NavLink } from 'react-router-dom'
 import Icone from '../ui/Icone.jsx'
-import { GRUPOS, MODULOS } from '../../lib/rotas.js'
+import { ACOES, GRUPOS, MODULOS } from '../../lib/rotas.js'
 
-/* Menu lateral em 5 grupos. Modulo sem implementacao aparece com o rotulo
-   "em desenvolvimento" e NAO navega (a interface nao simula o que nao existe). */
-export default function MenuLateral({ papeis = [], recolhido = false, aoNavegar }) {
-  const visivel = (modulo) => !modulo.papeis || modulo.papeis.some((p) => papeis.includes(p))
+/* Menu lateral em grupos. Modulo sem implementacao aparece com o rotulo
+   "em desenvolvimento" e NAO navega (a interface nao simula o que nao
+   existe). As ACOES (Entrada de dados) abrem um modal do Layout em vez de
+   navegar — por isso nao tem rota. */
+export default function MenuLateral({ papeis = [], recolhido = false, aoNavegar, aoAcao }) {
+  const visivel = (item) => !item.papeis || item.papeis.some((p) => papeis.includes(p))
 
   return (
     <nav className={`menu ${recolhido ? 'menu--recolhido' : ''}`.trim()} aria-label="Navegacao principal">
       {GRUPOS.map((grupo) => {
         const modulos = MODULOS.filter((m) => m.grupo === grupo.id && visivel(m))
-        if (modulos.length === 0) return null
+        const acoes = ACOES.filter((a) => a.grupo === grupo.id && visivel(a))
+        if (modulos.length === 0 && acoes.length === 0) return null
         return (
           <div className="menu__grupo" key={grupo.id}>
             <p className="menu__grupo-titulo">
@@ -46,6 +49,23 @@ export default function MenuLateral({ papeis = [], recolhido = false, aoNavegar 
                       ) : null}
                     </span>
                   )}
+                </li>
+              ))}
+
+              {acoes.map((acao) => (
+                <li key={acao.id}>
+                  <button
+                    type="button"
+                    className="menu__item menu__item--acao"
+                    title={recolhido ? acao.titulo : undefined}
+                    onClick={() => {
+                      aoAcao?.(acao.acao)
+                      aoNavegar?.()
+                    }}
+                  >
+                    <Icone nome={acao.icone || acao.id} tamanho={18} />
+                    {!recolhido ? <span>{acao.titulo}</span> : null}
+                  </button>
                 </li>
               ))}
             </ul>

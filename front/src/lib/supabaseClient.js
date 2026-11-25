@@ -24,6 +24,13 @@ export const supabase = createClient(url || '', anonKey || '', {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
+    // PKCE: o codigo trocado por sessao e de uso unico e nunca aparece em
+    // tokens de longa duracao na URL. O `code_verifier` fica no mesmo
+    // navegador que iniciou o fluxo (ver FASE 15.14C).
+    flowType: 'pkce',
+    // Continua DESLIGADO: este app tem callback explicito
+    // (`/auth/callback` e `/redefinir-senha`). Ligar o parse automatico
+    // faria qualquer rota consumir o codigo antes da tela propria.
     detectSessionInUrl: false,
   },
   global: {

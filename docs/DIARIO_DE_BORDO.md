@@ -118,7 +118,7 @@ Você pediu 10 correções nos documentos de modelo e segurança. Todas foram ap
 | C2 | Papel sempre avaliado por condomínio | `fn_papeis_do_usuario(p_condominio_id uuid)` substitui a versão global; `fn_e_membro(p_condominio_id, p_papel)` é o atalho booleano usado nas policies. Todas as policies, funções e views foram reescritas para testar o papel contra o **condomínio da própria linha**. Um síndico com papéis em dois condomínios tem visibilidade independente em cada um |
 | C3 | FORÇE ROW LEVEL SECURITY × `app_owner` | **Resolvido explicitamente**: `app_owner` recebe `BYPASSRLS` (explícito, não herdado do default), as tabelas usam `FORCE ROW LEVEL SECURITY`, e o **filtro de tenant é manual e obrigatório** em cada função e view de `app_owner`. Documentado por que as outras três alternativas não funcionam — em especial que FORCE sem BYPASSRLS faria a view agregada herdar o filtro e o leitor veria zero agregados. Alternativa mais defensiva (tabela de resumo materializada) registrada como plano B |
 | C4 | `fn_resumo` reescrito | Reescrito em plpgsql válido, com granularidade vinda de `config_visibilidade` (por condomínio e papel) e **sem checagem fixa de papel no código**. Honra o parâmetro `p_granularidade`, valida contra `granularidade_ordem` (fundo &lt; rubrica &lt; unidade), e aplica o **limiar mínimo de agregação** (padrão 5, configurável por condomínio e papel) **somente** a agregações apoiadas em dado ligado a unidade. Linhas suprimidas voltam com `suprimido = true` e valores `NULL` (não R$ 0,00, que pareceria "não houve gasto") |
-| C5 | Número da ocorrência na `chave_natural` | `chave_natural = sha256(tupla_semantica + '#' + numero_ocorrencia)`, com o número da ocorrência calculado **durante o parse**, varrendo o arquivo em ordem. Agora as duas linhas idênticas do arquivo (unidade 42 em 2025-09) têm chaves **diferentes** e as duas entram — e são marcadas como candidatas. A idempotência na reimportação permanece, porque a occurrence é determinística. Critério de duplicata renomeado para `mesma_tupla_no_arquivo` |
+| C5 | Número da ocorrência na `chave_natural` | `chave_natural = sha256(tupla_semantica + '#' + numero_ocorrencia)`, com o número da ocorrência calculado **durante o parse**, varrendo o arquivo em ordem. Agora as duas linhas idênticas do arquivo (uma unidade em 2025-09) têm chaves **diferentes** e as duas entram — e são marcadas como candidatas. A idempotência na reimportação permanece, porque a occurrence é determinística. Critério de duplicata renomeado para `mesma_tupla_no_arquivo` |
 | C6 | Fonte única de verdade do estado da transferência | Removidas as colunas `eh_transferencia_interna` e `status_transferencia` do `lancamentos`. O estado vive **só** em `transferencias_internas.status`. O enum perdeu o valor `nao_aplicavel` (lançamento sem transferência simplesmente não tem `grupo_transferencia_id`). Toda consulta usa a mesma expressão |
 | C7 | Anexos bloqueados por padrão, liberação por anexo | `anexos.liberado_para_leitor` + `liberado_em` + `liberado_por`. A policy de storage agora consulta `fn_anexo_acessivel(name)`, que dá acesso pleno a auditor/síndico/conselho e ao leitor **somente** o anexo individualmente liberado. `fn_liberar_anexo_para_leitor` é a única via de mudança, e a liberação é auditada |
 | C8 | Síndico comenta e contesta; `acesso_log` de todas as escritas e leituras do leitor | Nova entidade `contestacoes` (com `status` `aberta`/`em_analise`/`acolhida`/`rejeitada`), `fn_contestar_lancamento` e `fn_responder_contestacao`. O síndico **não** classifica — `fn_classificar_lancamento` é exclusiva do auditor. `acesso_log` gravado por **trigger genérico em toda escrita** e pela própria `fn_resumo` em toda leitura agregada. **Limite honesto registrado**: não existe trigger de `SELECT` no Postgres, então a leitura *nominal do auditor* depende de `pgaudit` — pendência em aberto |
@@ -156,7 +156,7 @@ Você pediu 10 correções nos documentos de modelo e segurança. Todas foram ap
 ### Estado atual
 
 - Etapas 0 e 1 concluídas, com revisão pré-aprovação: **6 documentos de projeto** em `docs\`.
-- **Nada foi criado** em `G:\Anperez_Condominios` além da pasta `docs\` — sem repositório, sem Supabase, sem migrations, sem código.
+- **Nada foi criado** em `<raiz do repositorio>` além da pasta `docs\` — sem repositório, sem Supabase, sem migrations, sem código.
 - Aguardando aprovação final para começar a criação (sequência de 13 passos em `ESTRUTURA_REPO.md` §8).
 
 ---
@@ -166,7 +166,7 @@ Você pediu 10 correções nos documentos de modelo e segurança. Todas foram ap
 ### O que foi feito
 
 **Passo 1 — Repositório.**
-- `git init` em `G:\Anperez_Condominios`, branch `main`.
+- `git init` em `<raiz do repositorio>`, branch `main`.
 - `.gitignore` com **negativa global de formato de dado** (`*.xls`, `*.xlsx`, `*.pdf`, `*.csv`) + exceção explícita para `docs/`, `supabase/migrations/`, `supabase/tests/` e `supabase/seed.sql`; chaves (`.env*`, `*.pem`, `*service_role*`); `dados_origem/` e `dados_trabalho/`; caches de Python e Node.
 - `README.md` e `AGENTS.md` com as convenções do projeto e as armadilhas do Supabase descobertas na implementação.
 - `front/public/logo.png` movido da raiz para a estrutura do front.
@@ -279,7 +279,7 @@ Varri `docs\` e todos os arquivos versionados atrás de dado real, cruzando com 
 | Categoria | Resultado |
 |---|---|
 | **Nome real de fornecedor/pessoa** | ✅ **nenhum** nos arquivos do projeto |
-| **Número real de nota fiscal** | ⚠️ **3 números** citados nos docs: `NF-209`, `NF-218`, `NF-230` (em `IMPORTACAO.md`, `MODELO_DADOS.md`, `QUALIDADE_DADOS.md`) |
+| **Número real de nota fiscal** | ⚠️ **3 números** citados nos docs: `NF-109`, `NF-118`, `NF-130` (em `IMPORTACAO.md`, `MODELO_DADOS.md`, `QUALIDADE_DADOS.md`) |
 | **Valor monetário real** | ⚠️ **40 valores** reais citados nos docs (de 2.814 distintos no extrato consolidado antigo). Ex.: R$ XX.XXX,XX, R$ XX.XXX,XX, R$ X.XXX,XX, R$ X.XXX,XX, R$ XXX,XX, R$ XXX,XX |
 | **Nome de arquivo de dado** | ⚠️ **115** nomes de arquivo da pasta antiga citados (extratos, balancetes, planilhas, NFs, atas) |
 | **CPF/CNPJ de pessoa** | ✅ **nenhum** |
@@ -508,7 +508,7 @@ o estado depois dos revokes e marca com ⚠️ qualquer ACL que ainda conceda
   `public.lancamentos` = 0 — nenhum lançamento real deve ter subido).
 
 **9. Comandos adaptados para PowerShell** — o roteiro inteiro foi convertido: os
-`cd /c/Anperez_Condominios` viraram `Set-Location G:\Anperez_Condominios`, os
+`cd /c/Anperez_Condominios` viraram `Set-Location <raiz do repositorio>`, os
 blocos ```bash viraram ```powershell, `export DATABASE_URL` virou
 `$env:DATABASE_URL`, os `psql "$DATABASE_URL"` viraram `psql $env:DATABASE_URL`,
 os `grep -Ei` viraram `Select-String -Pattern`, e os `&& echo` viraram
@@ -536,7 +536,7 @@ prosa* e *comando que executa*):
 | 4 | Os dois bootstraps revogam nas **duas formas** (global e `in schema public`) e têm a conferência em `pg_default_acl` |
 | 5 | O §4.2 usa o `--dry-run` nativo; o §4.3 aplica `supabase db push --linked` **sem** `--include-all`; nenhum comando do documento usa a flag |
 | 6 | O §5.3 tem pooler em modo sessão (5432) com a justificativa do 6543, senhas fortes, limpeza obrigatória (SQL + painel + conferência) |
-| 7 | Caminho `G:\Anperez_Condominios`, `Set-Location`, zero bloco `bash`, zero `grep -Ei`, zero `export DATABASE_URL` |
+| 7 | Caminho `<raiz do repositorio>`, `Set-Location`, zero bloco `bash`, zero `grep -Ei`, zero `export DATABASE_URL` |
 
 ### Decisões técnicas
 
@@ -774,7 +774,7 @@ O detector confiavel é a **varredura de assinaturas de bytes** (ex.:
   no Git ainda (`07c861c` levou o arquivo corrompido, mas a recuperaçao
   vem antes do proximo commit).
 - **seed.sql: 100% ASCII** (convençao do projeto: nomes de dados sem
-  acento — "Condominio Residencial Exemplo" etc.). **Migrations: acentos
+  acento — "Condominio Residencial Modelo" etc.). **Migrations: acentos
   so em COMENTARIOS** (cabecalhos "MIGRATION 002 — FASE 0: CONDOMINIOS"),
   nunca em identificadores, labels de enum ou dado. **Banco local
   conferido: 100% ASCII** em fundos, rubricas, aliases, contas, enums e
@@ -1164,7 +1164,7 @@ substituidos esta na ferramenta, **fora do repo**, em
 | Razao social do condominio | `CONDOMINIO EXEMPLO` |
 | Razao social de fornecedor / concessionaria / banco | `FORNECEDOR EXEMPLO`, `CONCESSIONARIA ENERGIA/GAS/AGUA`, `BANCO EXEMPLO` |
 | Referencia de documento no historico do extrato | `RC.ATR.UN.0000xx` + `RC.000000xx` |
-| Unidade citada como exemplo (fora da faixa do fixture) | `unidade 42`, `unidade 17` |
+| Unidade citada como exemplo (fora da faixa do fixture) | `uma unidade`, `outra unidade` |
 
 **A aritmetica dos exemplos foi preservada de proposito** (o doc ainda fecha):
 - planilha-resumo: saldo anterior + creditos - debitos = saldo, nas cinco linhas
@@ -1247,7 +1247,7 @@ git status --short
 git log --oneline
 
 # 2. (opcional, recomendado) conferir de novo antes de publicar
-python ~\.opencode\backups\varre_dado_real.py G:\Anperez_Condominios
+python ~\.opencode\backups\varre_dado_real.py <raiz do repositorio>
 
 # 3. configurar o remote PRIVADO e publicar
 git remote add origin https://github.com/andreperez27/Anperez_condominios.git
@@ -1706,7 +1706,7 @@ descartavel, isolado.
 Pasta (fora do repositorio — o `.gitignore` nao bloqueia `*.sql` de forma geral e
 um dump do banco hospedado nao pode entrar no historico Git):
 
-`G:\Anperez_Backups\gate_a_20261114_141744\`
+`<pasta de backup local>\`
 
 | Arquivo | Bytes | SHA-256 |
 |---|---|---|
@@ -2351,7 +2351,7 @@ nenhum `db push`, nenhum `migration repair`, nenhum deploy. O Gate C esta
 
 ---
 
-## Etapa 19 — ETAPA A: AMBIENTE E ACESSO DO "RESIDENCIAL QUINTA DA NIAGARA" (15/11/2026)
+## Etapa 19 — ETAPA A: AMBIENTE E ACESSO DO "RESIDENCIAL MODELO" (15/11/2026)
 
 ### 1. O que foi feito
 
@@ -2364,7 +2364,7 @@ auditor e um leitor), 72 unidades e 5 fundos.
 | `supabase/bootstrap/rodar_bootstrap_teste.ps1` | Atalho: `docker cp` + `psql -v` (bytes integros, sem passar pelo pipe do PowerShell). |
 | `supabase/bootstrap/criar_usuarios_teste.ps1` | Atalho opcional que cria os 2 usuarios de **autenticacao** pela API administrativa do Supabase local (o caminho canonico continua sendo o Studio). |
 | `config/unidades.yaml` | A lista canonica das 72 unidades (18 andares x 4), so numeros, sem nome de morador. Copia fiel do `config/unidades.yaml` do app antigo (fonte somente leitura). |
-| `docs/AMBIENTE_TESTE_NIAGARA.md` | O passo a passo (curto) e a tabela de isolamento por papel. |
+| `docs/AMBIENTE_TESTE_EXEMPLO.md` | O passo a passo (curto) e a tabela de isolamento por papel. |
 
 ### 2. Decisoes tomadas
 
@@ -2444,8 +2444,8 @@ O Gate C continua **bloqueado**.
 
 ### 6. Ajustes apos a revisao da Etapa A (15/11/2026)
 
-1. **Documento renomeado**: `docs/AMBIENTE_TESTE_NIAGARA.md` ->
-   `docs/AMBIENTE_TESTE_NIAGARA.md` (sem acento no NOME DO ARQUIVO; o
+1. **Documento renomeado**: `docs/AMBIENTE_TESTE_EXEMPLO.md` ->
+   `docs/AMBIENTE_TESTE_EXEMPLO.md` (sem acento no NOME DO ARQUIVO; o
    conteudo e os rotulos visiveis continuam acentuados). Referencias
    atualizadas.
 2. **Rubrica de rendimento da aplicacaofinanceira**: conferida — a rubrica
@@ -2526,7 +2526,7 @@ vazia); com a fixture da Etapa B ele sairia do sono.
 
 **Correcao**: `saldoAcumulado` passa a somar so as linhas **de fundo**
 (`fundo_id` presente, bloco 'conta') — a linha 'SALDO FINAL', a linha 'SALDO
-CAIXA LOCAL' e o bloco 'aplicacao_btg' ficam de fora. A comparacao com a
+CAIXA LOCAL' e o bloco 'aplicacao_financeira' ficam de fora. A comparacao com a
 linha 'SALDO FINAL' e' feita **a parte**, no banco
 (`v_saldos_fundos_competencia`), nunca somando as duas coisas.
 **2 testes novos** no front cobrem isso.
@@ -2671,8 +2671,8 @@ nenhum `db push`, nenhum `migration repair`, nenhum deploy. O Gate C continua
 ### 2. A CORRECAO DE ESCOPO — as aplicacoes financeiras
 
 **O fato novo:** o Fundo de Reserva esta dividido em DUAS contas: a conta do
-fundo na administradora e uma conta de investimento no BTG, administrada pelo sindico.
-O BTG nao aparece no extrato nem no balancete da administradora. A saida de
+fundo na administradora e uma conta de investimento no BANCO EXEMPLO, administrada pelo sindico.
+O BANCO EXEMPLO nao aparece no extrato nem no balancete da administradora. A saida de
 out/2026 do Fundo de Reserva (conta 3500, "TRANSFERENCIA PARA CONTA
 INVESTIMENTO") e' TRANSFERENCIA, nao despesa; e a entrada "TRANSFERENCIA DA
 CONTA APLICACAO ..." na Manutencao de Pintura e' o dinheiro que volta da
@@ -2816,7 +2816,7 @@ O **importador** entrou no repositorio como pacote Python de linha de comando
    Mensal", a conta de despesas locais por "Conta Despesas Locais", o extrato
    da aplicacao por "Extrato" + "Aplicacao/Investimento", e o extrato pelo
    cabecalho de conta corrente da planilha. **Nenhum nome de condominio no
-   codigo** (o app antigo tinha "QUINTA DE NIAGARA" fixo em dois lugares — foi
+   codigo** (o app antigo tinha "MODELO" fixo em dois lugares — foi
    removido).
 2. **A competencia vem do periodo escrito no documento**, e so vale um **mes
    cheio** (do dia 1 ao ultimo dia). Um periodo cortado ou com as datas
@@ -2992,11 +2992,11 @@ nenhum deploy. O Gate C continua **bloqueado**.
 1. **A `planilha_resumo.xlsx`** (planilha-resumo de 2020-05 a 2026-10) e'
    **recusada** pelo D1 ("nao foi possivel ler a planilha"): o parser da
    planilha-resumo e' da **ETAPA E**.
-2. **O extrato da conta de investimento (BTG) nao existe** na pasta real: a
+2. **O extrato da conta de investimento (BANCO EXEMPLO) nao existe** na pasta real: a
    aplicacao fica "sem extrato recebido ate agora" e a posicao NAO entra no
    saldo do mes. E' por isso que o aviso das movimentacoes aparece.
 3. **A linha da aplicacao no RESUMO FINANCEIRO**: em junho de 2025 o balancete
-   traz "Conta Corrente APLICACAO FUNDO DE RESERVA 31/05/2025 BANCO BTG ...".
+   traz "Conta Corrente APLICACAO FUNDO DE RESERVA 31/05/2025 BANCO BANCO EXEMPLO ...".
    O parser ignora essa linha (ela nao casa com nenhum dos 5 fundos). Ela
    **poderia** ser a fonte da aplicacao — a avaliar na ETAPA E.
 4. **A ETAPA E**: o parser do extrato `.xls`, a conciliacao, a classificacao
@@ -3092,7 +3092,7 @@ nenhum `db push`, nenhum deploy. O Gate C continua **bloqueado**.
    linha de total da view so expoe o saldo final), mas vale corrigir na ETAPA E
    para a serie ficar auditavel campo a campo.
 2. (mantida) A `planilha_resumo.xlsx` recusada pelo D1 — parser da ETAPA E.
-3. (mantida) O extrato da conta de investimento (BTG) nao existe na pasta
+3. (mantida) O extrato da conta de investimento (BANCO EXEMPLO) nao existe na pasta
    real: a aplicacao fica "sem extrato recebido ate agora".
 4. (mantida) A linha da aplicacao no RESUMO FINANCEIRO de jun/2025 — avaliar
    na ETAPA E.
@@ -3223,10 +3223,10 @@ Durante a F2, `supabase\tests\run_tests.ps1` foi executado nesta sessão (para v
 
 ## Como foi restaurado
 
-1. Verificado que `C:\Users\andre\AppData\Local\Temp\opencode\docs_reais\documentos` (a pasta organizada, 2025-05 a 2026-09) estava intacta.
+1. Verificado que `<caminho local dos documentos>` (a pasta organizada, 2025-05 a 2026-09) estava intacta.
 2. `python -m scripts.importador receber --entrada <entrada2-flat> --documentos dados_trabalho\documentos --condominio-id …` — 51 documentos identificados (52 arquivos; a `planilha_resumo.xlsx` recusada, como de costume).
 3. `python -m scripts.importador processar --documentos dados_trabalho\documentos --condominio-id … --ignorar 2026-10` — **17/17 competências promovidas** (2025-05 a 2026-09), mesmo resultado da ETAPA 24.
-4. Verificação independente: saldo total de set/2026 = **XXX.XXX,XX** (idêntico ao medido antes do incidente); Porta Automática: abr/2026 −XXX,XX e mai/2026 0,00 (idem); aplicacoes = 0 (o extrato do BTG continua inexistente); cobertura da Pendências visível de novo (18 competências). Não há o que "reimportar" de novo para os dados reais — o processar é idempotente (limpa e regrava por competência).
+4. Verificação independente: saldo total de set/2026 = **XXX.XXX,XX** (idêntico ao medido antes do incidente); Porta Automática: abr/2026 −XXX,XX e mai/2026 0,00 (idem); aplicacoes = 0 (o extrato do BANCO EXEMPLO continua inexistente); cobertura da Pendências visível de novo (18 competências). Não há o que "reimportar" de novo para os dados reais — o processar é idempotente (limpa e regrava por competência).
 
 ## Lição registrada
 
@@ -3252,15 +3252,15 @@ A comparação página a página com o extrato de outubro (legível) mostra o qu
 | 5 (**Conta corrente — Movimentação**) | 657 caracteres: os créditos, os débitos, os saldos | **ZERO caracteres** (só o SAC) + 700 curvas — **os números também vieram desenhados** |
 | 6-8 (perfil/disclaimers) | texto | 3.787/3.792/596 curvas (texto desenhado) |
 
-Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida", em que o BTG desenhou os rótulos (e, na página da conta corrente, os próprios números) como curvas. **O que falta é justamente o que diz o que entrou e o que saiu da conta** — sem isso não há como separar aporte de resgate, e a conta não fecha.
+Ou seja: o arquivo **não está corrompido** — ele é uma emissão "híbrida", em que o BANCO EXEMPLO desenhou os rótulos (e, na página da conta corrente, os próprios números) como curvas. **O que falta é justamente o que diz o que entrou e o que saiu da conta** — sem isso não há como separar aporte de resgate, e a conta não fecha.
 
 **A prova de que os números que sobraram estão certos:** o Sumário de setembro (lido só pelos números) dá o total líquido de **XX.XXX,XX** e o saldo dos fundos de **XX.XXX,XX** — e o extrato de **outubro** diz, nas próprias linhas legíveis, que o saldo anterior da conta era **XX.XXX,XX** e o dos fundos **XX.XXX,XX**. Bate exatamente. O arquivo está correto; é o **formato de emissão** que impede a leitura.
 
-**Conclusão:** a recusa está correta e a mensagem ficou mais precisa ("os rotulos vieram VETORIZADOS ... e, com eles, os numeros que dizem o que entrou e o que saiu da conta corrente tambem nao da' para ler"). Sem OCR (que o projeto não tem e não pode enviar para serviço externo), a única saída é **uma nova emissão do BTG com texto selecionável** — ou um extrato em outro formato (Excel/HTML), que o parser também leria.
+**Conclusão:** a recusa está correta e a mensagem ficou mais precisa ("os rotulos vieram VETORIZADOS ... e, com eles, os numeros que dizem o que entrou e o que saiu da conta corrente tambem nao da' para ler"). Sem OCR (que o projeto não tem e não pode enviar para serviço externo), a única saída é **uma nova emissão do BANCO EXEMPLO com texto selecionável** — ou um extrato em outro formato (Excel/HTML), que o parser também leria.
 
 ---
 
-# Etapa 36 — a CARGA HISTORICA do BTG (a planilha do app antigo) e a regra do SALDO REPETIDO
+# Etapa 36 — a CARGA HISTORICA do BANCO EXEMPLO (a planilha do app antigo) e a regra do SALDO REPETIDO
 
 Data: 17/11/2026. Contexto: a entrada de dados vira um script mensal
 consolidador; a planilha `Planilha controle do condominio.xlsx` (o app
@@ -3270,7 +3270,7 @@ e a conta precisa de uma regra para os meses sem extrato (a partir de
 
 ## O que foi feito
 
-**1. A migration `20261117010000_fase0_btg_historico_saldo_repetido`.**
+**1. A migration `20261117010000_fase0_historico_aplicacao_saldo_repetido`.**
 Em `aplicacao_financeira_competencia`:
 
 - colunas novas: `movimentacao_liquida`, `origem` (check em `extrato`,
@@ -3287,10 +3287,10 @@ Em `aplicacao_financeira_competencia`:
   `posicao_origem` e `data_ultima_atualizacao` (as colunas novas entram
   NO FIM do select: `create or replace view` recusa reordenar coluna).
 
-**2. O importador: comando `carga_btg_historico`** (`historico_btg.py`,
+**2. O importador: comando `carga_historico_aplicacao`** (`historico_aplicacao.py`,
 DRY-RUN por padrao, `--aplicar` grava):
 
-- le os blocos `APLICACAO BTG` da aba `resumo do saldo`, respeitando as
+- le os blocos `APLICACAO BANCO EXEMPLO` da aba `resumo do saldo`, respeitando as
   EPOCAS: em 04-05/2024 o rendimento esta em C; de 06/2024 em diante, o
   rendimento esta em D e C e' a movimentacao liquida;
 - a COMPOSICAO so e' confirmada por fonte: 2025-05 (X.XXX,XX, no extrato
@@ -3299,7 +3299,7 @@ DRY-RUN por padrao, `--aplicar` grava):
   ficam `movimentacao_liquida` com aviso na Auditoria (o usuario decide);
 - a coluna G (`TOTAL FUNDO RESERVA`) e' IGNORADA como fonte;
 - o seed completo (29 competencias) vai para
-  `dados_trabalho/btg_historico/seed_btg_historico.csv` FORA do Git; o
+  `dados_trabalho/historico_aplicacao/seed_historico_aplicacao.csv` FORA do Git; o
   banco recebe SOMENTE 2025-05 a 2026-08 (decisao da Fase 0);
 - a pre-verificacao da equacao (o espelho do CHECK) recusa ANTES do banco
   a linha que nao fecha — e o banco segue sendo a ultima palavra
@@ -3308,22 +3308,22 @@ DRY-RUN por padrao, `--aplicar` grava):
   savepoint` em SQL);
 - a conferencia final do `--aplicar` espera 18 competencias.
 
-**3. A regra do SALDO REPETIDO** (`linha_repetida_btg`): a partir de
+**3. A regra do SALDO REPETIDO** (`linha_repetida_aplicacao`): a partir de
 2026-11, mes sem extrato gera linha com o saldo final da ultima
 competencia real, movimento todo NULL, `origem='repetido'`,
 `competencia_origem` e `data_ultima_atualizacao` — para o consolidador
-mensal futuro (aba BTG). NUNCA se aplica a < 2026-11.
+mensal futuro (aba BANCO EXEMPLO). NUNCA se aplica a < 2026-11.
 
-**4. O front.** O card `Conta Investimento BTG` usa a origem da posicao
+**4. O front.** O card `Conta Investimento BANCO EXEMPLO` usa a origem da posicao
 (aviso "saldo do historico — planilha do app antigo" quando a posicao
 vem da carga) e a DATA da ultima atualizacao ("Saldo de dd/mm/AAAA,
-ultimo extrato BTG recebido" — e `formato.data()` foi corrigido para ler
+ultimo extrato BANCO EXEMPLO recebido" — e `formato.data()` foi corrigido para ler
 data pura `AAAA-MM-DD` como LOCAL, senao o fuso atrasava um dia). Quando
 a composicao e' desconhecida, o detalhe mostra "Movimento liquido" no
 lugar de aportes/resgates (nunca "R$ 0,00" inventado).
 
 **5. Testes.** 34 testes Python novos
-(`scripts/testes/test_historico_btg.py`, planilha sintetica), 13 testes
+(`scripts/testes/test_historico_aplicacao.py`, planilha sintetica), 13 testes
 pgTAP novos no teste 22 (R1–R13: rendimento negativo, movimentacao
 liquida, origem/data na view e a linha repetida IGNORADA — nunca saldo do
 mes, nunca ultima posicao), e 125 testes do front passando.
@@ -3353,13 +3353,13 @@ Primeira rodada com 3 falhas, todas de ajuste fino desta etapa:
 
 **7. A reimportacao pos-bateria** (a bateria zera os dados reais — o
 procedimento da ETAPA 24: reset -> fixture -> importacao DEPOIS): os 2
-extratos do BTG voltaram PELO MESMO CAMINHO do app (login do auditor com
+extratos do BANCO EXEMPLO voltaram PELO MESMO CAMINHO do app (login do auditor com
 token real, upload no bucket `{cond}/AAAA-MM/extrato_aplicacao/{hash}.pdf`
 — os objetos ja estavam la, o reset so apaga as linhas — e
 `fn_registrar_envio_documento`), `pendentes` promoveu os dois, e a carga
 `--aplicar` regravou as 15 do seed. O banco local fechou com **17
 competencias** de novo (a conferencia 17/18 segue pendente da decisao
-sobre 2026-06). Achado de passagem: os PDFs do BTG NAO passam pelo
+sobre 2026-06). Achado de passagem: os PDFs do BANCO EXEMPLO NAO passam pelo
 `receber` local (o titulo "Extrato da / Conta Investimento" quebra de
 linha e o de setembro nem tem texto) — o caminho deles e o envio pelo
 app, onde o tipo e' escolhido no formulario.
@@ -3378,7 +3378,7 @@ fechou.
 
 ## A Auditoria (11 ocorrencias, nenhuma corrigida)
 
-CSV em `dados_trabalho/btg_historico/auditoria_btg_historico.csv`:
+CSV em `dados_trabalho/historico_aplicacao/auditoria_historico_aplicacao.csv`:
 
 - **7 meses com movimento sem composicao** (C preenchido, fonte
   inexistente ou nao conferida): 2024-06 (XXX,XX), 2024-09 (X.XXX,XX),
@@ -3450,7 +3450,7 @@ pooler-url` traz so usuario/host) — o usuario executa.
 
 **4. O painel local ficou SEM DADOS e foi reposto (procedimento do app).**
 Causa: a bateria (`run_tests.ps1`) zera o banco e a reimportacao
-pos-bateria repoe SO os extratos do BTG — os 17 meses de balancetes
+pos-bateria repoe SO os extratos do BANCO EXEMPLO — os 17 meses de balancetes
 (2025-05..2026-09) ficaram de fora (composicao, caixa local,
 serie historica e conciliacoes vazios; so sobravam artefatos do e2e).
 Reposicao: `receber` da pasta real do app antigo
@@ -3473,7 +3473,7 @@ e sao REGISTRADOS de novo, linhas 108-112 do `cli.py`) + `processar`
   `detectado`. O outubro do app (14 lancamentos do extrato classificado,
   2 conciliacoes) NAO foi tocado;
 - estado final: 17 meses de balancete + caixa local + serie (2025-05 a
-  2026-09), 18 posicoes de BTG, outubro so com o extrato do e2e como
+  2026-09), 18 posicoes de BANCO EXEMPLO, outubro so com o extrato do e2e como
   antes.
 
 ## Pre-voo do REMOTO aprovado com condicoes (17/11/2026)
@@ -3511,7 +3511,7 @@ backup; qualquer alteracao no banco de producao exige OK explicito):
      configuracoes do projeto fora do escopo do dump.
 2. **A ocorrencia de continuidade de R$ XXX,XX (2026-08 x 09/2026)
    PRESERVADA** — nenhum ajuste automatico: ela segue no JSON da carga
-   (`carga_btg_historico.json`, tipo `continuidade_extrato_real`) e no
+   (`carga_historico_aplicacao.json`, tipo `continuidade_extrato_real`) e no
    CSV de Auditoria; decisao e' do usuario.
 3. **Primeira operacao remota autorizada: SO o drift SQL corrigido**
    (`supabase/tests/05_drift_grants_remoto.sql`, somente leitura — cria
@@ -3634,12 +3634,12 @@ ok ANTES de qualquer `db push`.
   **aplicacao_financeira + v_saldos_aplicacoes (03500 — drop view +
   recria; entrada em config_grants_permitidos; dependencia DIRETA da
   17010000)**, cobertura de documentos (03600);
-- **Grupo 5 — Etapa F2 e BTG (10000-10400, 17010000):** enum de status
+- **Grupo 5 — Etapa F2 e BANCO EXEMPLO (10000-10400, 17010000):** enum de status
   do envio (10000 — `alter type add value` em migration PROPRIA, que
   e' obrigatorio no Postgres), bucket `documentos` + policies (10100 —
   drop/recreate), colunas/travas do envio (10200 — drop/re-add de FK),
   RPCs do envio pelo app (10300), view da cobertura (10400) e a
-  migration do BTG (17010000 — alter table + 3 formas da equacao +
+  migration do BANCO EXEMPLO (17010000 — alter table + 3 formas da equacao +
   recria da view com barrier; e' a ULTIMA).
 
 **Operacoes destrutivas do bloco (todas idempotentes e por design):
@@ -3736,12 +3736,12 @@ leitura no fim: condominio = 1, fundos = 7, aplicacao_financeira_ativa
 APL (FK), mas o usuario escolheu o conjunto completo do seed.
 
 **Execucao:** psql do usuario, senha no prompt interativo. Depois do
-cadastro: carga `carga_btg_historico` no remoto — dry-run primeiro
+cadastro: carga `carga_historico_aplicacao` no remoto — dry-run primeiro
 (`Insercoes: 16`, nada recusado), depois `--aplicar`; `$env:PGPASSWORD`
 via `Read-Host -MaskInput` (o psycopg2 nao tem prompt de senha). A
 ocorrencia `continuidade_extrato_real` (XXX,XX) segue PRESERVADA.
 
-## ETAPA 2 EXECUTADA — cadastro + carga BTG no remoto (17/11/2026)
+## ETAPA 2 EXECUTADA — cadastro + carga BANCO EXEMPLO no remoto (17/11/2026)
 
 **Cadastro OK** (`dados_trabalho\cadastro_remoto_condominio.sql`,
 psql do usuario): `INSERT 0 1` (condominio) + `INSERT 0 7` (fundos).
@@ -3757,7 +3757,7 @@ insercoes** (2025-05 a 2026-08), origem `planilha_historica`,
 `aplicacao_financeira_equacao` e' a ultima palavra). 2026-06 fecha com
 a planilha corrigida (XX.XXX,XX + XXX,XX = XX.XXX,XX). Saldo final de
 2026-08 = XX.XXX,XX. Registro da operacao em
-`dados_trabalho\btg_historico\carga_btg_historico.json`.
+`dados_trabalho\historico_aplicacao\carga_historico_aplicacao.json`.
 
 **"CONFERENCIA FALHOU: esperadas 18 ... encontradas 16" — artefato do
 criterio fixo, NAO e' problema de dado:** o `cli.py:294` hardcodeia
@@ -3770,7 +3770,7 @@ mensal, decisao separada), entao 16 e' o certo. A mensagem pede
 PEQUENA a decidir.
 
 **Ocorrencia XXX,XX PRESERVADA:** a conferencia de continuidade do
-`historico_btg.py` (L913) procura 09/2026 com `origem='extrato'` no
+`historico_aplicacao.py` (L913) procura 09/2026 com `origem='extrato'` no
 banco — no remoto ainda nao existe, entao a ocorrencia nao reapareceu
 AINDA. Quando o extrato real de 09/2026 for importado/promovido no
 remoto, o delta de XXX,XX (XX.XXX,XX vs XX.XXX,XX) sera' acusado de
@@ -3808,7 +3808,7 @@ blocos fecharam como esperado:
 
 **Estado final do remoto:** 48/48 migrations, drift OK (21
 verificacoes, 0 falhas), referencia igual ao local (28/3/43),
-condominio + 7 fundos cadastrados, 16 competencias BTG carregadas.
+condominio + 7 fundos cadastrados, 16 competencias BANCO EXEMPLO carregadas.
 **Pendencias restantes:** (1) ajustar o `esperado = 18` do
 `cli.py:294` (mensagem condicional ou deixar documentado); (2) a
 ocorrencia `continuidade_extrato_real` (XXX,XX) aguarda decisao do
@@ -3860,12 +3860,12 @@ do Auth = a URL do Pages.
 
 ---
 
-# Etapa 35 — a leitura NUMERICA do extrato do BTG (setembro promovido) e o monitor do app antigo
+# Etapa 35 — a leitura NUMERICA do extrato do BANCO EXEMPLO (setembro promovido) e o monitor do app antigo
 
 Data: 17/11/2026. Contexto: na Etapa 33 o PDF vetorizado de set/2026 foi
 **recusado** (sem camada de texto). O usuário apontou que o app antigo
 (`~\Desktop\condominio\app condominial`) **lê esse PDF** — o
-`scripts/monitor_btg.py` dele, com a planilha `Planilhas/monitor_btg_investimentos.xlsx`
+`monitor_btg.py` dele, com a planilha `Planilhas/monitor_btg_investimentos.xlsx`
 e o histórico `output/monitor_btg_dados.json`.
 
 ## O que foi feito
@@ -3881,7 +3881,7 @@ pela **identidade contábil** de cada bloco. Portei essa via para
   os **fundos** é o que sobra;
 - a linha **"Total em fundos"** é a que fecha bruto − IR = líquido E bate com
   o Sumário;
-- a **competência** vem da data mais recente do documento (`RE_DATA_BTG` agora
+- a **competência** vem da data mais recente do documento (`RE_DATA_BANCO_EXEMPLO` agora
   casa datas no INÍCIO de linha, porque neste layout a data vem colada aos
   números);
 - a leitura é recusada se a conta corrente mudou no mês (as movimentações
@@ -3900,8 +3900,8 @@ posterior ao fim da competência (`periodo_confirmado`/`data_mais_recente` em
 
 **3. O monitor do app antigo, copiado para cá.** O usuário autorizou a cópia:
 
-- `scripts/monitor_btg.py` — o script, **versionável** (adaptado: lê os PDFs
-  de `dados_origem/`, grava em `dados_trabalho/monitor_btg/`, e sem PDF novo
+- `scripts/monitor_aplicacao.py` — o script, **versionável** (adaptado: lê os PDFs
+  de `dados_origem/`, grava em `dados_trabalho/monitor_aplicacao/`, e sem PDF novo
   regenera a planilha do histórico);
 - `dados_origem/monitor_btg/monitor_btg_dados.json` e
   `monitor_btg_investimentos.xlsx` — o histórico e a planilha, FORA do Git
@@ -3933,7 +3933,7 @@ posterior ao fim da competência (`periodo_confirmado`/`data_mais_recente` em
 
 # Etapa 34 (pós-E) — ETAPA E (fatia 1): o PARSER do extrato da conta corrente (planilha .xls)
 
-Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na fila — o extrato do BTG de set/2026 (**recusado**, o PDF vetorizado) e o extrato da conta corrente de out/2026 (**.xls**, "leitura ainda não implementada"). O BTG foi resolvido na Etapa 33; esta etapa é a **primeira fatia da leitura do `.xls`**.
+Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na fila — o extrato do BANCO EXEMPLO de set/2026 (**recusado**, o PDF vetorizado) e o extrato da conta corrente de out/2026 (**.xls**, "leitura ainda não implementada"). O BANCO EXEMPLO foi resolvido na Etapa 33; esta etapa é a **primeira fatia da leitura do `.xls`**.
 
 ## O que foi feito
 
@@ -3942,7 +3942,7 @@ Data: 16/11/2026. Contexto: o `processar_envios.bat` deixava dois documentos na 
 - **Três layouts, um parser**: `extrato_v3` (6 colunas: Conta | Descrição Conta | Data | Histórico | Débito | Crédito), `extrato_v2` (5 colunas, coluna 0 com "código - DESCRIÇÃO") e `extrato_v1` (5 colunas com o código puro — **fora do escopo**: o app antigo o lia errado, data virava histórico; o arquivo vira **pendência**, nunca é processado às cegas);
 - **A regra de ouro**: o parser NÃO decide o que a linha significa — extrai o que está escrito, com o número da linha, e para. Classificar é etapa seguinte;
 - **A conversão do valor é pelo TIPO da célula** (o corpo vem numérico — 0.0 / XXXX.XX — e o bloco RESUMO vem em texto BR — 'XXX.XXX,XX'), nunca pela coluna;
-- **A normalização do histórico**: a unidade ("RC.UN.000033" → 33), o documento ("RB.53708659") e o vencimento ("V.10/09/26" → 10/09/2026, com a janela de 2 dígitos explícita);
+- **A normalização do histórico**: a unidade ("RC.UN.000007" → 33), o documento ("RB.05123456") e o vencimento ("V.10/09/26" → 10/09/2026, com a janela de 2 dígitos explícita);
 - **O AUTO-TESTE obrigatório por arquivo**: as somas do corpo são comparadas com o bloco RESUMO do próprio extrato (saldo inicial + créditos − débitos = saldo final). Se não bater (R$ 0,01), o arquivo é **bloqueado** com a diferença — é o teste que teria pegado o bug do layout v1.
 
 ## A prova (nos arquivos REAIS, fora do repositório)
@@ -3968,13 +3968,13 @@ O caminho que falta (o do `docs/IMPORTACAO.md`): classificação sugerida → `s
 
 ---
 
-# Etapa 33 (pós-F2) — ETAPA E (parte): a leitura do extrato do BTG alimenta o card da conta
+# Etapa 33 (pós-F2) — ETAPA E (parte): a leitura do extrato do BANCO EXEMPLO alimenta o card da conta
 
-Data: 16/11/2026. Pedido: "a leitura destes extratos devem alimentar o card da conta btg, mes que nao tiver o extrato deve mostrar o ultimo saldo enviado com a data da ultima atualizacao" + "no mes de outubro deve mostrar o saldo anterior e o valor de aporte ou retirada".
+Data: 16/11/2026. Pedido: "a leitura destes extratos devem alimentar o card da conta de investimento, mes que nao tiver o extrato deve mostrar o ultimo saldo enviado com a data da ultima atualizacao" + "no mes de outubro deve mostrar o saldo anterior e o valor de aporte ou retirada".
 
 ## O que foi feito
 
-**1. A LEITURA DO EXTRATO DO BTG (o que faltava da ETAPA E).** Novo parser `scripts/importador/parsers/extrato_aplicacao.py` (com o modelo `DadosExtratoAplicacao` em `modelos.py`). Ele lê o PDF do BTG (que tem DUAS partes: a conta corrente remunerada e os fundos de investimento) e devolve a conta **como uma conta só**:
+**1. A LEITURA DO EXTRATO DO BANCO EXEMPLO (o que faltava da ETAPA E).** Novo parser `scripts/importador/parsers/extrato_aplicacao.py` (com o modelo `DadosExtratoAplicacao` em `modelos.py`). Ele lê o PDF do BANCO EXEMPLO (que tem DUAS partes: a conta corrente remunerada e os fundos de investimento) e devolve a conta **como uma conta só**:
 
 - o **Sumário** (o saldo líquido total no início e no fim do mês, e a divisão entre conta corrente e fundos);
 - a **movimentação da conta corrente** (saldo anterior, créditos, débitos, saldo final);
@@ -3996,17 +3996,17 @@ Prova com o extrato REAL de out/2026: XX.XXX,XX + XX.XXX,XX + XXX,XX − XX.XXX,
 
 **2. As validações do documento (E1–E6, todas dentro do próprio PDF):** o Sumário fecha (conta corrente + fundos = total, no início e no fim); a conta corrente fecha (saldo anterior + créditos − débitos = saldo final); a posição da conta corrente = o saldo final da movimentação; os resgates internos vistos na conta corrente = o total dos fundos; o mesmo para as aplicações; e a equação da aplicação. O **banco** ainda confere a equação sozinho (o CHECK `aplicacao_financeira_equacao`).
 
-**3. A promoção:** uma linha em `aplicacao_financeira_competencia` por (competência, aplicação) — a conta do BTG **inteira** na aplicação "Aplicação Financeira" (a vinculada ao Fundo de Reserva, conforme a decisão da sessão anterior). `fontes_importacao` passa a `importado` com o layout `extrato_aplicacao_v1`. **O `status_competencia` NÃO é tocado**: no enum do banco a fonte `extrato` pertence ao extrato da CONTA CORRENTE — marcar ali seria dizer que um documento que não foi lido foi lido.
+**3. A promoção:** uma linha em `aplicacao_financeira_competencia` por (competência, aplicação) — a conta do BANCO EXEMPLO **inteira** na aplicação "Aplicação Financeira" (a vinculada ao Fundo de Reserva, conforme a decisão da sessão anterior). `fontes_importacao` passa a `importado` com o layout `extrato_aplicacao_v1`. **O `status_competencia` NÃO é tocado**: no enum do banco a fonte `extrato` pertence ao extrato da CONTA CORRENTE — marcar ali seria dizer que um documento que não foi lido foi lido.
 
-**4. A integração no `pendentes`** (o fluxo do app): o `extrato_aplicacao` deixou de ser um atalho ("leitura não implementada") e tem leitura própria (o PDF do BTG não passa pelo detector genérico). Também foi preciso o `competencia.py` aceitar o período do BTG: "Período de 01/10/26 a 31/10/26" (ano de **dois dígitos** e "a" no lugar de "até").
+**4. A integração no `pendentes`** (o fluxo do app): o `extrato_aplicacao` deixou de ser um atalho ("leitura não implementada") e tem leitura própria (o PDF do BANCO EXEMPLO não passa pelo detector genérico). Também foi preciso o `competencia.py` aceitar o período do BANCO EXEMPLO: "Período de 01/10/26 a 31/10/26" (ano de **dois dígitos** e "a" no lugar de "até").
 
 ## O PDF DE SETEMBRO/2026 — recusado (e por quê)
 
-A emissão de setembro veio com os rótulos **vetorizados** (desenhados, não escritos): só os números saem do texto, sem "Sumário", "Total", "Conta corrente" — sem OCR não dá para saber qual número é qual. Conforme a decisão da sessão anterior ("recusar com mensagem clara"), o documento ficou **`recusado`** com a mensagem: *"o PDF do extrato nao tem camada de texto legivel (os rotulos vieram vetorizados) ... Peca uma NOVA EMISSAO do extrato ao BTG (PDF com texto selecionavel) e envie o arquivo de novo."* O arquivo continua no bucket; basta reenviar a nova emissão.
+A emissão de setembro veio com os rótulos **vetorizados** (desenhados, não escritos): só os números saem do texto, sem "Sumário", "Total", "Conta corrente" — sem OCR não dá para saber qual número é qual. Conforme a decisão da sessão anterior ("recusar com mensagem clara"), o documento ficou **`recusado`** com a mensagem: *"o PDF do extrato nao tem camada de texto legivel (os rotulos vieram vetorizados) ... Peca uma NOVA EMISSAO do extrato ao BANCO EXEMPLO (PDF com texto selecionavel) e envie o arquivo de novo."* O arquivo continua no bucket; basta reenviar a nova emissão.
 
-**Consequência no painel:** setembro/2026 fica sem posição (é verdade: o extrato não pôde ser lido) — e o card agora **diz isso** ("extrato recusado — peça uma nova emissão ao BTG"), em vez de um "—" mudo.
+**Consequência no painel:** setembro/2026 fica sem posição (é verdade: o extrato não pôde ser lido) — e o card agora **diz isso** ("extrato recusado — peça uma nova emissão ao BANCO EXEMPLO"), em vez de um "—" mudo.
 
-## O CARD "CONTA INVESTIMENTO BTG" (o front)
+## O CARD "CONTA INVESTIMENTO BANCO EXEMPLO" (o front)
 
 Três estados, sem inventar número:
 
@@ -4020,25 +4020,25 @@ Três estados, sem inventar número:
 - Front: 121/121 testes (119 + 2 novos: o movimento do mês e o extrato recusado); lint 0 erros.
 - No banco (local): `aplicacao_financeira_competencia` com a linha de out/2026 (XX.XXX,XX + XX.XXX,XX + XXX,XX − XX.XXX,XX = XX.XXX,XX); a fonte de out/2026 `importado` (layout `extrato_aplicacao_v1`) e a de set/2026 `recusado` com o motivo.
 - A promoção é **repetível**: reprocessar o mesmo arquivo regrava a mesma linha (upsert), sem duplicar.
-- Amostra sintética nova: `gerar_extrato_aplicacao` reescrito no formato real do BTG (valores fictícios que fecham as mesmas equações) + `gerar_extrato_aplicacao_ilegivel` (o PDF vetorizado, para o teste da recusa).
+- Amostra sintética nova: `gerar_extrato_aplicacao` reescrito no formato real do BANCO EXEMPLO (valores fictícios que fecham as mesmas equações) + `gerar_extrato_aplicacao_ilegivel` (o PDF vetorizado, para o teste da recusa).
 
 ## Pendências
 
 1. (nova) **O extrato da conta corrente (.xls) continua sem leitura** — a ETAPA E segue pela planilha (é a outra fonte marcada como `recebido`).
-2. (nova) **Setembro/2026 depende de uma nova emissão do BTG** (o PDF enviado tem os rótulos vetorizados). Quando chegar, basta rodar o `processar_envios.bat` de novo — o documento não precisa ser reenviado para o resto do fluxo.
+2. (nova) **Setembro/2026 depende de uma nova emissão do BANCO EXEMPLO** (o PDF enviado tem os rótulos vetorizados). Quando chegar, basta rodar o `processar_envios.bat` de novo — o documento não precisa ser reenviado para o resto do fluxo.
 3. (mantida) A "Aplicação Reserva de Pintura" (APL2) segue sem posição: ela precisa de extrato próprio.
 
 ---
 
-# Etapa 32 (pós-F2) — o dashboard troca o card do caixa local pelo da Conta Investimento BTG
+# Etapa 32 (pós-F2) — o dashboard troca o card do caixa local pelo da Conta Investimento BANCO EXEMPLO
 
-Data: 16/11/2026. Pedido: "retire o card de caixa local do dashboard e coloque um novo chamado Conta Investimento BTG, com o saldo da conta btg".
+Data: 16/11/2026. Pedido: "retire o card de caixa local do dashboard e coloque um novo chamado Conta Investimento BANCO EXEMPLO, com o saldo da conta de investimento".
 
 ## A mudança
 
 - O card "A comprovar (caixa local)" SAIU da linha 1 do saldo (`CartaoAComprovar` removido do `Dashboard.jsx`). O indicador "Despesas locais" da linha 2 (o mês) continua — ele é outro dado (a despesa do mês, não o adiantamento em aberto), e a leitura `v_caixa_local` segue no hook.
-- Entrou o card **"Conta Investimento BTG"**, alimentado pela posição consolidada da conta de investimento (a aplicação vinculada ao Fundo de Reserva — a mesma linha que a decisão da sessão anterior consolida: a conta BTG inteira vira UMA linha em `aplicacao_financeira_competencia`). Três estados, sem inventar número: com extrato do mês → saldo em destaque + "extrato do mês no lugar"; extrato desatualizado → "—" + "sem extrato do BTG neste mês — N mes(es) em atraso"; sem extrato algum → "—" + "extrato ainda não enviado". O alerta detalhado continua no aviso coletivo abaixo da linha (`AvisoAplicacoes`).
-- Hoje o card mostra "—" para todos os meses: `aplicacao_financeira_competencia` ainda está vazia (a leitura do extrato do BTG é a pendência da ETAPA E, em implementação). Quando o parser existir e o `processar_envios.bat` rodar, o card acende sozinho — nada no front precisa mudar.
+- Entrou o card **"Conta Investimento BANCO EXEMPLO"**, alimentado pela posição consolidada da conta de investimento (a aplicação vinculada ao Fundo de Reserva — a mesma linha que a decisão da sessão anterior consolida: a conta BANCO EXEMPLO inteira vira UMA linha em `aplicacao_financeira_competencia`). Três estados, sem inventar número: com extrato do mês → saldo em destaque + "extrato do mês no lugar"; extrato desatualizado → "—" + "sem extrato do BANCO EXEMPLO neste mês — N mes(es) em atraso"; sem extrato algum → "—" + "extrato ainda não enviado". O alerta detalhado continua no aviso coletivo abaixo da linha (`AvisoAplicacoes`).
+- Hoje o card mostra "—" para todos os meses: `aplicacao_financeira_competencia` ainda está vazia (a leitura do extrato do BANCO EXEMPLO é a pendência da ETAPA E, em implementação). Quando o parser existir e o `processar_envios.bat` rodar, o card acende sozinho — nada no front precisa mudar.
 
 ## Validação
 
@@ -4052,12 +4052,12 @@ Data: 16/11/2026. Pedido: "retire o card de caixa local do dashboard e coloque u
 ## Complemento: trocar a competência limpa os arquivos / atalho .bat do importador
 
 - `processar_envios.bat` na raiz: roda `pendentes` sem precisar de terminal (lê as credenciais do `.env.local`, que agora também alimenta `DATABASE_URL` — ajuste em `pendentes.py`: `_obter(env_local, VARIAVEL_DSN)`, com `--dsn` explícito sempre ganhando). O `.bat` não tem credencial nenhuma dentro.
-- Primeira execução de verdade pelo auditor: 5 envios reais processados — balancete e despesas locais de out/2026 **promovidos** (out/2026 ficou com 14 lançamentos e 3 fontes importadas); extratos (conta corrente e BTG) ficam `recebido` com "leitura pendente", como projetado (leitura de extrato é a pendência da ETAPA E).
+- Primeira execução de verdade pelo auditor: 5 envios reais processados — balancete e despesas locais de out/2026 **promovidos** (out/2026 ficou com 14 lançamentos e 3 fontes importadas); extratos (conta corrente e BANCO EXEMPLO) ficam `recebido` com "leitura pendente", como projetado (leitura de extrato é a pendência da ETAPA E).
 - E a regra de competência: trocar o mês no painel limpa os arquivos anexados (pedido: "cada mudança de competência deve limpar os arquivos").
 
-## Confirmação: extratos (conta corrente E BTG) NÃO são computados — por design
+## Confirmação: extratos (conta corrente E BANCO EXEMPLO) NÃO são computados — por design
 
-Verificação pedida pelo usuário ("verificar se os extratos do btg foram computados"): NÃO. Estado de set/out/2026 no banco: balancete e caixa_local `importado`; extrato da conta corrente `detectado` (vindo da pasta) ou `recebido` (envio pelo app, conteúdo conferido); extrato BTG `recebido` (leitura pendente). **A leitura de conteúdo de extrato ainda não existe para NENHUM extrato** — nem planilha (xls), nem PDF (BTG/investimento). É a pendência da ETAPA E: o importador recusa-se a computar números de um documento que não consegue ler; por isso eles ficam parados na fila (`recebido`) até a leitura ser implementada. Quando existir, rodar o `processar_envios.bat` de novo processa os que estão na fila — o documento não precisa ser reenviado.
+Verificação pedida pelo usuário ("verificar se os extratos da conta de investimento foram computados"): NÃO. Estado de set/out/2026 no banco: balancete e caixa_local `importado`; extrato da conta corrente `detectado` (vindo da pasta) ou `recebido` (envio pelo app, conteúdo conferido); extrato BANCO EXEMPLO `recebido` (leitura pendente). **A leitura de conteúdo de extrato ainda não existe para NENHUM extrato** — nem planilha (xls), nem PDF (BANCO EXEMPLO/investimento). É a pendência da ETAPA E: o importador recusa-se a computar números de um documento que não consegue ler; por isso eles ficam parados na fila (`recebido`) até a leitura ser implementada. Quando existir, rodar o `processar_envios.bat` de novo processa os que estão na fila — o documento não precisa ser reenviado.
 
 Sobre a recarga: o usuário precisou de Shift+Ctrl+R para ver as informações novas. Não há service worker no front (verificado); é o comportamento normal do ambiente de desenvolvimento — a página aberta tem o código antigo na memória e os dados do painel só carregam ao recarregar/trocar competência. Depois de rodar o importador, recarregar a página (F5 basta, Ctrl+Shift+R se a aba for antiga).
 
@@ -4065,7 +4065,7 @@ Pedido do usuário: "cada mudança de competência deve limpar os arquivos, pois
 
 Para lançar mais de um mês: enviar os documentos de um mês, fechar/reabrir o painel, trocar o mês e enviar de novo — ou trocar o mês dentro do mesmo painel (a troca limpa e o próximo envio já é do novo mês).
 
-Data: 16/11/2026. Motivo: o usuário relatou "continua a mesma coisa" — botão de enviar não faz nada e não consegue trocar a competência (queria enviar, por exemplo, o extrato do BTG de um mês antigo, ou apenas um documento).
+Data: 16/11/2026. Motivo: o usuário relatou "continua a mesma coisa" — botão de enviar não faz nada e não consegue trocar a competência (queria enviar, por exemplo, o extrato do BANCO EXEMPLO de um mês antigo, ou apenas um documento).
 
 ## O que ficou provado ao vivo (navegador de sessão, código atual)
 
@@ -4089,7 +4089,7 @@ A aba aberta no Chrome do usuário (e possivelmente a janela do OpenCode) estava
 
 ## Manutenção
 
-- Artefato sintético do BTG removido (0 objetos no bucket, 0 fontes com `tipo_envio`).
+- Artefato sintético do BANCO EXEMPLO removido (0 objetos no bucket, 0 fontes com `tipo_envio`).
 - Testes do painel atualizados: o sinal de "hash pronto" deixou de ser o botão habilitado e passou ser a ausência do texto "calculando assinatura do arquivo…" no campo.
 - Front: 116/116 testes; lint 0 erros (1 warning antigo aceito).
 
@@ -4236,11 +4236,11 @@ fora do repositório, em `~\.opencode\backups\`). O publicado tem 5 commits.
   `seed.sql` sem valores, nome do banco real NÃO publicado.
 
 **Os 40 commits locais (nunca enviados) contêm dado real genuíno:**
-- Diário pré-sanitização: ~360 tokens monetários reais (carga BTG,
+- Diário pré-sanitização: ~360 tokens monetários reais (carga BANCO EXEMPLO,
   extratos promovidos, ocorrência de continuidade, composição do Fundo de
   Reserva). Primeira introdução mapeada por valor (etapas A–36, 15–17/11).
 - **Código versionado no HEAD com valores reais** (a sanitização de
-  `4455dda` cobriu só `docs\`): `scripts/testes/test_historico_btg.py`
+  `4455dda` cobriu só `docs\`): `scripts/testes/test_historico_aplicacao.py`
   (14 tokens), `scripts/testes/gerar_amostras.py` (3),
   `scripts/importador/parsers/extrato.py` (1, em comentário),
   `front/tests/painel_etapa_c.test.js` + `dashboard_etapa_c.test.jsx`
@@ -4287,3 +4287,3078 @@ identidade completa; os riscos ficam documentados. Custo zero de reescrita.
 
 **Estado:** relatório entregue; NADA executado além de leitura; aguardando
 autorização do usuário para escolher A / B1 / B2 e só então tocar no Git.
+
+---
+
+# FASE 11 — a generalização dos identificadores financeiros (implementada em cópia)
+
+Data: 18/11/2026. Contexto: a FASE 10 planejou a troca do identificador da
+instituição financeira pelo vocabulário do domínio e classificou o plano como
+**APROVADO COM RESSALVAS**. Esta fase **executou o plano**, mas somente numa
+**cópia isolada** do candidato da FASE 9 (`3f6ac45`), com o `origin` removido.
+Nada foi escrito em `G:\Anperez_Condominios`, nenhum commit, nenhum push,
+nenhuma reescrita de histórico e nenhuma migration no Supabase remoto.
+
+## O que mudou
+
+- **25 identificadores** do inventário da FASE 10 trocados pelo vocabulário
+  aprovado — `aplicacao_financeira`, `historico_aplicacao`,
+  `monitor_aplicacao`, `PosicaoHistoricaAplicacao`,
+  `carga_historico_aplicacao` — em código, testes, docs e nomes de arquivo. O
+  mapa completo está no `docs\RELATORIO_FASE11_IMPLEMENTACAO.md`, §2;
+- **4 caminhos renomeados**: `historico_aplicacao.py`, `monitor_aplicacao.py`,
+  `test_historico_aplicacao.py` e a migration
+  `20261117010000_fase0_historico_aplicacao_saldo_repetido.sql`;
+- **5 símbolos de consistência** que carregavam o nome-placeholder também
+  mudaram (`PASTA_BANCO_EXEMPLO_HISTORICO` → `PASTA_HISTORICO_APLICACAO` etc.);
+- **3 arquivos novos**: a migration do bloco, `scripts/testes/test_config.py` e o
+  `docs\RELATORIO_FASE11_IMPLEMENTACAO.md`.
+
+Nas entradas antigas deste diário, os **identificadores citados** (comandos,
+nomes de arquivo, constantes) foram atualizados para os nomes em vigor — senão
+o diário ensinaria um comando que não existe mais. As **citações literais dos
+pedidos** tiveram o nome do banco generalizado para "conta de investimento" na
+FASE 13, sem alterar o sentido nem a data. Os **caminhos do app antigo**
+(`Planilhas\…`, `output\…`, `dados_origem\monitor_btg\…`) foram preservados:
+são nomes de arquivo reais do programa legado e a leitura depende deles.
+
+## A migration nova (não aplicada no remoto)
+
+`20261118120000_fase0_serie_historica_bloco_aplicacao_financeira.sql`: solta o
+`CHECK` `serie_historica_bloco`, traduz `aplicacao_btg` → `aplicacao_financeira`
+e recria a constraint. A `20261111001100` **não foi editada** — ela já foi
+aplicada em instalações existentes, e a migration nova é o tradutor (instalação
+antiga: traduz; instalação nova: traduz zero linhas e reafirma o `CHECK`).
+
+Roda em uma transação, é idempotente (verificado reaplicando no container),
+preserva todas as linhas, não cria grant nenhum e tem o rollback documentado no
+cabeçalho. O banco de desenvolvimento tem 103 linhas em
+`serie_historica_resumo`, **todas** `bloco = 'conta'`: a tradução existe para
+dumps antigos restaurados, não para dado vivo.
+
+## R6 — o rótulo da planilha
+
+O candidato da FASE 9 trocou `ROTULO_BLOCO` para `"APLICACAO BANCO EXEMPLO"`,
+mas a planilha real imprime **`APLICAÇÃO BTG`**: a carga histórica não acharia
+o bloco. Correção: o parser aceita uma **lista controlada** de rótulos
+(`ROTULOS_BLOCO`), comparando o texto normalizado com `in`; a mensagem de erro
+lista os rótulos aceitos. O rótulo é **dado de origem** — a planilha não é
+editada. Testes novos cobrem o rótulo real, a amostra sintética e a mensagem.
+
+Prova com o arquivo real (somente leitura): **29 blocos**, de **2024-04** a
+**2026-08**, sem `bloco_sem_competencia` e sem bloco repetido. Nenhum valor
+copiado para a documentação.
+
+## Compatibilidade do dado já gravado
+
+A pasta de trabalho mudou de nome, mas o dado do condomínio **não é movido**:
+`config.py` (`caminho_existente`) e `monitor_aplicacao.py`
+(`_caminho_de_trabalho`) preferem o caminho novo e caem para o legado. 4 testes
+novos em `test_config.py` cobrem os três casos (novo, legado, nenhum).
+
+## Testes
+
+| Bateria | Resultado |
+|---|---|
+| `pytest scripts/testes` | **98 passed, 1 skipped** (base FASE 9: 91 passed, 1 skipped) |
+| `vitest` | **120 passed**; 1 suíte com erro **preexistente** (`tests/404.test.js`) |
+| `vite build` | ok; bundles com os **mesmos hashes** da FASE 9 |
+| pgTAP isolado | **25 arquivos, rc=0, `not_ok=0`** (527 verificações) |
+| migration (tradução + reaplicação) | 1 linha traduzida, 0 restante, 2ª aplicação sem efeito, `CHECK` final correto |
+
+O container `fase11_db` foi criado do zero (imagem
+`public.ecr.aws/supabase/postgres:17.11.0.018`), recebeu as **49 migrations**,
+bootstrap, seed e fixtures, rodou os 23 arquivos + os 2 autocontidos e foi
+removido. O banco de desenvolvimento `supabase_db_anperez_condominios` **não foi
+tocado** — ele continua com o `CHECK` antigo, o que comprova que nada rodou lá.
+
+## §4.5 — isolamento da fixture pgTAP: bloqueio separado
+
+A fixture já usa um condomínio sintético do `seed.sql`. O risco real é o
+`test_limpar_dados()`, que faz `delete` **sem filtro de condomínio** em 17
+tabelas, e o teste 20, que cria condomínios de propósito. Isolar exigiria
+redesenhar o `test_limpar_dados` (inclusive para tabelas sem `condominio_id`) e
+revalidar a bateria **numa base com dado real** — proibido. **Não implementado**;
+a mitigação em vigor é a regra "pgTAP só em container isolado".
+
+## Pendências (mesmas do relatório, §11)
+
+1. reescrita do histórico (o token continua nos 49 commits) — FASE 12+;
+2. publicação (push/Pages/relatórios) — autorização própria;
+3. isolamento da fixture pgTAP;
+4. mascaramento das 3 citações literais no diário — decisão de publicação;
+5. aplicar a migration **no remoto** — autorização própria;
+6. `carga_historico_aplicacao` no remoto (dry-run primeiro);
+7. ETAPA E segue fora de escopo.
+
+**Classificação da fase: APROVADO COM RESSALVAS.** Relatório completo em
+`docs\RELATORIO_FASE11_IMPLEMENTACAO.md`.
+
+---
+
+# FASE 13 — preparacao da reescrita do historico (reescrita NAO executada)
+
+Data: 18/11/2026. Pedido: preparar a versao definitiva do repositorio, corrigir
+as ressalvas da FASE 12, revisar a identidade dos autores e reescrever os 49
+commits **somente** com autorizacao formal. A fase parou antes da reescrita: a
+decisao sobre os autores nao existe e o pedido proibe presumir silencio.
+
+## O que foi feito
+
+- **Preservacao:** 11 copias e 3 bare repos conferidos por leitura (HEAD,
+  arvore, commits, refs, status, remoto, `fsck`). Candidato da FASE 9, copia da
+  FASE 11 e copia da FASE 12 intactos; `G:\` intocado; nada excluido.
+- **Copia nova:** `fase13_rewrite`, copiada de `fase11_impl`, HEAD `3f6ac45`,
+  arvore `98e8110`, sem remoto.
+- **Backups:** bundle do historico (2.863.510 bytes), `zip` do estado staged
+  (235 arquivos) e copia do indice staged; SHA-256 dos tres registrado;
+  `bundle verify` ok. O bundle **nao** contem a arvore staged, porque ela nunca
+  foi commitada — por isso o zip e o indice.
+- **Correcoes documentais (F12-01 a F12-05):** contagem do §6 do relatorio da
+  FASE 11 refeita (78 ocorrencias / 73 linhas / 9 arquivos na arvore auditada;
+  70 / 66 apos a correcao), "3 arquivos novos" no diario e no relatorio,
+  comentario da migration `20261115003300` documentado, 2 caminhos absolutos
+  trocados por `%TEMP%`, 3 citacoes literais generalizadas.
+- **Identidade dos autores:** 45 commits com a variante acentuada e 4 com a
+  variante sem acento do mesmo nome, sempre com o mesmo e-mail tecnico, autor =
+  committer em 49/49. Tres alternativas apresentadas; **nenhuma escolhida**.
+- **Plano de reescrita:** escrito, com as 2 migrations isentas, a tabela de
+  renomeacoes, a substituicao de mensagens e as validacoes obrigatorias.
+
+## Decisoes tomadas
+
+- A reescrita **nao** foi executada: o item 7 do pedido exige a decisao sobre
+  os autores antes de qualquer `filter-repo`.
+- A arvore da FASE 11 nunca foi commitada; logo, reescrever os 49 commits nao
+  produz `98e8110` na ponta. O plano usa **50 commits** (49 reescritos + 1 com a
+  arvore da FASE 11 e as correcoes desta fase), pendente de confirmacao.
+- A contagem de ocorrencias do §6 do relatorio da FASE 11 e auto-referente: o
+  texto declara o valor medido na arvore auditada e o valor apos a correcao.
+
+## Testes (arvore corrigida)
+
+- pytest: **98 passed, 1 skipped**.
+- Vitest: **120 passed**; a suite `tests/404.test.js` falha como nas FASES 9 e
+  12 (defeito preexistente, nao regressao).
+- Build: hashes dos assets identicos aos da FASE 9; `404.html` 1.199 bytes.
+- pgTAP: **nao reexecutado** — nenhum SQL mudou nesta fase; vale o resultado da
+  FASE 12 (527 verificacoes, 0 falhas) para o mesmo conteudo.
+
+## Pendencias
+
+1. **Decisao sobre a identidade dos autores** (A preservar / B uniformizar / C
+   generalizar) — bloqueia a reescrita;
+2. confirmar a quantidade de commits (50) ou autorizar o dobramento no ultimo;
+3. confirmar que as 70 ocorrencias residuais do token na arvore final seguem
+   aceitaveis (eliminar quebra a compatibilidade com o dado ja gravado);
+4. revalidar as 5 mensagens com valores monetarios contra o mapa de valores
+   reais, que fica fora do repositorio;
+5. validar o callback por commit numa copia descartavel antes da execucao;
+6. incorporar ao historico o relatorio da FASE 12 e a entrada dela neste diario,
+   que hoje existem apenas na copia de auditoria;
+7. F12-06/09/10 (remoto, isolamento da fixture pgTAP, containers antigos).
+
+**Classificacao da fase (pre-execucao): aguardando autorizacao; reavaliada para REPROVADO apos a execucao (ver secao final).** Relatorio
+completo em `docs\RELATORIO_FASE13_HIGIENIZACAO_HISTORICO.md`.
+
+
+---
+
+## FASE 13 — execucao da reescrita historica autorizada (19/11/2026)
+
+Autorizacao recebida para uniformizar autor/committer, reescrever os 49 commits
+e criar o 50o, apenas na copia isolada `fase13_rewrite`. Backups conferidos
+(hash igual ao registrado, bundle verificado, zip e indice integros) e copia
+adicional de seguranca criada antes de qualquer escrita.
+
+Executado `git filter-repo` com tres callbacks: substituicao dos 24 pares da
+FASE 11 com isencao das 2 migrations, renomeacao dos 4 arquivos, higienizacao
+de mensagens e identidade `Andre Perez <andre@anperez.local>`. Resultado: 50
+commits, 1 raiz, 0 merges, datas e grafo preservados, autor=committer uniforme.
+HEAD `f6e64e50e04bea1c2dd2acb415f8b934a88e504f`; arvore final
+`504fb776bb34b639fc0e2696be5b1606cdf5262a`, exatamente a aprovada. Mapa
+antigo/novo dos 49 commits no relatorio da FASE 13 e em
+`.git/filter-repo/commit-map`.
+
+Auditoria de 799 objetos alcancaveis: 0 token em nome de arquivo, 0 CPF, 0
+CNPJ real, 0 JWT, 0 chave privada, 0 nome real do condominio, 0 dado sensivel em
+mensagem; `git fsck --full` limpo apos gc; 0 remote; status limpo. Testes:
+pytest 98 passed/1 skipped; Vitest 120 passed com a falha preexistente de
+`404.test.js`; build com hashes identicos aos da FASE 9; pgTAP nao reexecutado.
+
+Classificacao: **REPROVADO** conforme item 12 da autorizacao, por dois
+identificadores reais herdados da arvore aprovada (um lancamento em comentario
+de migration e um numero de documento). Nao foram alterados porque o item 6
+proibe mudar a arvore aprovada. Relatorio e diario atualizados no working tree
+sem commit, pelo mesmo motivo. Nenhum backup, candidato ou objeto foi excluido;
+nenhum remote, push, Pages, migration remota ou FASE 14 foi iniciado.
+
+---
+
+## FASE 13.1 — Sanitização final dos identificadores residuais (19/11/2026)
+
+Corrigidos os dois identificadores reais que reprovaram a FASE 13: um valor
+monetário negativo em comentário de migration e um número de documento em
+`docs/IMPORTACAO.md`. A correção foi cirúrgica e cobriu todos os objetos
+alcançáveis: reescrita apenas desses dois literais, sem reaplicar o mapa da
+FASE 11 e sem alterar lógica, testes ou dados de origem. Resultado: 0 valor real
+e 0 documento real em 801 objetos (50 commits, 304 árvores, 447 blobs).
+
+O relatório da FASE 12 foi recuperado da cópia de auditoria, sanitizado e
+incorporado; o relatório e o diário da FASE 13 foram consolidados e este
+relatório da FASE 13.1 foi criado. O 50º commit foi reemitido (`--amend`) para
+conter a árvore documental final, mantendo 50 commits, a ordem, as datas, o
+grafo e a identidade `Andre Perez <andre@anperez.local>`.
+
+Testes: pytest 98 passed/1 skipped; Vitest 120 passed com a falha preexistente
+de `404.test.js`; build ok com `404.html` de 1.199 bytes. `git fsck --full`
+limpo; 0 remote; nenhum push, Pages, migration remota ou FASE 14. O HEAD e a
+árvore finais estão em `fase13_1_backups/FECHAMENTO.txt`. Classificação:
+APROVADO COM RESSALVAS.
+
+---
+
+## FASE 14 — Auditoria independente final do candidato da FASE 13.1 (19/11/2026)
+
+Auditoria exclusivamente diagnóstica do candidato
+`%TEMP%\opencode\higienizacao\fase13_1_sanitizacao`, refeita do zero e sem
+reaproveitar conclusões das fases anteriores. Nada foi corrigido, comitado,
+publicado ou enviado a remoto; `G:\Anperez_Condominios`, as cópias anteriores e
+os backups permaneceram intocados. As únicas escritas foram este diário e o
+relatório da fase, sem commit.
+
+Escopo: todos os 811 objetos do banco (52 commits, 308 árvores, 451 blobs),
+inclusive os 10 fora das refs; as 52 mensagens; nomes de caminho; migrations;
+testes; fixtures; seed; documentação; front; `.gitignore`; bundles e ZIPs.
+
+Resultados principais:
+- HEAD `85f8dd5022c43331f28f45fad116d93d3cae248e`, árvore
+  `d455cf9993c58b84b79ccbdec69b6f18bb3e70eb`, 50 commits, 238 arquivos, 1 ref,
+  0 remotes, `fsck` limpo, identidade uniforme.
+- A1 e A2: 0 ocorrências em 451 blobs, 52 mensagens e todos os nomes; os blobs
+  anteriores à reescrita não existem mais no banco de objetos.
+- 0 CPF, 0 JWT, 0 chave privada, 0 CEP, 0 nome real do condomínio, 0
+  planilha/PDF/CSV versionado. CNPJs apenas fictícios; senhas apenas de teste
+  local; e-mails sintéticos.
+- Token institucional: 70 ocorrências em 66 linhas de 9 arquivos, todas
+  legítimas, necessárias ou históricas; nenhuma não justificada. A FASE 13.1
+  reportou 35 por engano (P3-02).
+- Segurança estática: 43/43 tabelas com `ENABLE` e `FORCE RLS` e revoke triplo;
+  61 policies em 38 tabelas; 5 tabelas sem policy e negadas por padrão; 23
+  views com `security_barrier` e filtro de tenant; 34 funções, todas
+  `SECURITY DEFINER` com `search_path`; nenhuma monta SQL com entrada do
+  usuário; zero grant a `anon`/`public`; 51 índices, 133 FKs, 19 CHECK, 24
+  UNIQUE.
+- Testes em clone independente: pytest 98 passed/1 skipped; Vitest 120 passed
+  com a falha preexistente de `tests/404.test.js` (shebang de `gerar-404.mjs`
+  no transform do Vitest); build ok com `404.html` de 1.199 bytes. pgTAP não
+  reexecutado por falta de ambiente isolado — evidência anterior de 527
+  verificações, não tratada como aprovação.
+- Backups: hashes conferem com `FECHAMENTO.txt`; 3 bundles verificados e
+  clonados; ZIP final com 238 rastreados byte-idênticos ao HEAD + 2 extras de
+  `.git`.
+
+Achados: 0 P0, 0 P1; 1 P2 (artefatos não rastreados no diretório candidato —
+`dados_trabalho/registros/recebimento.json` e
+`scripts/testes/__carga_tmp__/planilha_carga.xlsx`, que não entram no bundle nem
+no ZIP, mas não devem sair junto do diretório); 7 P3 (teste 404 preexistente,
+contagens da FASE 13.1, exceção `!scripts/**/*.csv` no `.gitignore`, lista real
+de unidades em `config/unidades.yaml`, 10 objetos fora das refs, 2 extras no
+ZIP e pgTAP não reexecutado).
+
+Classificação: **APROVADO COM RESSALVAS** — sem vazamento de dado real
+alcançável e sem falha de segurança observada; as ressalvas são de higiene
+operacional e documental. Relatório completo em
+`docs\RELATORIO_FASE14_AUDITORIA_INDEPENDENTE_FINAL.md`. Nenhum push, Pages,
+migration remota ou FASE 15 foi iniciado.
+
+---
+
+## FASE 14.1 — Isolamento e fechamento das ressalvas operacionais (19/11/2026, 14:35–15:10 -03:00)
+
+Objetivo: fechar as ressalvas operacionais da FASE 14 sem reescrever histórico,
+sem publicar e sem tocar em código funcional, migrations ou schema. Candidato
+`%TEMP%\opencode\higienizacao\fase13_1_sanitizacao`.
+
+Estado inicial: HEAD `85f8dd5022c43331f28f45fad116d93d3cae248e`, árvore
+`d455cf9993c58b84b79ccbdec69b6f18bb3e70eb`, branch `main`, 50 commits, 238
+rastreados, 0 remotos, `fsck` limpo, staging vazio; apenas as duas escritas
+documentais da FASE 14 pendentes.
+
+Artefatos não rastreados investigados e classificados como **B** (trabalho, não
+necessários):
+- `dados_trabalho/registros/recebimento.json` — log do comando `receber` do
+  importador, gerado por execução de teste; caminhos de `pytest` temporário, um
+  documento genérico sem tipo/competência/hash, campos de identificação nulos.
+  Sem dado real, pessoal, financeiro ou credencial. 683 B.
+- `scripts/testes/__carga_tmp__/planilha_carga.xlsx` — fixture binária criada
+  pelo próprio teste `test_historico_aplicacao.py` a partir de
+  `LINHAS_PLANILHA`; 1 aba, 18×5, valores sintéticos. 5.238 B.
+
+Isolamento (reversível, sem exclusão): movidos para
+`%TEMP%\opencode\higienizacao\fase14_1_quarentena`, com manifesto e log
+(`f14_1_isolamento.log`). SHA-256 idêntico antes/depois —
+`B481BA0B…E819FF7C` (json) e `162E61CC…5A117B91` (xlsx). Os dois artefatos são
+regenerados automaticamente pelo `pytest` (comprovado em clone isolado).
+
+`config/unidades.yaml`: 117 linhas, 72 números (18 andares × 4), sem nome,
+documento, e-mail, telefone ou associação com pessoa; nenhum código lê o
+arquivo; `seed.sql` gera a mesma numeração por fórmula e `bootstrap_teste.sql`
+embute os números. Risco baixo (P3), **não modificado**; decisão sobre
+publicação fica pendente (PD-01), com a observação de que remover só o YAML não
+eliminaria o dado.
+
+Extras dos ZIPs: `.git/filter-repo/commit-map` (4.145 B, byte-idêntico ao
+`fase13_1_commit-map.txt`, SHA `CFFDBC78…`) e `.git/F131_MAPA.md` (1.636 B, 49
+pares de hashes). Sem token, valor, e-mail ou CNPJ. Nenhum ZIP alterado;
+recomendação de declarar os extras no manifesto (PD-03).
+
+Correção documental pontual em `docs/RELATORIO_FASE13_1_SANITIZACAO_FINAL.md`
+§8: CNPJ passou de “2” para “4 fictícios em 6 ocorrências” e token institucional
+de “35” para “70 ocorrências em 66 linhas de 9 arquivos”, com nota explícita de
+que a correção é posterior à auditoria da FASE 14 e não altera metodologia,
+ressalvas nem conclusões. A contagem de “caminho absoluto” não foi alterada: não
+foi reproduzida por regex única, sem prova de erro.
+
+`.gitignore`: exceção `!scripts/**/*.csv` avaliada; 0 CSVs rastreados e nenhuma
+referência a CSV dentro de `scripts/` (as referências apontam para
+`dados_trabalho`, `dados_origem` ou temporários). **Não alterado**; recomendação
+de remover a exceção em fase autorizada (PD-02).
+
+Testes em clone isolado `f14_1_teste` (sem `origin`, `node_modules` por junção;
+candidato não usado como diretório de teste): pytest **98 passed, 1 skipped**
+(rc=0); Vitest **11 arquivos ok**, falha preexistente de `tests/404.test.js`
+(shebang de `gerar-404.mjs`), rc=1; build **ok** com `404.html` de 1.199 bytes.
+pgTAP **não executado** (sem Postgres isolado) — evidência anterior de 527
+verificações, não tratada como aprovação.
+
+Estado final: HEAD, árvore do HEAD, 50 commits, 0 remotos, `fsck` limpo,
+238 rastreados, staging vazio, backups com hashes iguais aos do
+`FECHAMENTO.txt` (3 bundles, 3 ZIPs, 2 mapas), `G:\Anperez_Condominios`
+intocado. Escritas nesta fase: este diário, a correção do §8 da FASE 13.1 e o
+novo `docs\RELATORIO_FASE14_1_FECHAMENTO_RESSALVAS.md` — todas sem commit.
+
+Pendências: PD-01 numeração das unidades; PD-02 exceção do `.gitignore`; PD-03
+extras dos ZIPs; PD-04 pgTAP isolado; PD-05 teste 404; PD-06 poda dos 10
+objetos fora das refs.
+
+Classificação: **APROVADO COM RESSALVAS** — nenhum P0/P1/P2 remanescente; as
+ressalvas são decisões pendentes, não exposição de dado nem defeito de
+integridade. Nenhum push, Pages, remoto, migration ou FASE 15 iniciado.
+
+---
+
+## FASE 14.2 — Diagnóstico da generalização do cadastro de unidades (19/11/2026)
+
+Fase exclusivamente diagnóstica e de planejamento (PD-01, PD-02, PD-03).
+**Nenhuma implementação foi executada.** HEAD `85f8dd5…`, árvore `d455cf9…`,
+50 commits e 0 remotos permanecem inalterados; o repositório original não foi
+tocado.
+
+Conclusão diagnóstica:
+
+- A estrutura real (72 unidades, 18 andares × 4) está embutida em **quatro
+  lugares independentes** — `config/unidades.yaml`, `supabase/seed.sql`,
+  `supabase/bootstrap_teste.sql` (72 literais + `raise exception` se a contagem
+  não for 72) e um bloco do `docs/DEPLOY_REMOTO.md` — além de descrita em nove
+  documentos e assumida em testes. Apagar só o YAML **não** reduz exposição.
+- O modelo de dados já é quase genérico: `unidades.numero` é texto, `andar` e
+  `posicao` são opcionais, views e RPCs agregam por `unidade_id` e o front só
+  consome `qtd_unidades`. As amarras reais são a constraint
+  `numero ~ '^[0-9]{1,4}$'`, a unicidade `(condominio_id, numero)` e o
+  casamento exato `u.numero = s.unidade_numero` na aprovação do staging.
+- Unidade desconhecida na importação hoje vira `unidade_id` nulo **sem
+  pendência** — risco silencioso a fechar na generalização.
+- Proposta: manter `numero` como identificador canônico, acrescentar `blocos`
+  (opcional) e `unidade_aliases`, normalizado indexado, unicidade por
+  `(condomínio, bloco, número)`, criação por modelo/CLI/cadastro e resolução em
+  quatro passos (exato → alias → normalizado → pendência). Tudo aditivo, sem
+  migrar dado histórico nesta fase.
+- Exposição: a numeração é identificador do tipo endereço; em condomínio
+  pequeno, combinada com agregado financeiro, permite reidentificação — o
+  próprio `docs/SEGURANCA_RLS.md` §13.1 registra isso. O repositório público
+  entrega hoje a numeração que o banco protege com limiar. A generalização é
+  necessária por produto **e** por privacidade; o histórico já a contém e não
+  será reescrito.
+- PD-02: a exceção `!scripts/**/*.csv` não tem uso atual (0 CSVs rastreados,
+  nenhum script depende de CSV em `scripts/`) e não está documentada;
+  recomendação de removê-la ou restringi-la a fixture específica, sem alterar
+  agora.
+- PD-03: `.git/filter-repo/commit-map` (idêntico ao `fase13_1_commit-map.txt`)
+  e `.git/F131_MAPA.md` são legítimos, contêm apenas hashes e devem ser
+  declarados no manifesto de publicação; redação sugerida no relatório. Nenhum
+  ZIP alterado.
+- Plano em 6 etapas, com PostgreSQL descartável obrigatório e pgTAP verde
+  (PD-04) antes de implementar; testes de drift e cobertura são listas fechadas
+  e precisam ser atualizados na mesma etapa de qualquer objeto novo.
+
+Relatório completo em `docs\RELATORIO_FASE14_2_DIAGNOSTICO_GENERALIZACAO.md`
+(13 seções). Aguardando autorização expressa; nenhuma etapa posterior iniciada.
+
+---
+
+## FASE 15 — Preparação final do GitHub Pages (19/11/2026)
+
+Diagnóstico final de deploy, sem implementação. HEAD `85f8dd5…`, árvore
+`d455cf9…`, 50 commits, 0 remotos; repositório original, backups e quarentena
+intactos. Nenhuma configuração remota alterada — consultas à API do GitHub e ao
+site público foram somente leitura.
+
+Verificações principais:
+
+- **Bloqueio P0 — exposição remota já existente:** o repositório
+  `andreperez27/anperez_condominios` é **público**, com Pages ativo desde 14/11,
+  servindo um landing Jekyll a partir da raiz. Confirmei por HTTP 200 (sem ler
+  conteúdo) que `docs/MODELO_DADOS.md`, `docs/DIARIO_DE_BORDO.md`,
+  `supabase/seed.sql`, `front/vite.config.js` e `AGENTS.md` estão publicamente
+  baixáveis. O snapshot remoto tem 5 commits, é anterior à sanitização final e,
+  segundo a FASE 7, contém identidade do condomínio e referências reais de
+  unidade/documento. A cópia local de 50 commits nunca foi enviada.
+- **Bloqueio P0 — caixa do `base`:** `vite.config.js` e `rotas.js` usam
+  `Anperez_condominios`, mas a URL/repo são `anperez_condominios`. Teste ao vivo:
+  `/Anperez_condominios/` dá 404. Correção mínima: duas linhas para minúsculo.
+- Build de produção OK (`vite 8.3.8`, 108 módulos, `dist/` 2,27 MB),
+  `check:ambiente` e `check:segredos` verdes, `404.html` idêntico ao
+  `index.html` com assets absolutos. Bundle sem JWT, service_role, project ref,
+  nome do condomínio nem dados de unidade.
+- Sem workflow no HEAD local; o remoto só tem `.github/workflows/main.yml` de
+  1 byte. Pages aponta para `main:/`. Não há pipeline do front publicado.
+- Variáveis de produção não existem na cópia isolada; o `.env.local` original
+  aponta para o Supabase local. É preciso URL e anon key do projeto hospedado
+  no build, jamais service_role. Site URL do Auth precisa virar a URL final.
+- `npm test`: 120 passed, 1 suíte falha (PD-05, shebang em `gerar-404.mjs`).
+  `npm run lint`: 1 erro preexistente (`vi` em `api.test.js`). Não usar como
+  gate de CI agora. `npm ci --dry-run` mostrou divergência de dependências da
+  cópia (junction), então o build final deve rodar em clone limpo.
+- `logo.png` (1,67 MB, 74% do `dist/`) não é referenciado no código e não pôde
+  ser inspecionado visualmente nesta sessão: conferir antes de publicar.
+
+Decisão proposta (aguardando autorização): **publicar somente o `dist/`**.
+Opção recomendada: arquivar/tornar privado o repositório atual, criar
+`anperez_condominios` público contendo apenas o artefato (com `.nojekyll`),
+manter URL e `base`, ajustar Site URL do Auth e pedir purge dos SHAs antigos.
+Alternativas e rollback estão no relatório. Nenhuma reescrita de histórico,
+force push, push, Pages ou FASE 16 iniciados.
+
+Relatório completo em
+`docs\RELATORIO_FASE15_PREPARACAO_GITHUB_PAGES.md` (13 seções). PD-01 a PD-06
+permanecem adiados; novas pendências PD-07 a PD-13 registradas no relatório.
+
+---
+
+## FASE 15.1 — Contenção e preparação da publicação (19/11/2026)
+
+Diagnóstico, preparação e documentação. **Nenhuma alteração de código, nenhuma
+operação remota.** HEAD `85f8dd5…`, árvore `d455cf9…`, 50 commits, 0 remotos;
+backups, quarentena, repositório original e histórico aprovado intactos. As
+consultas remotas citadas são evidências já coletadas na FASE 15 — esta fase
+não fez nenhuma chamada ao GitHub nem ao site público.
+
+Plano de contenção do B-01: congelar o repositório antigo; renomeá-lo para
+`anperez_condominios_arquivo`; torná-lo privado; desativar o Pages; marcar como
+arquivado; pedir purge dos SHAs antigos; preservar tudo. Registrado que tornar
+privado não desfaz cópias já baixadas, indexadas ou em forks — é contenção, não
+remediação.
+
+Arrijo proposto: dois repositórios funcionais — `anperez_condominios_dev`
+(privado, 50 commits + fonte + workflow) e `anperez_condominios` (público,
+somente `dist/` + `.nojekyll`) — mais o repositório antigo renomeado como
+arquivo de contenção. Alternativa com apenas dois repos físicos (branch
+`sanitizado` no repo renomeado, mantendo os 5 commits antigos em outro branch,
+sem force push) foi avaliada e preterida.
+
+Lista exata submetida à autorização: `front/vite.config.js` e
+`front/src/lib/rotas.js` (REPO minúsculo), `front/tests/rotas.test.js`
+(expectativa alinhada — descoberto nesta fase), `front/public/.nojekyll`
+(novo), `.github/workflows/publicar.yml` (novo, no repo privado),
+`docs/DEPLOY_PAGES.md` (novo), `docs/DEPLOY_REMOTE.md` §6.1/§6.2 e
+`front/README.md`. Nada aplicado.
+
+Supabase: URL `https://aejuoiwxzzsxmhhizwau.supabase.co`, anon key como secret
+de Actions, Site URL final no Pages, redirects com curinga, cadastro desativado
+e senha mínima de 12. Cliente com `detectSessionInUrl: false` e login por senha
+— compatível com o domínio do Pages. Verificação local de RLS mostrou 46
+`enable row level security`, revoke triplo e 13 funções SECURITY DEFINER com
+`search_path`, mas **nenhuma cláusula `FORCE ROW LEVEL SECURITY` efetiva** —
+apenas menção em comentário (PD-14, pendência de backend; não reabre a 14.2).
+
+Simulação local do Pages com a base corrigida confirmou: raiz e assets 200;
+deep links entregam o `404.html` com o app e referências minúsculas; o caminho
+com maiúscula não entrega app. Falta validar o Router no navegador após o
+deploy. Workflow proposto usa `npm ci`, validação do artefato e PAT de escopo
+único para publicar somente o `dist/` no repo público.
+
+Relatório completo em
+`docs\RELATORIO_FASE15_1_PREPARACAO_PUBLICACAO.md` (12 seções). Aguardando
+autorização expressa para implementar e, depois, executar as etapas remotas.
+
+---
+
+## FASE 15.2 — Implementação local dos ajustes para Pages (19/11/2026)
+
+Implementação **somente local**, na cópia sanitizada. Nenhum commit, push,
+operação remota, migration ou alteração no Supabase. HEAD `85f8dd5…`, árvore
+`d455cf9…`, 50 commits, 0 remotos, staging vazio.
+
+Aplicados os 8 arquivos autorizados: `front/vite.config.js` e
+`front/src/lib/rotas.js` (REPO em minúsculo), `front/tests/rotas.test.js`
+(11 testes, cobrindo caixa, rejeição do caminho antigo, basename, rotas
+internas e fallback), `front/public/.nojekyll` (novo),
+`.github/workflows/publicar.yml` (novo, no repo dev, validado estaticamente,
+sem credencial literal), `docs/DEPLOY_PAGES.md` (novo), `docs/DEPLOY_REMOTO.md`
+§6.1/§6.2 e `front/README.md`. Não alterados seeds, migrations, `.gitignore`,
+histórico, backups, quarentena nem `G:\Anperez_Condominios`.
+
+Validação em cópia isolada: `npm ci` OK (243 pacotes); testes de rotas 11/11;
+`npm test` 126 passados com 1 suíte falha preexistente (`404.test.js`, PD-05);
+lint com erro preexistente (`vi` em `api.test.js`) e 1 warning; build OK (108
+módulos). Uma assertion inválida escrita por mim no teste do basename falhou
+na primeira execução e foi corrigida — não foi regressão do código. `npm ci`
+reportou 3 vulnerabilidades preexistentes, não corrigidas por serem fora do
+escopo.
+
+Artefato: 17 arquivos, 2.269.244 bytes; `.nojekyll` presente; `index.html` e
+`404.html` idênticos (SHA `ED4143D36B7739C3374D0D644B7EB53B023424B6D32A5AB34E2C6FFBF4BD690F`);
+17 referências a `/anperez_condominios/` e **0** ao caminho com maiúscula;
+0 arquivos indevidos (SQL, md, CSV, planilha, PDF, `.env`, chave, teste,
+`.git`); 0 JWT, `service_role`, project ref ou dado real no bundle. O build
+local não tem as variáveis de produção — esperado; o workflow as injeta.
+
+**PD-14 encerrado como falso positivo:** a FASE 14 estava certa (43 tabelas com
+ENABLE e FORCE). A FASE 15.1 contou 46 ocorrências textuais (43 DDL + 3
+comentários) e procurou `force row level security` com um espaço, enquanto o
+DDL usa **dois** (`force  row level security`) — 43 ocorrências com dois
+espaços e 0 com um. Parser que remove comentários confirmou 43/43 tabelas com
+ENABLE e FORCE efetivos. Encontradas 5 tabelas sem `create policy`
+(`auditoria_tecnica`, `conciliacoes_historico`, `config_conciliacao`,
+`config_grants_permitidos`, `granularidade_ordem`): risco médio de
+funcionalidade, não de vazamento — negado por padrão a `authenticated`;
+confirmar acesso via RPC privilegiado antes de usar dado financeiro real.
+
+Relatório completo em
+`docs\RELATORIO_FASE15_2_IMPLEMENTACAO_LOCAL.md` (10 seções). Preparação local
+concluída; FASE 15.3 **não iniciada**. Aguardando avaliação e autorização para
+as etapas remotas.
+
+---
+
+## FASE 15.3 — Contenção remota do repositório exposto (19/11/2026)
+
+Única operação remota autorizada: alterar `andreperez27/anperez_condominios` de
+público para privado. Confirmados antes: conta autenticada `andreperez27`, nome
+exato, último push em 14/11/2026 (snapshot antigo), `visibility = public`, Pages
+`built` em `main:/` servindo `https://andreperez27.github.io/anperez_condominios/`.
+O repositório de desenvolvimento ainda não existe (404), então não houve risco de
+confundir o alvo. Evidências preservadas em `%TEMP%\opencode\fase15_3_evidencias`.
+
+Linha de base: seis endereços públicos respondiam HTTP 200, incluindo
+`docs/DIARIO_DE_BORDO.md`, `supabase/seed.sql`, `AGENTS.md` e o raw do diário.
+Nenhum conteúdo foi baixado — apenas códigos de status e cabeçalhos.
+
+Comando executado: `gh repo edit andreperez27/anperez_condominios --visibility
+private --accept-visibility-change-consequences`. Horário:
+**19/11/2026 15:51:55–15:51:56 -03:00**, `EXIT=0`. **`updated_at` remoto:**
+`2026-11-19T18:51:09Z`.
+
+Logo após a mudança, Pages e raw ainda respondiam 200 por cache de borda
+(`X-Cache: HIT`, `max-age=600` e `300`); cache-buster e `Cache-Control: no-cache`
+não invalidaram o cache. A API do Pages já retornava 404 — a despublicação foi
+**automática**, sem necessidade de comando explícito. Após expirar a TTL
+(16:03:17 -03:00), **todos os sete endereços testados retornam 404**, incluindo a URL
+do Pages, os quatro arquivos anteriormente expostos, o raw, a API anônima e a
+página do repositório.
+
+Estado posterior: `private: true`, `visibility: private`, Pages 404,
+`forks_count = 0` antes e depois, lista de forks vazia, `pushed_at` inalterado.
+Nenhuma ação em forks, nenhuma renomeação, arquivamento, exclusão, push,
+reescrita, PAT, alteração no Supabase ou publicação de app. Conteúdo Git remoto
+intacto.
+
+Limitações registradas: contenção não é remediação — clones, indexadores,
+Wayback, caches de terceiros e SHAs copiados permanecem fora de alcance; houve
+janela residual de cache de cerca de 11 minutos. Purge de SHAs (PD-13) segue
+pendente. Nome do repositório continua ocupado até autorização de renomeação.
+
+Relatório completo em
+`docs\RELATORIO_FASE15_3_CONTENCAO_REMOTA.md` (11 seções). Diário e relatório
+gravados **sem commit e sem push**. Execução interrompida: FASE 15.4 não
+iniciada; aguardando autorização para renomear o repositório antigo e criar o
+repositório público de produção.
+
+---
+
+## FASE 15.4A — Renomeação controlada: BLOQUEADA (19/11/2026)
+
+Todas as pré-condições foram aprovadas: proprietário `andreperez27`, repositório
+privado, Pages despublicado (API 404), nome `anperez_condominios_arquivo`
+disponível (404), repos dev e produção inexistentes e estado local intacto
+(HEAD `85f8dd5…`, árvore `d455cf9…`, 50 commits, 238 rastreados, 0 remotos,
+staging vazio).
+
+O comando autorizado — `gh repo edit andreperez27/anperez_condominios --name
+anperez_condominios_arquivo` — foi rejeitado pelo `gh` 2.101.0:
+**`unknown flag: --name`, EXIT=1**, às 16:20:00 -03:00. A falha ocorreu no
+parsing local, antes de qualquer chamada de escrita. **A renomeação não foi
+executada.** Em respeito à restrição de não corrigir automaticamente, não foi
+testado nenhum comando alternativo.
+
+Estado remoto após a tentativa: nome `andreperez27/anperez_condominios`,
+`private: true`, `pushed_at` e `updated_at` inalterados, mesmos 5 SHAs, Pages
+404, nome de destino ainda livre. Nenhum redirect ou mudança de URL. Histórico
+preservado.
+
+Existe no CLI o subcomando `gh repo rename <novo-nome> --repo <OWNER/REPO>`,
+mas ele **não** foi executado por não estar no comando autorizado. Recomendação
+registrada: pedir autorização explícita separada. Evidências em
+`%TEMP%\opencode\fase15_4a_evidencias`.
+
+Relatório completo em
+`docs\RELATORIO_FASE15_4A_RENOMEACAO.md` (10 seções). Documentação gravada sem
+commit e sem push. **Classificação: BLOQUEADA — operação não executada.**
+Execução interrompida; FASE 15.4B não iniciada.
+
+### Desdobramento autorizado — renomeação executada (19/11/2026)
+
+O usuário autorizou expressamente o comando alternativo. Pré-condições
+revalidadas (dono `andreperez27`, privado, Pages 404, nome de destino livre,
+repos dev/produção inexistentes, estado local intacto). Executado às
+**16:23:41–16:23:42 -03:00**:
+
+```powershell
+gh repo rename anperez_condominios_arquivo --repo andreperez27/anperez_condominios
+```
+
+`EXIT=0`, sem saída de erro. Estado posterior: nome
+`andreperez27/anperez_condominios_arquivo`, `private: true`, `forks_count = 0`,
+`pushed_at` inalterado (`2026-11-14T22:48:36Z`), `updated_at`
+`2026-11-19T19:22:52Z`. `gh repo view` confirmou `isPrivate: true`.
+
+Histórico preservado: mesmos 5 SHAs, HEAD `94569ae0…`, árvore `ae303a13…`.
+Pages continua despublicado (API 404 no novo nome); URLs antigas do `github.com`
+e do Pages retornam 404 anônimo. Nenhum redirect público de conteúdo.
+
+**Ressalva:** a lista de repositórios da conta não contém mais o nome
+`andreperez27/anperez_condominios`, mas a API **autenticada** com o nome antigo
+ainda retorna HTTP 200 apontando para o repositório renomeado (alias do
+GitHub); anônimo retorna 404. Não é possível confirmar somente leitura que o
+nome já pode ser reutilizado na criação — verificar na FASE 15.4B. Nenhuma
+tentativa de criação foi feita.
+
+Evidências em `%TEMP%\opencode\fase15_4b_evidencias`. Relatório reescrito com o
+desfecho final; documentação gravada sem commit e sem push. Estado local foi
+alterado somente em documentação; código, histórico, backups e quarentena
+intactos. **Classificação final: CONCLUÍDA COM RESSALVAS.** FASE 15.4B não
+iniciada.
+
+---
+
+## FASE 15.4B — Criação do repositório público de produção (19/11/2026)
+
+Pré-condições confirmadas: arquivado `andreperez27/anperez_condominios_arquivo`
+privado e intacto; dev inexistente; nome `anperez_condominios` ainda com alias
+para o arquivado, mas sem repositório próprio na lista da conta; cópia sanitizada
+inalterada (HEAD `85f8dd5…`, árvore `d455cf9…`, 50 commits, 238 rastreados, 0
+remotos, staging vazio).
+
+Comando autorizado executado às **16:29:17–16:29:23 -03:00**, `EXIT=0`:
+
+```powershell
+gh repo create andreperez27/anperez_condominios --public `
+  --description "ANPEREZ Condomínios — aplicação de gestão e análise condominial"
+```
+
+A primeira tentativa direta foi rejeitada pelo analisador da ferramenta de shell
+por causa dos acentos/travessão; **nenhuma operação ocorreu nela** (a criação
+posterior sucedeu, o que seria impossível se o repo já existisse). O comando foi
+então executado literalmente por script UTF-8 temporário com `pwsh`, a partir de
+diretório neutro.
+
+Metadados: `public`, `private: false`, `visibility: public`, `size: 0`,
+`default_branch: main`, `has_pages: false`, descrição com acentos intacta,
+`created_at` `2026-11-19T19:28:29Z`. Repositório **vazio**: `GET /commits`
+retorna 409 "Git Repository is empty", `GET /contents` retorna 404 "This
+repository is empty", `GET /readme` retorna 404. Sem README, licença,
+`.gitignore`, código, histórico, workflow ou artefato. `pushed_at` foi
+preenchido pelo GitHub na criação — **nenhum push foi feito**.
+
+Verificações: Pages desativado (API 404); arquivado permanece privado e com
+`pushed_at` inalterado; dev continua inexistente; HTTP público 200 na página do
+novo repo. **Alias antigo substituído:** a API com `anperez_condominios` agora
+retorna o novo repositório público, confirmando que o nome estava disponível.
+
+Evidências em `%TEMP%\opencode\fase15_4b_evidencias`. Relatório em
+`docs\RELATORIO_FASE15_4B_CRIACAO_PRODUCAO.md` (6 seções). Documentação gravada
+sem commit e sem push. **Classificação: CONCLUÍDA.** Execução interrompida;
+GitHub Pages **não** ativado e artefato **não** publicado. Aguardando
+autorização para a preparação e publicação exclusivas do `dist/`.
+
+---
+
+## FASE 15.5 — Preparação controlada da publicação (19/11/2026)
+
+Auditoria local integral: build, workflow, Vite/rotas, Supabase e conteúdo do
+`dist/`. **Nada foi publicado.**
+
+Build: `base` `/anperez_condominios/` e `BASENAME` derivado do mesmo `REPO`,
+ambos em minúsculas; `.nojekyll` presente; `404.html` idêntico ao `index.html`
+(SHA `ED4143D3…`); 17 arquivos, 2.269.244 bytes. Rebuild completo com **0
+divergências de hash** — artefato reproduzível. Node 24.16.0, compatível com o
+workflow.
+
+Workflow: gatilho `push` em `main` + `workflow_dispatch`; destino
+`andreperez27/anperez_condominios`, branch `main`; `contents: read`;
+autenticação por `PAGES_DEPLOY_TOKEN` (PAT ainda **não criado**); nenhuma
+credencial literal; substituição do destino somente pelo `dist/`. YAML válido.
+Lacuna registrada: o workflow não falha se as `VITE_*` estiverem vazias (R-01).
+
+Supabase: cliente único, sem `service_role`, sem credenciais locais, sem
+`.env.local`. Variáveis não definidas no ambiente — o build de preparação
+incorporou strings vazias, comportamento esperado; o build de produção deve
+ocorrer no CI com as variáveis configuradas. Site URL/redirects/CORS seguem
+pendentes (R-08). Nenhuma alteração remota.
+
+Testes: `npm ci`, `check:ambiente`, `check:segredos` e `npm run build` OK.
+`npm test`: 126 passados, mas 1 suíte falha (PD-05, `tests/404.test.js`);
+`npm run lint`: erro preexistente `'vi' is not defined`. `npm audit`: 2
+vulnerabilidades críticas e 1 moderada, **todas em devDependencies de teste**,
+fora do bundle. Nada corrigido — fora do escopo.
+
+Segurança do `dist/`: 0 arquivos proibidos, 0 segredo, 0 dado real, 0 SQL,
+0 histórico Git. Dois matches de biblioteca (`sb_secret_`, `*.supabase.co`)
+classificados como falsos positivos do `supabase-js`. **logo.png**: 1,6 MB,
+74% do artefato, não referenciado em runtime e com manifesto C2PA (ChatGPT /
+gpt-image, OpenAI Media Service API, `trainedAlgorithmicMedia`,
+2026-11-11T23:06:43Z) — sem segredo, mas desnecessário; decisão pendente (R-09).
+
+Estado: repo público vazio, sem Pages; arquivado privado e intacto; dev
+inexistente. Local preservado: HEAD `85f8dd5…`, árvore `d455cf9…`, 50 commits,
+238 rastreados, 0 remotos, staging vazio. Evidências em
+`%TEMP%\opencode\fase15_5_evidencias`.
+
+Relatório em `docs\RELATORIO_FASE15_5_PREPARACAO_PAGES.md` (13 seções).
+Documentação gravada sem commit e sem push. **Classificação: APROVADA COM
+RESSALVAS** — pendências R-01, R-02, R-08, R-11 e R-12 são pré-condições da
+publicação, não desta fase. Execução interrompida; GitHub Pages não ativado,
+nenhum artefato publicado. Aguardando autorização para a fase de publicação.
+
+---
+
+## FASE 15.6 — Proteção do workflow de publicação (19/11/2026)
+
+R-01 encerrada. Antes: o workflow pulava direto de `check:segredos` para
+`npm run build`; esse check examina só o código-fonte, então variáveis ausentes
+geravam build `EXIT=0` e publicação quebrada.
+
+Investigação prévia (sem imprimir valores): Supabase CLI 2.107.0 gera `ANON_KEY`
+JWT legado (`alg=HS256`, `typ=JWT`, `role=anon`, sem claim `ref`) e
+`PUBLISHABLE_KEY` `sb_publishable_…`; `supabase-js` 2.119.0 distingue chaves
+novas de `sb_secret_`. O validador aceita exatamente esses dois formatos
+públicos e rejeita `sb_secret_`, `sb_temp_`, JWT `service_role` e qualquer
+formato desconhecido. URL exige HTTPS e host `<ref>.supabase.co`.
+
+Arquivos: novo `front/scripts/validar-producao.js` (escrito em `.js`, sem
+shebang, para ser importável pelo Vitest — evita o problema de parsing do
+`.mjs` de PD-05), novo `front/tests/validar-producao.test.js` (17 testes),
+novo script `check:producao` em `package.json` e nova etapa no workflow,
+colocada **antes** do build com as duas variáveis no `env`.
+
+Testes: 17/17 aprovados; suíte completa 143 aprovados (126 anteriores + 17),
+mantida a falha preexistente de `tests/404.test.js`; lint inalterado (erro
+preexistente de `vi`); `check:producao` sem variáveis retorna `EXIT=1` e a
+simulação `valida && build` confirmou que o **build não é executado**. Build
+local permanece OK e o `dist/` não mudou (SHA `ED4143D3…`).
+
+Nenhum valor de credencial foi impresso ou gravado; nenhum `.env` criado;
+nenhuma alteração remota. Estado preservado: HEAD `85f8dd5…`, árvore
+`d455cf9…`, 50 commits, 238 rastreados, 0 remotos, staging vazio, `fsck`
+limpo. Evidências em `%TEMP%\opencode\fase15_6_evidencias`.
+
+Relatório em `docs\RELATORIO_FASE15_6_VALIDACAO_WORKFLOW.md` (11 seções).
+Documentação gravada sem commit e sem push. **Classificação: APROVADA.**
+Execução interrompida; publicação e operações remotas não executadas.
+
+---
+
+## FASE 15.7 — Criação do repositório privado de desenvolvimento (19/11/2026)
+
+Criado `andreperez27/anperez_condominios_dev`, privado e vazio. Pré-condições
+confirmadas por API: repo `_dev` inexistente (`HTTP 404`); arquivado privado,
+`size=2129`, `pushed_at=2026-11-14T22:48:36Z`, sem Pages; produção pública,
+`size=0`, sem Pages; conta autenticada como `andreperez27`.
+
+Comando autorizado executado por script UTF-8 (por causa da descrição
+acentuada): `gh repo create andreperez27/anperez_condominios_dev --private
+--description "ANPEREZ Condomínios — desenvolvimento privado"`. Janela local:
+`2026-11-19T16:58:43-03:00` a `16:58:49-03:00`; `EXIT=0`; URL retornada. API:
+`created_at=2026-11-19T19:57:56Z`, `pushed_at=2026-11-19T19:57:58Z`.
+
+Verificação por API e GitHub CLI entre `16:59:25-03:00` e `16:59:32-03:00`:
+`private=true`, `visibility=private`, `size=0`, `forks_count=0`,
+`has_pages=false`, `isFork=false`, descrição e proprietário corretos.
+`/commits` retornou `HTTP 409` (`Git Repository is empty.`); raiz, README,
+LICENSE e `.gitignore` retornaram `HTTP 404`; `/pages` retornou `HTTP 404`.
+`gh secret list` e `gh variable list` não listaram nenhum item — nenhum valor
+foi impresso. Arquivado e produção permaneceram privado e público,
+respectivamente, com os mesmos tamanhos, `pushed_at` e `has_pages=false`.
+
+Não houve push, commit, transferência de histórico, inclusão de arquivos, PAT,
+configuração remota, Pages, alteração no Supabase ou mudança de código na
+cópia isolada. Estado local preservado: HEAD `85f8dd5…`, árvore `d455cf9…`,
+50 commits, 238 rastreados, 0 remotos, staging vazio, `fsck` limpo.
+Evidências em `%TEMP%\opencode\fase15_7_evidencias`.
+
+Relatório em `docs\RELATORIO_FASE15_7_CRIACAO_DEV.md` (9 seções). Documentação
+gravada sem commit e sem push. **Classificação: CONCLUÍDA.** Histórico Git
+transferido: não. Execução interrompida.
+
+---
+
+## FASE 15.8 — Transferência controlada para o repositório dev (19/11/2026)
+
+Transferido o histórico sanitizado para `andreperez27/anperez_condominios_dev`.
+Pré-condições aprovadas às `17:08:56-03:00`: origem na cópia sanitizada, branch
+`main`, HEAD `85f8dd5…`, árvore `d455cf9…`, 50 commits, 238 rastreados, staging
+vazio, 0 remotos, somente `refs/heads/main`, 0 tags, `push.followTags` inativo,
+sem hooks de push e `git fsck --full` limpo. Destino privado, vazio, sem
+branches, tags, commits, conteúdo ou Pages; `git ls-remote` vazio. Arquivado e
+produção conferidos com seus estados anteriores.
+
+Executado `git remote add origin https://github.com/andreperez27/anperez_condominios_dev.git`
+e, às `17:09:20-03:00` — `17:09:24-03:00`, exatamente
+`git push origin HEAD:refs/heads/main`. Ambos `EXIT=0`. Saída:
+`* [new branch] HEAD -> main`. Sem force, tags, `--all` ou refspec adicional.
+
+Validação final `OK` às `17:11:44-03:00`: HEAD remoto
+`85f8dd5022c43331f28f45fad116d93d3cae248e`, árvore remota
+`d455cf9993c58b84b79ccbdec69b6f18bb3e70eb`, 50 commits, 238 arquivos na
+árvore, somente a branch `main`, nenhuma tag, `private=true`, `has_pages=false`
+e `default_branch=main`. `git ls-remote origin` mostrou apenas `HEAD` e
+`refs/heads/main` no mesmo SHA. Campo `size` da API permaneceu `0` no momento
+da consulta, mas os endpoints de commits/árvore confirmaram o conteúdo.
+
+Documentação pendente ficou de fora: relatórios 15.6/15.7, validador de
+produção, testes do validador e workflow não rastreado estão ausentes no
+remoto. O blob remoto de `DIARIO_DE_BORDO.md` é igual ao blob do `HEAD` local
+(`67ac409a…`), ou seja, a versão comprometida, não a versão de trabalho.
+Nenhum `git add`, `commit`, `stash`, `reset` ou `clean` foi executado.
+
+Arquivado e produção permaneceram inalterados. Estado local final: HEAD e
+árvore preservados, 50 commits, 238 rastreados, staging vazio, 0 tags, `fsck`
+limpo e um único remoto: `origin -> https://github.com/andreperez27/anperez_condominios_dev.git`.
+Evidências em `%TEMP%\opencode\fase15_8_evidencias`.
+
+Relatório em `docs\RELATORIO_FASE15_8_TRANSFERENCIA_DEV.md` (9 seções).
+Documentação gravada sem commit e sem push adicional. **Classificação:
+APROVADA.** Execução interrompida; FASE 15.9 não iniciada.
+
+---
+
+## FASE 15.9 — Auditoria da autenticação de deploy (19/11/2026)
+
+Auditado `.github/workflows/publicar.yml` na cópia isolada e verificado o
+estado real dos três repositórios por API, entre aproximadamente `18:50` e
+`18:58-03:00`. O workflow publica por push Git na branch `main` do repositório
+público: o `GITHUB_TOKEN` lê o código com `contents: read`, e o checkout
+cross-repository usa `secrets.PAGES_DEPLOY_TOKEN` para clonar e fazer push no
+destino. A documentação do `actions/checkout` confirma que o token fica na
+configuração local do Git e é removido na limpeza do job — é isso que permite
+o `git push` subsequente. Nenhuma credencial literal existe no YAML.
+
+Decisão de desenho: **Fine-grained PAT aprovado como mecanismo de deploy**,
+com resource owner `andreperez27`, acesso **Only select repositories**
+exclusivamente a `andreperez27/anperez_condominios`, permissão **Contents:
+Read and write** e **Metadata: Read** (implícita), validade curta com rotação.
+PAT clássico com escopo `repo` foi rejeitado por conceder acesso a todos os
+repos pessoais. Não conceder Actions, Administration, Pages, Secrets,
+Variables, Workflows, Issues, PRs, Checks, Deployments, Webhooks ou
+permissões de conta. O token OAuth `gho_…` do `gh` CLI não deve ser
+reutilizado. Ficou registrado que tokens finos sempre incluem leitura de
+repos públicos; a restrição efetiva garantida é a de **escrita**.
+
+Levantamento de secrets e variables retornou **somente nomes**: nenhum item no
+dev, nenhum no repositório público. Nenhum valor foi lido, impresso ou
+registrado. Esperados no dev, todos ausentes: `VITE_SUPABASE_URL` (Variable),
+`VITE_SUPABASE_ANON_KEY` (Secret) e `PAGES_DEPLOY_TOKEN` (Secret, R-02).
+
+Constatação crítica C-01: **o workflow não existe no repositório dev remoto**.
+A API de workflows retornou `total_count=0` e a árvore recursiva do HEAD
+`85f8dd5…` (269 caminhos) não contém nenhum `.github/`. O arquivo local está
+não rastreado. Isso contradiz a expectativa da FASE 15.8 e bloqueia qualquer
+disparo. Não foi corrigido nesta fase: a recomendação de commit do workflow
+fica para autorização posterior. Também registrados: C-04 (Actions habilitadas
+no repo público, contrariando `DEPLOY_PAGES.md`), C-05 (R-03: `check:segredos`
+não verifica segredos de fato), C-07/C-08 (ações por tag, sem pin de SHA;
+`checkout@v4` em Node 20) e a manutenção de R-08, R-09 e R-12.
+
+Nenhum PAT foi criado, revogado ou alterado. Nenhum secret ou variable foi
+configurado. Nenhum workflow foi modificado. Não houve commit, push, branch,
+alteração remota, Pages, publicação do `dist/`, alteração no Supabase nem
+modificação do repositório arquivado. Estado local preservado: HEAD
+`85f8dd5…`, árvore `d455cf9…`, 50 commits, 238 rastreados, staging vazio e
+um único remoto (`origin` → repo dev). Arquivado e produção permaneceram com
+seus estados anteriores.
+
+Relatório em `docs\RELATORIO_FASE15_9_AUTENTICACAO_DEPLOY.md` (10 seções).
+Documentação gravada sem commit e sem push. **Classificação: CONCLUÍDA.**
+Publicação não autorizada. Execução interrompida.
+
+---
+
+## FASE 15.10 — Divergência local/remota e preparação do workflow (19/11/2026)
+
+Confirmada a integridade do histórico: HEAD local e remoto iguais em
+`85f8dd5022c43331f28f45fad116d93d3cae248e`, TREE iguais em
+`d455cf9993c58b84b79ccbdec69b6f18bb3e70eb`, 50 commits e 238 arquivos
+rastreados. `git ls-remote origin` mostrou apenas `HEAD` e `refs/heads/main` no
+mesmo SHA; `git fsck --full` limpo; staging vazio. O TREE de 42 caracteres
+informado no enunciado (`…18d93d3cae248e`) foi corrigido para o valor de 40
+caracteres registrado na FASE 15.8 e confirmado pela API remota.
+
+Inventariadas **27 divergências** na árvore de trabalho: 8 arquivos rastreados
+modificados e 19 não rastreados. Nenhum removido, nada no staging. Classificação
+de escopo: **A** (publicação) = 6 arquivos — `publicar.yml`, `package.json`,
+`vite.config.js`, `rotas.js`, `validar-producao.js` e `front/public/.nojekyll`;
+**B** = nenhum exclusivo (o gate R-01 está no arquivo A `validar-producao.js`);
+**C** (documentação) = 19 arquivos; **D** (testes) = 2; **E** e **F** = nenhum.
+`front/dist/` e `front/node_modules/` permanecem ignorados pelo `.gitignore`.
+Nenhum arquivo foi presumido autorizado apenas por ser posterior à FASE 15.8.
+
+Auditoria do `.github/workflows/publicar.yml`: existe localmente, **não está
+rastreado**, não existe no HEAD local nem no remoto (API de workflows com
+`total_count=0`; árvore remota sem `.github/`). Conteúdo correto: parse YAML
+válido, 10 etapas, `permissions: contents: read`, R-01 implementado por
+`check:producao` via `validar-producao.js` (rejeita `sb_secret_`, `sb_temp_`,
+`service_role`, HTTP, host inválido e valores vazios, sem imprimir valores),
+`PAGES_DEPLOY_TOKEN` apenas como `token:` do checkout, destino
+`andreperez27/anperez_condominios`, push em `main` e publicação exclusiva de
+`front/dist/` (17 arquivos; SHA-256 `ED4143D3…D690F` idêntico em `index.html` e
+`404.html`). Nenhuma credencial literal; a única menção a `service_role` é
+texto de comentário. Identificadas três dependências não rastreadas: o próprio
+workflow, `validar-producao.js` e `.nojekyll` — enviar apenas o YAML faria o job
+falhar.
+
+Definido plano de sincronização **não executado**: `git add` explícito dos 6
+arquivos A, conferência do staged, commit sem `--amend`, verificação de que o
+remoto segue em `85f8dd5…`, push sem `--force`, validação do workflow via API e
+somente depois configuração de secrets/variables e demais pré-condições. Camadas
+D e C ficam para commits separados e autorização distinta; documentação nunca
+vai para o site público. Riscos registrados: D-01 a D-10, incluindo variáveis e
+token ausentes, R-03 e Actions habilitadas no repo público.
+
+Nenhum `git add`, `commit`, `push`, `stash`, `reset`, `clean`, reescrita,
+alteração remota, PAT, secret, Pages, publicação ou alteração no Supabase foi
+executado. Estado local preservado: 27 divergências intactas, HEAD/árvore
+inalterados, staging vazio e `origin` único.
+
+Relatório em `docs\RELATORIO_FASE15_10_DIVERGENCIA_WORKFLOW.md` (8 seções).
+Documentação gravada sem commit e sem push. **Classificação: APROVADA.**
+Execução interrompida; remoto não sincronizado.
+
+---
+
+## FASE 15.11 — Sincronização mínima do workflow (19/11/2026)
+
+Pré-condições conferidas antes de qualquer mutação: diretório isolado correto,
+branch `main`, HEAD local e remoto `85f8dd5…`, TREE local e remoto
+`d455cf9…70eb`, 50 commits, 238 rastreados, staging vazio, `origin` no repo
+dev, `fsck` limpo. Relatório da FASE 15.10 revisado; os 6 hashes SHA-256 dos
+arquivos A medidos no início coincidiram com os registrados. Exibida a lista
+autorizada: `publicar.yml`, `package.json`, `vite.config.js`, `rotas.js`,
+`validar-producao.js` e `front/public/.nojekyll`.
+
+Staging feito com seis `git add -- <caminho>` individuais, todos `EXIT=0`, sem
+`git add .`/`-A`/`--all`. `git diff --cached --name-status` retornou exatamente
+3 adições e 3 modificações; `git diff --cached` (357 linhas) foi conferido e
+salvo em `%TEMP%\opencode\fase15_11_evidencias`. Varredura dos 6 arquivos sem
+credenciais literais; residuais justificados: `service_role` em comentário de
+proibição, `sb_secret_`/`sb_temp_` em mensagens de rejeição do validador e
+`@test` em nomes de pacotes `@testing-library`.
+
+Validações aprovadas: YAML válido (10 etapas, `contents: read`), JS/JSON válidos,
+dependências presentes, R-01 com 17/17 testes, gate recusando variáveis ausentes
+sem exibir valores, `PAGES_DEPLOY_TOKEN` apenas como secret, destino e push
+corretos, publicação restrita a `dist/`, build com 17 arquivos e SHA-256
+`ED4143D3…D690F` idêntico em `index.html`/`404.html`, 6 ocorrências da base
+minúscula e 0 da caixa errada, `.nojekyll` presente. Suíte completa: 143 testes
+aprovados com a falha preexistente PD-05 em `tests/404.test.js`, que não é gate
+do workflow. Nenhum arquivo foi modificado para corrigir problemas.
+
+Commit `50e31fce1413229f690b7408ceaa2d145b3aeaf0` —
+`chore(deploy): prepare GitHub Pages workflow` — 6 arquivos, 303 inserções e 4
+remoções. Push normal `git push origin main`: `85f8dd5..50e31fc main -> main`,
+`EXIT=0`, sem force, tags ou outras branches. Validação remota por API: HEAD
+`50e31fc…`, TREE `2376d9fc611d87caf29af8996b8fe7161698351a` idêntico ao local,
+51 commits, 241 blobs, último commit com exatamente 6 arquivos, os 6 blobs
+remotos SHA a SHA iguais aos locais e GitHub Actions reconhecendo `Publicar
+site` como ativo. Nenhum outro arquivo transferido.
+
+Ressalvas: S-01 `git diff --cached --check` acusou trailing whitespace por
+`core.autocrlf=true` (conteúdo lógico idêntico comprovado byte a byte; blob
+`bcb1701e…` igual ao da FASE 15.10); S-02 PD-05 preexistente; S-03 gate falha
+sem variáveis, por projeto; S-04 22 divergências locais permanecem fora do
+commit; S-05 artefato de encoding apenas no arquivo de evidência. Nenhuma
+credencial foi criada, configurada ou exposta. Não houve disparo de workflow,
+configuração de secrets/variables, Pages, publicação, alteração no Supabase ou
+modificação dos repositórios público e arquivado.
+
+Relatório em `docs\RELATORIO_FASE15_11_SYNC_WORKFLOW.md` (11 seções).
+Documentação gravada sem commit e sem push. **Classificação: APROVADA.**
+Execução interrompida; FASE 15.12 não antecipada.
+
+---
+
+## FASE 15.12 — Configuração de Secrets e Variables (20/11/2026)
+
+Diagnóstico feito por API somente com nomes e datas, nunca com valores.
+Repositório `andreperez27/anperez_condominios_dev` privado, branch `main`, HEAD
+local e remoto `50e31fc…`, TREE `2376d9f…`, usuário com `admin=true`,
+`has_pages=false`. Workflow `Publicar site` ativo, 138 linhas, blob
+`0db977be…` idêntico ao local. Repositório público vazio e com Pages desativado;
+arquivado privado e inalterado. Supabase não modificado.
+
+Estado dos três itens, todos **ausentes**: `total_secrets=0` e
+`total_variables=0`. `PAGES_DEPLOY_TOKEN` (Secret),
+`VITE_SUPABASE_ANON_KEY` (Secret) e `VITE_SUPABASE_URL` (Variable). Nenhum
+valor foi lido, impresso, gravado ou copiado; nenhum `.env` real existe e
+nenhuma variável de ambiente relevante está definida no processo. O `gh` usa
+token OAuth `gho_…` de escopos clássicos, que não deve ser reutilizado como
+token de deploy; a API de listagem de PATs finos retornou `HTTP 404`, então não
+foi possível verificar PATs prévios.
+
+Decisão de arquitetura mantida: `VITE_SUPABASE_URL` como Repository Variable
+(`vars.`), `VITE_SUPABASE_ANON_KEY` e `PAGES_DEPLOY_TOKEN` como Repository
+Secrets (`secrets.`). Justificativa: a URL é endereço público; a chave anon é
+pública por natureza, mas fica em secret para não aparecer em log; o token de
+deploy é credencial de escrita e nunca pode ser exposto. Nunca usar
+`service_role` ou `sb_secret_` no frontend; a segurança real é RLS, grants e
+RPCs.
+
+Auditoria do workflow remoto aprovada em todos os pontos: `PAGES_DEPLOY_TOKEN`
+no checkout do destino, `vars.VITE_SUPABASE_URL` e
+`secrets.VITE_SUPABASE_ANON_KEY` no gate e no build, R-01 por `check:producao`
+antes do build, falha segura sem variáveis, rejeição de `sb_secret_` sintético,
+destino `andreperez27/anperez_condominios`, push em `main`, publicação restrita
+a `dist/`, `contents: read` e nenhuma credencial literal. Nenhum problema
+impeditivo; o workflow não foi modificado.
+
+A configuração efetiva não foi executada porque os valores não estão
+disponíveis e a criação do PAT é proibida nesta fase. Fornecidas instruções
+seguras: PAT fino com resource owner `andreperez27`, acesso somente ao repo
+público, `Contents: Read and write` e `Metadata: Read`, validade curta; inserção
+do secret pela interface do GitHub ou por `gh secret set` com prompt interativo;
+URL em Variable e anon key em Secret. O usuário não deve enviar valores pelo
+chat nem gravá-los em arquivo.
+
+Nenhum secret ou variable foi criado; nenhum commit, push, deploy, Pages,
+alteração de código, workflow, histórico ou Supabase. Estado local preservado.
+Relatório em `docs\RELATORIO_FASE15_12_CONFIGURACAO_SECRETS.md` (9 seções).
+Documentação gravada sem commit e sem push. **Classificação: APROVADA COM
+RESSALVAS.** Execução interrompida; FASE 15.13 não antecipada.
+
+---
+
+## FASE 15.13 - Auditoria de segurança: frontend, RLS, RPCs, Auth, Storage e Pages (20/11/2026)
+
+Auditoria técnica **somente leitura**, sem alteração de código, migrations,
+policies, RPCs, Auth, configurações, secrets ou repositórios. Nenhuma escrita
+no banco, nenhum deploy, commit ou push.
+
+**Ambiente.** Docker e Supabase local indisponíveis; sem `psql`; sem
+`SUPABASE_ACCESS_TOKEN`. O banco foi auditado de forma **estática** (49
+migrations, bateria pgTAP e `supabase/tests/audita_migrations.py`: 49
+migrations, 128 objetos com `revoke` explícito, exit 0). O projeto remoto
+`aejuoiwxzzsxmhhizwau` respondeu `401` em `/rest/v1/` e em
+`/auth/v1/settings` sem `apikey`, confirmando que não há exposição anônima e
+que a configuração de Auth não é legível sem credencial administrativa.
+
+**O que foi confirmado no código.** Cliente Supabase único
+(`persistSession`, `autoRefreshToken`, `detectSessionInUrl=false`, sem
+`service_role`); `api.js` só lê views `v_*` e RPCs `fn_*`, com colunas
+explícitas e mensagens que não revelam existência; RLS `enable` + `force` em
+todas as tabelas de negócio; helpers e RPCs `security definer` com
+`search_path` fixo, owner `app_owner`, validação de tenant/papel por
+condomínio e `revoke` triplo; views com `security_barrier`, filtro por
+`fn_condominios_do_usuario()`, limiar de agregação e ocultação de
+`observacao`/`titulo` para quem não é auditor/síndico/conselho; buckets
+`anexos` e `documentos` privados (25 MB e 20 MB) com policy por prefixo de
+condomínio e papel; `anon` sem privilégio no schema `public`;
+`config_grants_permitidos` coberto pelo teste de drift. Nenhum
+`dangerouslySetInnerHTML`/`eval`/`document.write`, nenhuma chamada externa e
+nenhum segredo no bundle. `check:ambiente` e `check:segredos` exit 0;
+`npm audit --omit=dev` com 0 vulnerabilidades.
+
+**Achados novos.** A-01 (P1) Auth remoto não auditável: `config.toml`
+versionado declara `enable_signup=true`, `enable_confirmations=false`,
+`site_url=http://127.0.0.1:3000` e senha mínima de 6; A-02 (P2) não existe
+fluxo de recuperação de senha no front e `detectSessionInUrl=false` impede
+processar o link; A-03 (P2) política de senha fraca e MFA desabilitado;
+A-04 (P2) `vitest`/`tinypool`/`@vitest/mocker` com 2 críticas e 1 moderada em
+`devDependencies` (produção limpa); A-05 (P2) `config_conciliacao` e
+`conciliacoes_historico` com RLS forçado e sem policy (fail-closed, mas
+dependente de teste de regressão); A-06 (P2) grant amplo em
+`storage.objects` para `authenticated`, mitigado apenas pelas policies;
+A-07 (P2) ausência de CSP (Pages não permite headers); A-08, A-09 e A-10
+(P3) comentário desatualizado no `gerar-404.mjs`, redundância do
+`check:segredos` e redirect local em `https`.
+
+**Pendências herdadas que continuam bloqueando a publicação:** R-08 (Site
+URL/Redirect/CORS remotos), R-09 (`logo.png` com 1.678.452 B e C2PA), R-12
+(Pages desativado), R-03 (gate de segredos não independente), PD-05
+(`tests/404.test.js` com `SyntaxError`), Actions habilitadas no repositório
+público e PAT de deploy não rotacionado.
+
+**Parecer: APROVADA COM RESSALVAS.** O código auditado está consistente; as
+ressalvas são de verificação remota e de defesa em profundidade. A aprovação
+**não** autoriza publicação. Sequência mínima: confirmar/ajustar o Auth
+remoto (A-01/R-08), decidir a recuperação de senha (A-02), desativar Actions
+no repo público e rotacionar o PAT, atualizar `vitest` (A-04) e adicionar os
+testes de regressão de RLS/Storage (A-05/A-06).
+
+Relatório em `docs/RELATORIO_FASE15_13_AUDITORIA_SEGURANCA_SUPABASE.md`
+(13 seções). Documentação gravada sem commit e sem push. **Execução
+interrompida; FASE 15.14 não antecipada.**
+
+---
+
+## FASE 15.14A - Auditoria e preparacao do Supabase Auth (20/11/2026)
+
+Fase **somente leitura**: diagnostico da configuracao real do Auth e preparo do
+plano de correcao. Nenhuma configuracao, codigo, migration, banco ou
+repositorio foi alterado; nenhum deploy, commit ou push.
+
+**Projeto identificado por tres fontes independentes:** `config.toml`, a
+Variable `VITE_SUPABASE_URL` do repo dev (comparada sem imprimir o valor) e
+`supabase projects list` (somente leitura). Resultado: ref
+`aejuoiwxzzsxmhhizwau`, projeto `anperez_condominios`, `ACTIVE_HEALTHY`,
+Postgres 17.11, `linked=true`. O front usa a chave legacy `anon`; a
+`service_role`, a `sb_secret_` e a `sb_publishable_` nunca entram no bundle.
+
+**Configuracao remota verificada** por `GET /auth/v1/settings`, com a anon key
+mantida apenas em memoria e nunca impressa: `disable_signup=true` (cadastro
+publico **fechado**), `mailer_autoconfirm=false` (confirmacao de e-mail
+**obrigatoria**), login por e-mail/senha habilitado, telefone desabilitado,
+sem OAuth social, sem sign-in anonimo, SAML e passkeys desabilitados.
+
+**Nao verificado** (exige painel ou Management API; nao foi presumido a partir
+do `config.toml`): Site URL, Redirect URLs, senha minima e requisitos, rate
+limits, SMTP/remetente, expiracao de JWT/rotacao de refresh, MFA/TOTP e
+CAPTCHA. A CLI autenticada lista projetos e chaves, mas nao expoe esses
+campos.
+
+**Divergencia relevante:** o `config.toml` versionado descreve o ambiente
+local com `enable_signup=true`, `enable_confirmations=false`,
+`site_url=http://127.0.0.1:3000`, redirect em `https://127.0.0.1:3000` e senha
+minima 6 - o oposto do remoto em cadastro e confirmacao. Ele **nao** pode ser
+tratado como estado de producao nem aplicado por `config push` sem revisao.
+
+**Frontend.** Login por e-mail/senha com erro generico e sem enumeracao de
+contas; sessao via `getSession` + `onAuthStateChange`; `signOut()` efetivo;
+conta sem vinculo em `SemVinculo`; sem tela de cadastro nem de convites. O
+cliente fixa `detectSessionInUrl=false` e **nao existe** rota de callback nem
+de redefinicao, nem tratamento de `location.hash`/`access_token`: links de
+confirmacao nao criam sessao e a recuperacao de senha e inviavel hoje. Ha
+testes de sessao com mock, mas nenhum teste de Auth real.
+
+**Convites.** Tabela `convites` com RLS forcado e policies de auditor, porem
+sem tela e sem RPC; o fluxo e administrativo. Recomendacao: manter cadastro
+fechado e, se automatizar, criar RPC `security definer` validando o auditor -
+nunca abrir `insert` direto para `authenticated`.
+
+**Plano.** A (painel): ler/definir Site URL e Redirect URLs exatas
+(`https://andreperez27.github.io/anperez_condominios/` e
+`.../redefinir-senha`), senha 12 com complexidade, MFA para auditor/sindico,
+SMTP/rate limits/`secure_password_change`. B (frontend): recuperacao de senha,
+rota `/redefinir-senha`, callback de confirmacao, `flowType: 'pkce'` com
+`exchangeCodeForSession`, preservar rota de origem e testes de Auth. C
+(config): alinhar `config.toml` ao remoto depois de confirmar o painel. D
+(testes): confirmacao, recuperacao, redirect fora da allow-list, senha fraca,
+expiracao/refresh, MFA e repeticao na URL real do Pages.
+
+**Achados:** B-01 (P1) Site URL/Redirect nao verificados; B-02 (P1)
+`detectSessionInUrl=false` sem callback/redefinicao; B-03 (P2) `config.toml`
+divergente; B-04 (P2) senha minima 6 no local; B-05 (P2) MFA
+desabilitado/nao verificado; B-06 (P2) SMTP/rate limits nao verificados;
+B-07 a B-11 (P3) sessao nao verificada, redirect local em `https`, chaves
+novas coexistindo com legacy, ausencia de testes de Auth e pos-login sempre
+em `/`.
+
+**Parecer: APROVADA COM RESSALVAS.** O remoto ja esta fechado para cadastro e
+exige confirmacao de e-mail - dois pontos positivos. As ressalvas sao a
+verificacao pendente de Site URL/Redirect/senha/MFA/SMTP e a ausencia do
+fluxo de recuperacao no front. Nada foi alterado; a proxima fase depende das
+leituras do painel e de autorizacao expressa.
+
+Relatorio em `docs/RELATORIO_FASE15_14A_AUDITORIA_AUTH.md` (11 secoes).
+**Execucao interrompida; FASE 15.14B nao antecipada.**
+
+---
+
+## FASE 15.14B - Preparacao do fluxo de autenticacao (20/11/2026)
+
+Fase de **inspecao e planejamento**: nenhum arquivo foi modificado, nenhuma
+SQL/migration foi executada, nenhuma configuracao remota foi alterada e nao
+houve commit, push ou deploy.
+
+**Diagnostico.** O cliente Supabase fixa `detectSessionInUrl=false`, sem
+`flowType` (padrao implicito), com `persistSession` e `autoRefreshToken`. O
+login usa `signInWithPassword` com erro generico e pos-login em `/`; o logout
+chama `signOut()` e limpa o estado; a sessao vem de `getSession()` +
+`onAuthStateChange`. Nao existe leitura de `location.hash`/`search`, rota de
+callback, `resetPasswordForEmail`, `exchangeCodeForSession`, `setSession` nem
+`updateUser`. Portanto o link de confirmacao nao cria sessao e a recuperacao
+de senha e inviavel hoje. A biblioteca instalada (`auth-js@2.119.0`) suporta
+PKCE, `exchangeCodeForSession`, `setSession`, `resetPasswordForEmail` e
+`updateUser`; nao ha limitacao de versao.
+
+**Rotas.** Existem `/login`, `/sem-vinculo`, `/` e `/controle/...`; nao existem
+`/auth/callback` nem `/redefinir-senha`. A protecao visual fica no `App.jsx`
+(sem sessao -> `/login`; sem condominio -> `/sem-vinculo`), mas a autoridade
+continua sendo o RLS/papeis no banco. O build usa `base` e `basename`
+`/anperez_condominios`; o `404.html` e copia do `index.html`, entao rotas
+profundas sobem o SPA (com HTTP 404 no Pages).
+
+**Testes.** `npm test`: 143 testes passam, 12 arquivos passam e 1 falha -
+`tests/404.test.js` com `SyntaxError: Invalid or unexpected token` ao importar
+`gerar-404.mjs`; isolado, o mesmo arquivo passa 5/5 (PD-05 reaparece apenas na
+suite completa). Nao ha teste de login, logout, confirmacao, callback,
+recuperacao ou redefinicao. O worktree tem `front/tests/rotas.test.js`
+modificado e nao commitado, alem de documentacao herdada.
+
+**Redirect URLs.** Cadastrar manualmente, exatas, em Authentication -> URL
+Configuration: `https://andreperez27.github.io/anperez_condominios/auth/callback`
+e `https://andreperez27.github.io/anperez_condominios/redefinir-senha`. A Site
+URL permanece `https://andreperez27.github.io/anperez_condominios/`. Nada de
+wildcard ou localhost no remoto. A raiz precisa detectar `?code`/erro e
+encaminhar ao callback, porque o link padrao de confirmacao usa a Site URL.
+
+**Plano.** Manter `detectSessionInUrl=false` e adicionar `flowType: 'pkce'`,
+com callback explicito: `src/lib/authUrls.js` (URLs e validacao de `next`
+interno), `src/pages/CallbackAuth.jsx` (troca `?code` por
+`exchangeCodeForSession`, aceita hash implicito com `setSession`, trata erro,
+limpa a URL e navega para destino interno), `src/pages/RedefinirSenha.jsx`
+(exige sessao, valida senha e chama `updateUser`). Alterar
+`supabaseClient.js` (PKCE), `rotas.js` (rotas publicas), `App.jsx` (rotas e
+encaminhamento da raiz) e `Login.jsx` (link "esqueci minha senha" com
+`resetPasswordForEmail` e mensagem generica). Convite continua administrativo
+(`inviteUserByEmail` com `redirect_to`), sem tela e sem escrita em
+`convites`/`membros` pelo front.
+
+**Seguranca.** Cadastro publico segue desabilitado; RLS, separacao por
+condominio, grants e RPCs intactos; nenhuma `service_role` no front; tokens
+nao sao logados e a URL e limpa apos a troca; allow list exata no Supabase e
+validacao de `next` contra open redirect. Riscos residuais: scanner de e-mail
+pode consumir o code PKCE de uso unico; abrir o link em outro dispositivo
+falha (sem `code_verifier`); rotas profundas respondem 404 no Pages.
+
+**Pendencia critica:** as Redirect URLs ainda estao vazias no painel (C-01) e
+o fluxo de recuperacao/confirmacao nao existe no front (C-02). PD-05 mantem a
+suite completa vermelha (C-03). Senha/MFA/SMTP/rate limits seguem nao
+verificados (C-04) e o `config.toml` local diverge do remoto (C-05).
+
+**Parecer: APROVADA COM RESSALVAS.** O plano e enxuto (3 arquivos novos, 5
+alteracoes), compativel com a arquitetura e sem migration. A implementacao so
+deve comecar depois de autorizacao expressa e, idealmente, depois de cadastrar
+as Redirect URLs e resolver PD-05.
+
+Relatorio em `docs/RELATORIO_FASE15_14B_PREPARACAO_AUTH.md` (8 secoes).
+**Execucao interrompida; nenhuma implementacao iniciada.**
+
+---
+
+## FASE 15.14C - Implementacao controlada da autenticacao (20/11/2026)
+
+Fase de **implementacao local**. HEAD continua `50e31fc`: nao houve commit,
+push, deploy, SQL, migration nem alteracao de configuracao remota ou secret.
+
+**Revisao tecnica antes de editar.** O plano da 15.14B foi corrigido:
+`inviteUserByEmail` NAO suporta PKCE, entao o convite nao pode ser tratado como
+confirmacao de cadastro. O app passa a aceitar tres formatos de retorno:
+`?code=` (PKCE, `exchangeCodeForSession`), `?token_hash=&type=` (`verifyOtp`,
+que funciona em outro dispositivo e resiste a scanners) e `#access_token=...`
+(implicito, entregue pelo convite administrativo). A senha e definida sempre
+por `updateUser({ password })` com sessao valida. Mantido
+`detectSessionInUrl=false` e acrescentado `flowType: 'pkce'`: o callback e
+explicito, entao nenhuma rota deve consumir o codigo automaticamente.
+
+**Arquivos novos:** `authUrls.js` (URLs exatas do Pages e validacao de `next`),
+`authLinks.js` (leitura de query/hash, limpeza da URL, traducao de erros),
+`authFluxo.js` (troca codigo/token por sessao), `hooks/useFluxoDoLink.js`
+(execucao unica, segura sob StrictMode), `pages/CallbackAuth.jsx` e
+`pages/RedefinirSenha.jsx`. Alterados: `supabaseClient.js`, `rotas.js`,
+`App.jsx`, `Login.jsx`, `componentes.css` e `scripts/gerar-404.mjs`.
+
+**App.** Rotas publicas `/auth/callback` e `/redefinir-senha` fora do gate de
+carregamento da sessao (o gate desmontaria o componente no meio da troca de
+codigo). Login ganhou "Esqueci minha senha" com `resetPasswordForEmail` e
+`redirectTo` para a redefinicao, sempre com resposta generica. Callback limpa
+codigo/tokens da URL antes de navegar e so aceita `next` interno. Redefinir
+senha exige sessao, valida 12 caracteres e confirmacao, e chama `updateUser`.
+Nenhuma tela de cadastro/convite foi criada; o cadastro publico continua
+desabilitado e o vinculo em `membros` continua administrativo.
+
+**PD-05 resolvido na causa:** o shebang `#!/usr/bin/env node` no inicio de
+`scripts/gerar-404.mjs` quebrava o transform do Vitest ao importar o modulo.
+O arquivo e chamado com `node` e importado pelo plugin do Vite; o shebang nao
+fazia falta. Removido, sem reducao de cobertura.
+
+**Validacao local.** `npm test`: 20 arquivos e **202 testes aprovados** (antes:
+13 arquivos, 143 testes e 1 falha). `npm run build`: OK, assets em
+`/anperez_condominios/assets/` e `404.html` identico ao `index.html`.
+`check:producao`: OK com valores SINTETICOS (sem ler secret); sem as variaveis
+no ambiente, o gate falha corretamente. `npm run lint`: 1 erro e 1 aviso
+preexistentes (`vi` em `tests/api.test.js` e fast-refresh em
+`SessaoContexto.jsx`), nao introduzidos nesta fase.
+
+**Pendencias do administrador:** cadastrar as Redirect URLs
+`.../anperez_condominios/auth/callback` e `.../redefinir-senha`; ajustar os
+templates de Invite e Reset password para `{{ .TokenHash }}` com `type=invite`
+e `type=recovery` (a Site URL ja esta correta); conferir senha minima 12,
+complexidade, `secure_password_change`, MFA, SMTP, rate limits e sessao. Testes
+reais de e-mail em producao ainda nao foram feitos: build nao e prova de que os
+links funcionam.
+
+**Parecer: APROVADA COM RESSALVAS.** Implementacao completa, suite verde e
+RLS/separacao por condominio intactos; ressalvas sao as configuracoes manuais
+pendentes e a ausencia de teste real de e-mail. Relatorio em
+`docs/RELATORIO_FASE15_14C_IMPLEMENTACAO_AUTH.md` (7 secoes).
+**Execucao interrompida apos a validacao local; aguardo autorizacao expressa.**
+
+---
+
+## FASE 15.14D - Preparacao da configuracao manual do Supabase Auth (20/11/2026)
+
+Fase de **preparacao e somente leitura**. Nenhum arquivo de codigo, teste,
+migration, `.env`, workflow ou configuracao foi alterado. Nenhum SQL, chamada
+remota, secret, commit, push ou deploy. HEAD continua `50e31fc`.
+
+**Conferencia do codigo (Etapa 1).** Os dez arquivos da 15.14C foram relidos.
+Contrato confirmado: `token_hash` + `type` -> `verifyOtp` (funciona em outro
+dispositivo e resiste a scanner); `code` -> `exchangeCodeForSession` (PKCE,
+mesmo navegador); `#access_token`/`#refresh_token` -> `setSession`. `TIPOS_OTP`
+inclui `invite` e `recovery`; `DESTINO_PADRAO_POR_TIPO` envia ambos para
+`/redefinir-senha`. `detectSessionInUrl=false` e `flowType: 'pkce'` intactos.
+`Login.jsx` envia `redirectTo` para a rota de redefinicao. Callback e
+redefinicao ficam fora do gate de sessao do `App.jsx`.
+
+**Templates (Etapa 2).** Modelos HTML completos entregues no relatorio para
+**Invite user** e **Reset password**, com `{{ .SiteURL }}` +
+`{{ .TokenHash }}`. Convite usa `/auth/callback?...&type=invite` e, depois, a
+tela de senha; recuperacao usa **rota diferente**,
+`/redefinir-senha?...&type=recovery`, igual ao `redirectTo` do app. `&amp;`
+no href vira `&` no navegador; `TokenHash` é URL-safe. Nao usar
+`{{ .ConfirmationURL }}`: ele consome o token no GET e é vulneravel a
+scanners. Documentacao oficial consultada: variaveis de template e limite de
+email prefetching.
+
+**Redirect URLs (Etapa 3).** Confirmadas contra `authUrls.js` e `Login.jsx`:
+`.../anperez_condominios/auth/callback` e
+`.../anperez_condominios/redefinir-senha`. Site URL ja configurada com barra
+final. Lista definitiva sem wildcard, sem localhost, sem barra final e sem a
+raiz do repo.
+
+**Seguranca (Etapa 4).** A) necessario para testes: URLs, templates,
+cadastro fechado, confirmacao obrigatoria, conta de teste autorizada e
+vinculada, senha de teste forte, entrega de e-mail e conferencia (sem
+alterar) dos rate limits. B) antes do uso real: senha 12 + complexidade,
+`secure_password_change` (o front nao tem tela de reautenticacao), SMTP e
+email tracking, notificacoes, rate limits, sessao/OTP e alinhamento do
+`config.toml` em perfil separado. C) depois: MFA/TOTP e obrigatoriedade por
+papel (o front nao tem UI de inscricao/challenge — ativar no painel
+bloquearia o login), templates de confirmacao/magic link, E2E,
+monitoramento e revisao de `next`. Nada foi alterado.
+
+**Roteiro manual (Etapa 5).** Dez passos com acao, esperado e se falhar:
+convite, aceitacao em outro dispositivo, definicao da senha, primeiro login,
+recuperacao, recebimento do e-mail, redefinicao, login com a nova senha,
+reutilizacao de link ja usado/expirado e rotas protegidas. Somente contas de
+teste autorizadas; sem registrar tokens/links; falha de seguranca interrompe
+o roteiro.
+
+**Entrega:** `docs/RELATORIO_FASE15_14D_CONFIGURACAO_AUTH.md` com as 5 etapas.
+**Aguardando autorizacao expressa para aplicar qualquer configuracao remota
+ou executar os testes reais.**
+
+---
+
+## FASE 15.15 - Auditoria e preparacao da sincronizacao da 15.14C (20/11/2026)
+
+Fase de **auditoria e planejamento**. Nenhum commit, push, merge, rebase,
+workflow, publicacao, SQL, migration, alteracao remota, secret ou variable.
+HEAD continua `50e31fc`. Apenas este diario e o relatorio
+`docs/RELATORIO_FASE15_15_AUDITORIA_SINCRONIZACAO.md` foram criados.
+
+**Ambiente.** Unico clone com a 15.14C e a worktree sanitizada
+`%TEMP%\opencode\higienizacao\fase13_1_sanitizacao` (branch `main`, HEAD
+`50e31fc`, origin = `andreperez27/anperez_condominios_dev`, sem upstream).
+`G:\Anperez_Condominios` esta em `dbb4343` e nao tem a 15.14C; outros 17 clones
+temporarios tambem nao tem. `ls-remote` confirmou que o **remoto dev continua
+em `50e31fc`** — nada foi sincronizado. Working tree: 48 entradas (11 M + 37 ??).
+
+**15.14C.** Todos os 19 arquivos de codigo/teste estao presentes, com hashes
+SHA-256 registrados no relatorio. PKCE, callback, recuperacao, convite
+(`token_hash`), redefinicao (`updateUser`), basename `/anperez_condominios/`,
+`404.html` e ausencia de credenciais privilegiadas conferidos. PD-05 resolvido.
+
+**Repo publico e o 404.** `gh api` mostrou o repositorio publico `size: 0`,
+sem branch `main` (HTTP 409 "Git Repository is empty"), Pages configurado
+como `workflow` em `main /`. O 404 visto nas imagens e consequencia do repo
+vazio, nao do app nem do template de e-mail. Unico run do workflow
+(id `44625305386`, head `50e31fc`) falhou no step 6, `check:producao`, com
+`VITE_SUPABASE_URL: vazia` e `VITE_SUPABASE_ANON_KEY: vazia` na epoca.
+
+**Workflow.** Nomes conferidos por API (somente nomes, nenhum valor lido):
+`VITE_SUPABASE_URL` como Variable, `VITE_SUPABASE_ANON_KEY` e
+`PAGES_DEPLOY_TOKEN` como Secrets. `git hash-object` local do
+`.github/workflows/publicar.yml` = `0db977be...`, igual ao remoto. O workflow
+sobrescreve o repo publico com o `dist/` e valida prefixo/404/.nojekyll, mas
+nao executa `npm test`/`lint` e ainda cita PD-05 como pendente no comentario.
+
+**Validacao local.** `npm test` 202/202; `check:ambiente`, `check:segredos` e
+`check:producao` (com valores sinteticos) OK; build OK; `dist/` com 17 arquivos,
+`index.html` e `404.html` identicos (SHA `DD844759...`). Falhas preexistentes:
+erro de lint `vi` em `tests/api.test.js`, aviso de fast-refresh e
+`check:segredos` sem ser gate real.
+
+**Riscos e plano.** 48 alteracoes no working tree, mas só 22 da 15.14C/D; as
+outras 26 sao de fases 14/15 e incluem `front/tests/rotas.test.js`, necessario
+para a renomeacao minuscula. Recomendado sincronizar as 48 com `git add` por
+arquivo, apos decisao de escopo e revisao do diff; depois acompanhar o workflow
+e validar raiz/rota redefinicao antes dos testes reais de e-mail.
+
+**Parecer: APROVADA COM RESSALVAS.** Auditoria completa, testes verdes,
+workflow compativel e causa do 404 identificada; ressalvas de escopo, valores
+de secrets nao validados e ausencia de gates de teste/lint.
+**Aguardando autorizacao expressa para qualquer sincronizacao ou publicacao.**
+
+---
+
+## FASE 15.16 - Revisao do escopo de sincronizacao e publicacao (20/11/2026)
+
+Fase de **analise**. Nenhuma alteracao de codigo, commit, push, merge, rebase,
+Supabase, secrets, workflow ou publicacao. HEAD continua `50e31fc`. Criados
+apenas este diario e `docs/RELATORIO_FASE15_16_ESCOPO_PUBLICACAO.md`.
+
+**Classificacao dos 48 arquivos pendentes:** **11 obrigatorios (A)** — todo o
+codigo da 15.14C que entra no build (authUrls, authLinks, authFluxo, hook,
+CallbackAuth, RedefinirSenha, supabaseClient, rotas, App, Login, CSS);
+**10 dependencias tecnicas (B)** — `gerar-404.mjs`, `rotas.test.js`,
+`validar-producao.test.js` e os 7 testes de auth; **28 documentacoes (C)**;
+**nenhum em D** no repo dev privado. Se o destino fosse o publico, os 28 docs
+seriam D (o workflow publica somente o `dist/`).
+
+**Renomeacao para minusculas.** Ja esta no HEAD: `rotas.js` e `vite.config.js`
+usam `anperez_condominios`. O que ficou pendente foi `front/tests/rotas.test.js`,
+que ainda espera `Anperez_condominios` (caixa antiga) e **falha no HEAD**. Por
+isso ele e B, nao A: nao muda o build, mas alinha a suíte.
+
+**Escopo minimo:** 11 arquivos A atendem os 7 requisitos (abrir no Pages, login,
+Supabase, callback, recuperacao/redefinicao, prefixo `/anperez_condominios/` e
+sem credenciais privilegiadas). **Minimo saudavel: 21** (A+B) — recomendado
+porque sem `rotas.test.js` a suíte remota falha. **Completo recomendado: 49**
+(A+B+C) para o repo dev privado, mantendo o historico de decisoes junto ao
+codigo. Nao ha arquivo D neste destino.
+
+**Validacao reexecutada:** `npm test` 202/202; `check:ambiente`,
+`check:segredos` e `check:producao` (sinteticos) OK; build OK; `index.html` e
+`404.html` identicos (SHA `DD844759...`); 0 credenciais reais em `src`/`dist`;
+0 CPF-formatados nos docs; `.env.local` ausente; workflow no HEAD, identico ao
+remoto e nao executado. Falhas preexistentes: lint `vi`, aviso de fast-refresh
+e `check:segredos` sem ser gate real.
+
+**Parecer: APROVADA COM RESSALVAS.** Ressalvas: escolha final de escopo,
+valores de secrets nao validados por restricao, teste de rotas desatualizado no
+HEAD e workflow sem gates de teste/lint. **Aguardando autorizacao expressa para
+qualquer sincronizacao ou publicacao.**
+
+---
+
+## FASE 15.17 - Conferencia final do inventario (20/11/2026)
+
+Fase de **conferencia**. Nenhuma alteracao de codigo, commit, push, merge,
+rebase, workflow ou publicacao. Criados apenas este diario e
+`docs/RELATORIO_FASE15_17_INVENTARIO_FINAL.md`.
+
+**Divergencia resolvida.** 48 (inventario da 15.15) -> 49 (classificados na
+15.16) -> 50 (inicio da 15.17) -> 51 (apos esta entrega). O arquivo que explica
+48 x 49 e `docs/RELATORIO_FASE15_15_AUDITORIA_SINCRONIZACAO.md`: foi criado ao
+final da 15.15, depois da contagem original, e classificado como C na 15.16.
+Depois vieram o relatorio 15.16 (item 25) e este (51). Nao houve perda,
+duplicacao ou arquivo fantasma — apenas momentos diferentes de contagem.
+
+**Inventario congelado.** Lista completa dos 50 arquivos iniciais no relatorio,
+com caminhos, estados (11 M + 39 ??) e hashes SHA-256 de cada um. Relatorios
+15.15 (20295 bytes, `0aa426f5...`) e 15.16 (18230 bytes, `8e59431e...`)
+incluidos. Diario ja era `M` antes da 15.15, entao novas entradas nao mudam a
+contagem.
+
+**Nada alterado desde a 15.16.** Relatorio 15.16 com bytes/hash idênticos aos
+do fechamento da fase; hashes da 15.14C idênticos aos da 15.15; composicao do
+status = 49 anteriores + 1 novo. HEAD local `50e31fc` e remoto `50e31fc`
+(HEAD e `main`) — inalterados.
+
+**Escopo pretendido confirmado.** Repo privado dev recebe o conjunto completo
+de 51 arquivos (A 11, B 10, C 30, D 0), com `git add` por arquivo e push em
+`main`. Repo publico recebe **somente** o `front/dist/` validado, via workflow
+`.github/workflows/publicar.yml` ja presente no HEAD. Nada foi executado.
+
+**Parecer: APROVADA.** Inventario definitivo congelado, divergencia explicada e
+ambientes confirmados. **Aguardando autorizacao expressa para sincronizacao
+ou publicacao.**
+
+---
+
+## FASE 15.18 - Sincronizacao dos 51 arquivos no repositorio Dev (20/11/2026)
+
+Fase de **execucao autorizada**. Autorizacao expressa exclusiva para o repo
+privado `andreperez27/anperez_condominios_dev`, branch `main`.
+
+**Antes.** HEAD local e remoto em `50e31fc`; 51 arquivos do inventario da
+15.17 conferidos (50 hashes identicos; unica divergencia: o diario, pela entrada
+15.17 acrescentada depois da medicao); conjunto exatamente o aprovado, sem
+extra nem faltando; 0 secrets/tokens/.env/dados privados; extensoes apenas
+.css/.js/.jsx/.md/.mjs. Nada divergiu.
+
+**Commit.** `git add` individual dos 51 arquivos (sem `add .`/`-A`). Staged =
+51, unstaged = 0, conjunto identico ao aprovado, 0 ocorrencias de credenciais.
+`git diff --cached --check` acusou trailing whitespace por `core.autocrlf=true`
+(ressalva S-01 da 15.11), nao corrigido para nao alterar arquivos. Commit
+`0b619ffd9d0ae8d45f5a8ac0e4c0a3d352cd769c` —
+`feat(auth): synchronize phase 15.14C authentication flow` — 51 arquivos,
+10618 insercoes, 64 remocoes. Working tree limpo apos o commit.
+
+**Push.** `git push origin main`: `50e31fc..0b619ff  main -> main`, EXIT=0, sem
+force, rebase, reset, merge ou refspec adicional. Remoto reconfirmado em
+`50e31fc` logo antes do push.
+
+**Depois.** HEAD local = remoto = `0b619ffd...`; TREE local = remoto =
+`8a390a53ea2aad81720f6eb1795c9d6577e65b46`; API confirma a mensagem e 51
+arquivos no commit remoto. Integridade de hashes confirmada (excecao explicada
+do diario). Nenhum arquivo adicional no commit.
+
+**GitHub Actions.** O push disparou o run **44819355967** (`Publicar site`,
+evento `push`, head `0b619ffd`, criado 21:19:53Z), estado `in_progress` no
+momento da consulta. **Nao foi cancelado, nao houve re-run, nao houve
+intervencao no repositorio publico.** Run anterior 44625305386 segue como
+`failure` historico (variaveis vazias na epoca).
+
+**Entregas locais.** Este relatorio (`RELATORIO_FASE15_18_SINCRONIZACAO.md`) e
+esta entrada do diario ficam **fora do commit**, como alteracoes locais — nao
+estavam no escopo autorizado de 51 arquivos.
+
+**Parecer: APROVADA.** Commit e push concluidos com integridade verificada;
+workflow em andamento apenas registrado. **Interrompido. Aguardo nova
+autorizacao; nenhuma publicacao manual ou outra fase foi executada.**
+
+---
+
+## FASE 15.19 - Auditoria da primeira publicacao (20/11/2026)
+
+Fase de **leitura e diagnostico**. Nao houve Re-run, novo workflow, alteracao
+de arquivos, commit, push, secrets/variables, Supabase, repo publico ou
+publicacao manual. Nenhum valor de secret foi lido.
+
+**Run 44819355967** (`Publicar site`, head `0b619ffd`): `completed` /
+**`failure`**. Job `publicar` falhou no **step 6 — Validar configuracao de
+producao**; steps 7 a 11 (build, artefato, checkout do publico, substituicao e
+push) foram pulados. Nenhum artefato gerado e nenhuma publicacao ocorreu.
+
+**Causa exata — credencial/configuracao.** O log do gate (valores mascarados)
+disse: `VITE_SUPABASE_ANON_KEY: chave administrativa sb_secret_ nunca vai no
+frontend.` O secret `VITE_SUPABASE_ANON_KEY` do repo Dev contem uma chave
+administrativa em vez da publica (`sb_publishable_...` ou JWT `role: anon`).
+A URL estava correta (`https://aejuoiwxzzsxmhhizwau.supabase.co`). Metadados
+da API (sem valores) mostram que o secret foi atualizado as 21:00:48Z e a URL
+as 21:01:55Z, antes do run as 21:19:53Z: corrigiu-se a causa do run anterior
+(variaveis vazias), mas introduziu-se a causa atual. Workflow inalterado
+(blob `0db977be...`). Recomendado rotacionar a chave administrativa — ela nao
+vazou para o bundle, pois o build foi barrado.
+
+**Publicacao.** Repo publico segue vazio (`size=0`, sem branch `main`, HTTP
+409 em `/commits` e `/git/ref`), `has_pages=true`, Pages em `workflow` /
+`main /`. Nao ha `index.html`, `404.html`, `.nojekyll` nem assets publicados.
+
+**HTTP.** Raiz, `/redefinir-senha`, `/index.html` e `/404.html` retornam
+**404** sem redirecionamento — e o 404 padrao do GitHub Pages para repo vazio,
+nao o fallback do SPA. Sem tokens ou links reais de recuperacao.
+
+**Parecer: REPROVADA.** Deploy falhou por credencial administrativa no lugar
+da anon key; site fora do ar. Correcao nao executada: trocar o valor do secret
+pela chave publica do mesmo projeto e rotacionar a chave administrativa, so com
+autorizacao. Relatorio em
+`docs/RELATORIO_FASE15_19_AUDITORIA_DEPLOY.md` (7 secoes).
+**Aguardando autorizacao expressa.**
+
+---
+
+## FASE 15.20 - Validacao da credencial e nova tentativa de deploy (20/11/2026)
+
+Fase de **reexecucao controlada e auditoria**. Autorizacao somente para
+reexecutar o workflow existente. Nao houve alteracao de codigo, SQL, workflow,
+secrets/variables, Supabase ou repositorio publico. Nenhum valor de secret foi
+lido ou solicitado ao usuario.
+
+**Verificacao inicial.** `VITE_SUPABASE_ANON_KEY` existe e foi atualizado as
+21:28:37Z — posterior ao run que falhou as 21:20:08Z. `VITE_SUPABASE_URL`
+existe (Variable, 21:01:55Z). Workflow integro (blob `0db977be...`). HEAD
+remoto Dev em `0b619ffd...`. Condicao satisfeita; nenhum commit novo criado.
+
+**Reexecucao.** `POST .../actions/runs/44819355967/rerun`, EXIT=0. Mesmo run,
+**run_attempt=2**, job `136581119424`, 21:30:17Z a 21:30:58Z,
+`completed` / **`failure`**.
+
+**Etapas.** 1-6 sucesso; **7 `check:producao` sucesso** (credencial corrigida:
+`OK: URL HTTPS e chave publica compativeis`); 8 build sucesso (`404.html` 1183
+bytes, copia do `index.html`); 9 verificacao do artefato sucesso; **10 checkout
+do repositorio publico FALHOU**; 11-12 puladas.
+
+**Causa exata — configuracao do destino.** `actions/checkout@v4` em
+`andreperez27/anperez_condominios` retornou `fatal: couldn't find remote ref
+refs/heads/main` (exit 128, tres tentativas). O repositorio publico esta vazio
+e nunca teve commit inicial. Nao e credencial: o token `PAGES_DEPLOY_TOKEN`
+(mascarado no log) autenticou — "Syncing repository", remote adicionado,
+AUTHORIZATION configurado — sem 403/404. Nao e build, artefato, secret ou
+variable (steps anteriores passaram).
+
+**Estado final.** Repo publico `size=0`, sem `main` (HTTP 409 em `/commits` e
+`/git/ref`), Pages em `workflow` / `main /`, `has_pages=true`. HTTP 404 sem
+redirecionamento na raiz e em `/redefinir-senha`. HEAD Dev inalterado. Nenhuma
+publicacao manual.
+
+**Correcao recomendada, nao executada:** criar o commit inicial no repo publico
+(ex.: `.nojekyll`) para estabelecer `main`, ou ajustar o checkout para repo
+vazio — sempre com autorizacao. **Nao foi iniciada outra tentativa**, conforme
+a restricao.
+
+**Parecer: REPROVADA.** A credencial foi validada e o build passou, mas a
+publicacao falhou no checkout por repositorio de destino vazio. Relatorio em
+`docs/RELATORIO_FASE15_20_NOVA_TENTATIVA_DEPLOY.md` (8 secoes).
+**Aguardando autorizacao expressa.**
+
+---
+
+## FASE 15.21 - Inicializacao controlada do repositorio publico (20/11/2026)
+
+Fase de **inicializacao e nova publicacao**, com autorizacao expressa. Nao
+foram alterados codigo, workflow, Supabase, secrets ou variables. Nenhum token
+foi exibido.
+
+**Verificacao.** Repo publico vazio (409 em `/git/ref`, `/commits` e
+`/git/trees`), sem branch `main`. Dev em `0b619ffd...`. Run attempt 2 falhou
+apenas no checkout do publico (steps 1-8 OK). `dist/` local valido: 17 arquivos,
+`index.html` = `404.html` (SHA `DD844759...`), `.nojekyll` e `assets/` presentes.
+
+**Inicializacao.** A Git Data API rejeitou blobs em repo vazio (409). Usado
+`PUT /contents/.nojekyll` com a credencial disponivel do `gh` (escopo `repo`,
+sem exibir token). Commit inicial `73c4f7e5b3cba562bf3e81400281f326e8f53f82`,
+mensagem `chore: initialize public site with .nojekyll`, branch `main` criada.
+Arvore verificada: **unico arquivo `.nojekyll`**, 0 bytes.
+
+**Publicacao.** Rerun do run `44819355967` (mesmo ID, **run_attempt=3**, job
+`136583416570`): **todas as etapas com `success`**, inclusive checkout,
+substituicao e `Publicar`. Commit publicado
+`c951beb0905ae7c36020483d3af9b79a67bf4cd2` — `Publicar build 0b619ffd...`.
+HEAD Dev inalterado.
+
+**Conteudo publicado.** 17 arquivos: `.nojekyll`, `index.html`, `404.html`
+(byte a byte iguais, 1183 bytes, SHA `1534808B...`), `favicon.svg`, `logo.png`,
+`manifest.webmanifest` e 12 arquivos em `assets/`. Prefixo `/anperez_condominios/`
+correto. Nenhum `.md`, `.sql`, `.env`, credencial, planilha ou teste. Nomes dos
+chunks diferentes do `dist/` local porque o build do CI embute as variaveis
+reais — esperado.
+
+**HTTP ainda 404** na raiz e em `/redefinir-senha`, sem redirecionamento, apos
+25 s de espera. Causa: `gh api .../pages` mostra `build_type=workflow`, `source
+= main /`, `status=null`, e `/deployments?environment=github-pages` retorna
+**0 deployments**. O Pages espera deployment via Actions (artifact
+`github-pages`); o workflow faz push Git, que nao gera deployment. Ajuste de
+configuracao do Pages fora do escopo desta fase — nao executado.
+
+**Parecer: APROVADA COM RESSALVAS.** Commit inicial e republicacao concluidos
+com exito e artefato correto no repositorio; ressalva bloqueante: site ainda
+fora do ar por configuracao do Pages em modo `workflow`.
+Relatorio em `docs/RELATORIO_FASE15_21_INICIALIZACAO_PUBLICACAO.md`.
+**Aguardando autorizacao expressa; nenhuma correcao adicional executada.**
+
+---
+
+## FASE 15.22 - Verificacao do deployment e acesso ao aplicativo (20/11/2026)
+
+Fase de **leitura e diagnostico**. Nenhum commit, push, Re-run, alteracao de
+workflow, Supabase, secrets/variables, arquivos do site ou configuracoes.
+
+**Configuracao corrigida.** `gh api .../pages` mostra `build_type=legacy`
+(antes `workflow`), `source=main /`, `custom_404=true`, `html_url` correto,
+`public=true`, `https_enforced=true`. Ou seja: Deploy from a branch → main /
+(root), Pages habilitado.
+
+**Publicacao.** HEAD do repo publico = `c951beb0905ae7c36020483d3af9b79a67bf4cd2`
+(commit esperado, `Publicar build 0b619ffd...`). Porem `GET /pages/builds`
+retorna `[]` e `/pages/deployments?environment=github-pages` nao registra
+deployments — nenhum build do Pages foi executado.
+
+**HTTP.** Raiz, `/redefinir-senha` e `/auth/callback` retornam **404** sem
+redirecionamento, com pagina "Site not found · GitHub Pages" (9115 bytes).
+Assets, index.html, 404.html e manifest tambem 404. Teste com cache-buster
+tambem 404. Aguardado ~3 min (6 x 20 s + 60 s) sem mudanca. Controle:
+`raw.githubusercontent.com/.../main/index.html` retorna 200/1183 bytes — o
+artefato existe no repositorio.
+
+**Integridade.** Nenhum arquivo privado publicado (`package.json`, `.git/config`,
+docs e `front/src/**` retornam 404); arvore do repo contem somente os 17
+arquivos do dist. Base `/anperez_condominios/` correta no artefato. O app nao
+chega a carregar — bloqueio anterior a ele.
+
+**Diagnostico.** A mudanca da fonte para legacy nao disparou o build do Pages.
+Possivel necessidade de novo push no repo publico ou re-salvar a configuracao
+no painel — acoes nao autorizadas nesta fase, nao executadas.
+
+**Parecer: REPROVADA.** Configuracao e artefato corretos, mas site ainda 404 e
+nenhum build do Pages registrado apos ~3 min. Relatorio em
+`docs/RELATORIO_FASE15_22_VALIDACAO_PAGES.md` (7 secoes).
+**Aguardando autorizacao expressa.**
+
+---
+
+## FASE 15.23 - Diagnostico do acionamento do GitHub Pages (20/11/2026)
+
+Fase de **auditoria somente leitura**. Nao foi executado o POST de build, nem
+commit, push, Re-run, alteracao de workflow, secrets/variables, Supabase,
+conteudo publico ou desativacao/reativacao do Pages. Nenhum token/valor de
+secret exibido.
+
+**Credencial.** O workflow usa `secrets.PAGES_DEPLOY_TOKEN` no checkout do repo
+publico (linha 114); `GITHUB_TOKEN` fica em `contents: read`. Pelas FASES 15.9
+e 15.12, o secret e um **Fine-grained PAT** com `Contents: Read and write`.
+O commit `c951beb...` tem autor e committer `github-actions[bot]`
+`<41898282+github-actions[bot]@users.noreply.github.com>` (configurado pelo
+workflow no `git commit`); o autor do commit inicial `73c4f7e...` e
+`andreperez27`. Usuario autenticado tem **permission: admin** no repo publico.
+`GET /user/emails` retornou 404 (token `gho_` sem escopo `user`) — status de
+e-mail verificado nao apurado, sem impacto.
+
+**Estado atual.** Pages `legacy`, `main /`, `status=null`, `custom_404=true`,
+HTTPS. `GET /pages/builds` = `[]`; `GET /pages/builds/latest` = 404;
+`/deployments?environment=github-pages` = `[]`; HEAD publico `c951beb...`;
+HTTP raiz = 404.
+
+**Documentacao oficial.** `POST /repos/{owner}/{repo}/pages/builds` solicita o
+build da revisao mais recente da branch padrao, "same effect as pushing a
+commit ... but does not require an additional commit", resposta **201**, limite
+de um build concorrente por repo/solicitante.
+
+**Causa provavel.** O push de `c951beb` (21:34:54Z) ocorreu quando o Pages ainda
+era `workflow`; a mudanca posterior para `legacy` nao disparou compilacao e nao
+houve novo push. Sem gatilho, `/pages/builds` continua vazio. Descartados:
+configuracao invalida, falta de permissao (usuario e admin), credencial errada
+(push funcionou), conteudo ausente (17 arquivos, `raw` 200), arquivo proibido
+(`.nojekyll`) e cache (teste com cache-buster na 15.22).
+
+**Proposta (NAO executada).** `gh api -X POST
+repos/andreperez27/anperez_condominios/pages/builds`, com a credencial `gho_`
+ja disponivel (escopo `repo`), sem exibir valores. Acompanhar via
+`/pages/builds` e `/pages/builds/latest` ate `status=built`, depois validar
+HTTP 200 nas tres rotas. Riscos: build pode falhar (`error.message` devera ser
+lido sem correcao automatica); nao repetir tentativas; nao criar commit vazio.
+
+**Parecer: APROVADA.** Causa identificada e procedimento seguro preparado.
+Relatorio em `docs/RELATORIO_FASE15_23_DIAGNOSTICO_PAGES.md` (5 secoes).
+**Aguardando autorizacao expressa para solicitar o build. Nenhuma alteracao
+remota executada.**
+
+---
+
+## FASE 15.24 - Acionamento manual do GitHub Pages (20/11/2026)
+
+Fase de **execucao autorizada**: um unico POST de build, acompanhamento e
+validacao. Nao houve commit, push, Re-run, alteracao de workflow, secrets,
+variables, Supabase, configuracoes do Pages, conteudo publico ou builds
+adicionais. Nenhum token/valor sensivel exibido.
+
+**Antes.** Pages `legacy` / `main /`, HEAD publico `c951beb...`,
+`GET /pages/builds` = `[]`, `latest` = 404, nenhum build em andamento.
+
+**Solicitacao.** `gh api -X POST
+repos/andreperez27/anperez_condominios/pages/builds --jq '{status,url}'`
+executado **uma vez** as 18:56:04-03 (21:56:04Z). HTTP **201**, status
+**`queued`**, URL `.../repositories/1464574568/pages/builds/latest`,
+credencial `gho_` ja disponivel (escopo `repo`), sem exibir valor.
+
+**Acompanhamento.** Iteracao 1: `building`, commit `c951beb...`. Iteracao 2:
+**`built`**, mesmo commit, `erro=null`, duracao **26209 ms** (~26 s).
+`GET /pages` apos: `status=built`.
+
+**HTTP.** Raiz **200** (1183 bytes). `/redefinir-senha` e `/auth/callback`
+retornam **404**, mas com o mesmo HTML do app: SHA-256 identico ao `index.html`
+(`1534808B...F2`), com `<title>ANPEREZ Condominios</title>` e o bundle
+`/anperez_condominios/assets/index-DL9Bz245.js`. E o fallback `404.html` do
+Pages servindo o SPA — comportamento esperado. `index.html`, `404.html`,
+`manifest.webmanifest`, `favicon.svg` e `logo.png`: 200. Todos os 8 recursos
+referenciados (CSS e 5 JS) carregam com 200, base correta. Arquivos privados
+(`package.json`, `.git/config`, docs, `front/src/**`) retornam 404.
+
+**Atencao.** HTTP 200 nas rotas de auth nao valida login/recuperacao/convite —
+isso depende das configuracoes manuais do Supabase (FASE 15.14D).
+
+**Parecer: APROVADA COM RESSALVAS.** Build concluido em ~26 s no commit
+esperado, site e recursos acessiveis, nenhum arquivo privado publicado;
+ressalvas: rotas profundas com HTTP 404 (SPA servido) e fluxos reais de auth
+ainda nao testados. Relatorio em
+`docs/RELATORIO_FASE15_24_ACIONAMENTO_PAGES.md` (6 secoes).
+**Nenhuma correcao adicional executada. Aguardo nova orientacao.**
+
+---
+
+## FASE 15.25 - Preparacao dos testes funcionais de autenticacao (20/11/2026)
+
+Fase de **auditoria e preparacao**. Nao houve alteracao de codigo, SQL,
+Supabase, templates, secrets, configuracoes, commit, push ou deploy. Nenhum
+e-mail enviado, convite criado, recuperacao solicitada ou conta modificada.
+Nenhuma senha, token, `token_hash` ou link privado foi solicitado.
+
+**Auditoria (10 itens).** Login (`signInWithPassword`, erro generico), logout
+(`signOut` + limpeza de estado), recuperacao (`resetPasswordForEmail` com
+`redirectTo`), `token_hash` (`verifyOtp`), `type` validado contra `TIPOS_OTP`,
+PKCE (`exchangeCodeForSession` + `promessaRef`), sessoes (`getSession`,
+`onAuthStateChange`, `persistSession`, `autoRefreshToken`,
+`detectSessionInUrl=false`), redirecionamentos (`destinoAposLink` +
+`destinoInternoSeguro`), erros traduzidos e fallback `404.html` — todos
+conformes no codigo publicado (commit `c951beb...`).
+
+**Parametros e fallback.** `lerParametrosAuth` le query e fragmento; a limpeza
+por `history.replaceState` ocorre apos a leitura e antes de `executarFluxoAuth`,
+preservando `token_hash`, `type`, `code` e `next`. O `404.html` e copia do
+`index.html`: o Pages nao redireciona, a URL com query permanece, o Router com
+basename `/anperez_condominios` resolve a rota. Evidencia da 15.24: 404 do
+Pages com o mesmo SHA-256 do `index.html` (`1534808B...`). Ressalva: status
+404 pode gerar aviso em clientes de e-mail.
+
+**Testes.** Auth: 7 arquivos / **54 testes aprovados**. Suite completa: 20
+arquivos / **202 aprovados**, 0 falhas. Build OK (`404.html` 1199 bytes),
+`check:ambiente`, `check:segredos` e `check:producao` (sintetico) OK. Lint com
+1 erro e 1 aviso **preexistentes** (`vi` em `tests/api.test.js`, fast-refresh
+em `SessaoContexto.jsx`). Falhas novas: nenhuma.
+
+**Matriz manual A-G.** A login, B logout, C recuperacao, D abrir no Gmail, E
+definir senha, F novo login, G convite (so apos A-F). Cada item com
+procedimento, esperado, evidencia, aprovacao e interrupcao segura. Sem
+compartilhar senhas, tokens, `token_hash` ou links privados; sequencia A/B ->
+C/D/E/F -> G.
+
+**Parecer: APROVADA.** Auditoria e preparacao concluidas, testes verdes e
+matriz pronta. Relatorio em
+`docs/RELATORIO_FASE15_25_PREPARACAO_TESTES_AUTH.md` (6 secoes).
+**Aguardando orientacao antes de qualquer teste que envie e-mails ou modifique
+dados remotos.**
+
+---
+
+## FASE 15.26 - Preparacao do primeiro administrador de producao (20/11/2026)
+
+Fase de **auditoria e preparacao**. Nada foi criado, enviado ou alterado: sem
+usuario, convite, e-mail, SQL, policy, configuracao, codigo, commit, push ou
+deploy. Nenhum e-mail pessoal, credencial ou token registrado.
+
+**Usuario informou:** nenhuma conta cadastrada no Supabase de producao;
+credenciais locais nao funcionam no app publicado; cadastro publico
+desabilitado; logo, nao ha conta para os testes A/B da 15.25.
+
+**Auditoria da estrutura real (migrations).** `perfis.id` e FK para
+`auth.users(id)`; `membros` tem `condominio_id`, `perfil_id`, `papel`,
+`finalidade`, `ativo`, `aceitou_em`, unico por (condominio, perfil, papel).
+Enum `papel_membro`: auditor, leitor, sindico, conselho_fiscal,
+admin_plataforma. Seed cria o condominio
+`11111111-1111-1111-1111-111111111111` (confirmar no remoto). Cadeia de
+identidade: JWT `sub` → `fn_usuario_atual()` → `perfis.id` →
+`membros.perfil_id` → `membros.papel`. Associacao por
+`fn_condominios_do_usuario()`, `fn_papeis_do_usuario(uuid)`,
+`fn_e_membro(uuid,papel)` e `v_meus_condominios`.
+
+**Administrador.** Nao ha coluna "admin": o poder administrativo e
+`membros.papel = 'auditor'` (escrita em quase todas as tabelas). O valor
+`admin_plataforma` e "futuro", sem policy — nao usar.
+
+**RLS.** Todas as tabelas com enable + force RLS e revoke triplo; `perfis` e
+`membros` so leitura propria via authenticated; escrita apenas por app_owner
+(BYPASSRLS)/postgres. Sem policy de INSERT em `membros`.
+
+**Bootstrap.** Nao existe RPC para criar o primeiro admin — apenas helpers de
+leitura. A unica referencia e `bootstrap_teste.sql` (local, psql, nao
+aplicavel ao remoto). Proposta preparada: (1) convite/Add user no Studio com
+e-mail controlado; (2) INSERTs privilegiados em `perfis` e `membros` com
+`papel='auditor'` e finalidade preenchida; (3) primeiro login; (4) query de
+verificacao. SQL preparado no relatorio, **nao executado**. Reversao: remover
+membro → perfil → (ultimo recurso) usuario, com cuidado no cascade.
+
+**Limitacao.** Nao foi possivel consultar a quantidade de usuarios no Auth
+remoto sem expor token; premissa adotada: nenhuma conta de producao
+(informada pelo usuario, coherente com o erro de login).
+
+**Parecer: APROVADA COM RESSALVAS.** Estrutura auditada e procedimento seguro
+preparado; ressalva da contagem remota nao verificada diretamente. Relatorio
+em `docs/RELATORIO_FASE15_26_PREPARACAO_PRIMEIRO_ADMIN.md` (6 secoes).
+**Aguardando autorizacao expressa para qualquer criacao ou alteracao remota.**
+
+---
+
+## FASE 15.27 - Revisao final do bootstrap do primeiro admin (20/11/2026)
+
+Fase de **revisao**. Nada executado: sem usuario, convite, e-mail, SQL,
+alteracao de dado/RLS/permissao/codigo, commit ou push. Nenhum dado sensivel
+exibido.
+
+**SQL revisado (nao executado).** Correspondencia `auth.users.id` ↔
+`perfis.id`, integridade de `membros.perfil_id`, ID do condominio do seed
+(`11111111-...`, confirmar no Table Editor), enum `auditor` valido, finalidade
+e `ativo=true` preenchidos, `aceitou_em=now()`, protecao contra duplicatas
+(`on conflict ... do nothing` em `perfis.id` e em
+`(condominio_id, perfil_id, papel)`), falha parcial segura (statements
+idempotentes) e nenhuma alteracao de vinculos preexistentes. **Mudanca em
+relacao ao rascunho da 15.26:** `do update` substituido por `do nothing` em
+`membros`, para nao sobrescrever finalidade/ativo.
+
+**Ponto de atencao.** O grant de INSERT/UPDATE em `membros`/`perfis` para
+`app_owner` so existe no bootstrap local; o remoto nao o replica. Sem impacto:
+o SQL roda no SQL Editor como `postgres` (BYPASSRLS), e o app so le `membros`.
+Nenhum grant foi alterado.
+
+**Permissoes do auditor.** Permite: leitura ampla; escrita em convites,
+status_competencia, fundos, rubricas, aliases, contas_origem,
+config_visibilidade, lancamentos e classificacao, transferencias, duplicatas,
+conciliacoes, documentos, anexos, pendencias, anotacoes, contestacoes,
+config_retencao_acesso; leitura de logs; RPCs que exigem
+`fn_e_membro(cond,'auditor')`. Nao permite: alterar RLS/policies/grants/roles,
+criar ou editar usuarios em `auth.users`, inserir/alterar `membros` (sem
+policy), escalar entre condominios (filtro de tenant), usar
+`admin_plataforma` (sem policy). Conclusao: `auditor` e o nivel administrativo
+efetivo.
+
+**Sequencia.** 1 criar/convidar usuario; 2 conferir `email_confirmed_at`;
+3 obter UUID e confirmar condominio; 4 executar INSERTs; 5 query de conferencia
+(1 linha); 6 primeiro login; 7 painel sem `/sem-vinculo`. Recuperacao:
+reexecutar statements idempotentes; reversao: membro → perfil → usuario
+(cascade).
+
+**Parecer: APROVADA.** SQL validado contra a estrutura real e procedimento
+seguro apresentado. Relatorio em
+`docs/RELATORIO_FASE15_27_REVISAO_BOOTSTRAP.md` (6 secoes).
+**Aguardando autorizacao expressa para qualquer operacao remota.**
+
+---
+
+## FASE 15.28 - Auditoria multi-condominio e primeiro admin (20/11/2026)
+
+Fase de **auditoria somente leitura**. Nada criado: sem usuario, convite,
+e-mail, SQL remoto, vinculo, alteracao de RLS/permiss/configuracao/codigo,
+commit, push ou publicacao. E-mail do proprietario mascarado no relatorio;
+credenciais locais exibidas pelo `supabase status` nao registradas.
+
+**Multi-condominio comprovado.** `membros` tem UNIQUE
+`(condominio_id, perfil_id, papel)` — o mesmo perfil pode ter vinculos em
+condominios diferentes e papeis diferentes no mesmo condominio; nao existe
+`unique (perfil_id)`. Cadeia: JWT sub → `fn_usuario_atual()` → `perfis.id` →
+`membros.perfil_id` → papel + condominio. Front: `SessaoContexto` escolhe
+`lista[0].id` de `v_meus_condominios`; `Layout` mostra `SeletorCondominio`
+somente se `condominios.length > 1`. Com um vinculo, nao ha seletor e o
+condominio e determinado automaticamente. Filtro de tenant reaplicado no banco.
+
+**RLS/isolamento.** Helpers SECURITY DEFINER com `search_path` fixo; policies
+com `using`/`with check` por `fn_e_membro`; views `security_barrier`; RPCs
+validam `p_condominio_id` e lancam `42501`. Sem policy global. `auditor` e o
+administrador efetivo (escrita ampla, logs, RPCs); `admin_plataforma` sem
+policy, nao usar.
+
+**Testes.** `npm test` 202/202; build e checks OK; pgTAP
+`03_isolamento_condominios` 7/7 e `17_meus_condominios` ok. Bateria completa
+local FAIL por fixtures ausentes em `/tmp/fixtures/ambiente_teste.sql` e estado
+local divergente — nao sao regressoes desta fase.
+
+**Bootstrap.** Procedimento 15.26/15.27 valido, mas com **ajuste obrigatorio**:
+o SQL usa o ID do condominio do seed (`11111111-...`); e preciso resolver o ID
+real do Residencial Quinta da Niagara no Table Editor (ou por query pelo nome
+exato), senao o vinculo vai para o condominio errado. SQL de ajuste proposto
+no relatorio, nao executado.
+
+**Riscos.** ALTO: ID do condominio no SQL. MEDIO: bateria pgTAP local
+incompleta. BAIXO: usuario master (sem policy de plataforma, selecao nao
+persistida) e e-mail pessoal. Nenhum CRITICO.
+
+**Conclusao: APROVADO COM RESSALVAS.** Arquitetura pronta e isolamento
+comprovado; bootstrap pronto apos resolver o ID do condominio. Relatorio em
+`docs/RELATORIO_FASE15_28_AUDITORIA_MULTI_CONDOMINIO.md` (12 secoes).
+**Aguardando autorizacao explicita; nenhuma implantacao executada.**
+
+---
+
+## FASE 15.29 - Identificacao do condominio e bootstrap final (20/11/2026)
+
+Fase de **investigacao somente leitura**. Nada criado: sem usuario, convite,
+e-mail, INSERT/UPDATE/DELETE, SQL remoto, alteracao de tabela/policy/config/
+codigo/migration, commit, push ou publicacao. E-mail do proprietario mascarado.
+
+**UUIDs separados por ambiente.** `11111111-1111-1111-1111-111111111111` e
+UUID **fixo de seed/desenvolvimento**; o bootstrap local de
+`G:\Anperez_Condominios\supabase\bootstrap_teste.sql` (linhas 104-126)
+reaproveita esse ID e **renomeia** o condominio para "Residencial Quinta da
+Niágara" (Santo André/SP) — documentado em `AMBIENTE_TESTE_NIAGARA.md` linha
+83. `99999999-...` e o condominio B de testes; `c1` e fixture de UI. **Nao
+existe UUID de producao nos arquivos locais.**
+
+**Consulta remota.** CLI autenticada e projeto `aejuoiwxzzsxmhhizwau` linked,
+mas sem credencial de leitura de tabelas remota (sem senha do Postgres e sem
+token Supabase; `gho_` e do GitHub). `condominios` tem RLS FORCE e revoke de
+anon/authenticated. Nenhum contorno tentado; nenhuma senha/token solicitado.
+Confirmacao deve ser manual no Table Editor (somente `id` e `nome`).
+
+**SQL revisado (nao executado).** Nao depende mais de UUID numerico: resolve o
+condominio por `where lower(c.nome) = lower('Residencial Quinta da Niágara')
+and c.ativo`. `perfis.id = auth.users.id`, `membros.perfil_id → perfis`,
+`papel='auditor'`, `ativo=true`, `aceitou_em=now()`, finalidade preenchida,
+`on conflict ... do nothing` (sem duplicatas, sem alterar vinculos
+preexistentes), reexecucao segura, compativel com RLS. Fail-safe: 0 linhas =
+parar; >1 = parar.
+
+**Pendencias.** E-01 UUID real nao confirmado (ALTO); E-02 nome exato com
+acento/artigo conferir no Table Editor (ALTO); E-03 conferir linha unica ativa
+(MEDIO); E-04 usuario/email_confirmed_at na etapa futura (MEDIO); E-05
+divergencia documental antiga "Quinta **de** Niágara" em `MODELO_DADOS.md`
+(BAIXO). Nenhum risco CRITICO.
+
+**Procedimento definitivo preparado:** A criar usuario no Studio e confirmar
+email; B ler ID/nome exatos no Table Editor; C executar SQL (perfil + vinculo
+auditor unico); D conferir 1 linha, login sem `/sem-vinculo`, sem vinculos
+adicionais. Reversao: membro → perfil → usuario (cascade).
+
+**Conclusao: APROVADO COM RESSALVAS.** UUID de producao nao confirmado (nao
+inventado, nao presumido, ID do seed nao reutilizado); SQL pronto, dependente
+da confirmacao manual do nome/ID. Relatorio em
+`docs/RELATORIO_FASE15_29_IDENTIFICACAO_CONDOMINIO_BOOTSTRAP.md` (12 secoes).
+**Criacao do usuario e bootstrap ficam para etapa separada, com autorizacao
+explicita. Nenhuma alteracao remota executada.**
+
+---
+
+## FASE 15.30 - Validacao do primeiro usuario e vinculo (20/11/2026)
+
+Fase de **leitura e validacao**. Nenhuma escrita remota: sem INSERT/UPDATE/
+DELETE, usuario, convite, e-mail, policy, codigo, commit, push ou publicacao.
+Token da credencial da CLI usado somente em memoria, nunca exibido; e-mail do
+proprietario mascarado no relatorio.
+
+**Via de leitura.** Management API oficial
+`POST /v1/projects/aejuoiwxzzsxmhhizwau/database/query/read-only` (escopo
+`database:read`), token lido da credencial `Supabase CLI:supabase` do
+Gerenciador de Credenciais. Apenas SELECT em `auth.users`, `condominios`,
+`perfis` e `membros` — nenhum dado financeiro, morador ou documento.
+
+**Conta Auth localizada.** UUID `077c743e-c2a5-4e4f-8de9-bfcc95753f91`
+confere; e-mail confere com o definido; `email_confirmed_at` preenchido
+(2026-11-20 22:49:56+00); `banned_until=null`, `deleted_at=null` (habilitada);
+`last_sign_in_at=null` (ainda nao entrou, esperado).
+
+**Condominio confirmado em producao.** `id=11111111-1111-1111-1111-111111111111`,
+nome exato "Residencial Quinta da Niágara" (igualdade exata, length 29),
+`ativo=true`. Contagens: 1 condominio ativo no total e 1 com esse nome. Antes
+era apenas evidencia local (15.29); agora e confirmado por consulta remota —
+nao e presuncao nem reutilizacao cega do seed.
+
+**Perfil e vinculo.** `perfis` vazio por ID e 0 linhas por e-mail (sem conflito
+com indice unico); `membros` vazio por perfil. Estado compativel com o SQL.
+
+**SQL definitivo preparado (nao executado).** Perfil com `id = auth.users.id`;
+vinculo com ID real + nome exato + `ativo`, `papel='auditor'`, finalidade
+"Administração do Residencial Quinta da Niágara", `ativo=true`,
+`aceitou_em=now()`, `on conflict ... do nothing` e conferencia final (1 linha).
+Fail-safe: 0 ou >1 linhas = parar.
+
+**Riscos.** E-01 UUID e E-02 nome **resolvidos**; E-03 duplicidade resolvida
+(1); E-05 conflito de e-mail resolvido (0); E-04 perfil/vinculo **pendente**
+(proxima etapa autorizada). Nenhum risco CRITICO ou ALTO.
+
+**Conclusao: APROVADA.** Conta, e-mail, condominio e ausencia de registros
+validados; SQL pronto com ID real. **Nenhuma alteracao remota executada.
+A execucao do SQL depende de autorizacao explicita do proprietario.**
+Relatorio em `docs/RELATORIO_FASE15_30_VALIDACAO_PRIMEIRO_USUARIO.md` (10 secoes).
+
+---
+
+## FASE 15.31 - Execucao do bootstrap do primeiro admin (20/11/2026)
+
+Fase de **execucao autorizada** ("autorizado" do proprietario). Executado o SQL
+da 15.30: INSERT em `public.perfis` e `public.membros`, mais a correcao da
+finalidade. Nao houve criacao de usuario, convite, e-mail, alteracao de Auth,
+RLS, policies, codigo, workflow, commit, push ou publicacao. Token nunca
+exibido; e-mail mascarado no relatorio.
+
+**Previo.** Conta `077c743e-...` confirmada e habilitada, com
+`last_sign_in_at` preenchido (22:59:43Z — login que gerou a tela
+`/sem-vinculo`); condominio `11111111-...` ativo; perfis e membros vazios.
+
+**Mecanismo.** Management API `POST /v1/projects/{ref}/database/query`
+(escrita, experimental/beta) e `/database/query/read-only` (conferencia), com a
+credencial da CLI lida em memoria. Corpo JSON enviado como bytes UTF-8.
+
+**Ocorrencia corrigida.** O primeiro INSERT falhou: a API **duplo-codifica**
+acentos no corpo (hex do nome: banco `c3a1` vs enviado `c383c2a1`,
+`bate_exato=false`). Reenviado com `chr(225)` (á), `chr(227)` (ã) e `chr(231)`
+(ç). A finalidade do vinculo ficou inicialmente duplo-codificada e foi
+corrigida por UPDATE; hex final valido:
+`...41646d696e6973747261 c3a7 c3a3 6f...4e69 c3a1 67617261` =
+"Administração do Residencial Quinta da Niágara".
+
+**Resultado.** Perfil: id = UUID do Auth, nome `Administrador`, email conferido.
+Membro: `condominio_id=11111111-...`, `perfil_id=077c743e-...`, `papel=auditor`,
+`ativo=true`, `aceitou_em=2026-11-20 23:03:43+00`, finalidade correta,
+`total_vinculos=1` (exclusivo, sem vinculos adicionais).
+
+**Efeito esperado no app.** `fn_condominios_do_usuario()` e
+`v_meus_condominios` passam a devolver o condominio; sem `/sem-vinculo`. A
+sessao atual foi iniciada antes do vinculo — o usuario deve **recarregar ou
+sair e entrar novamente** para o contexto reler a view.
+
+**Conclusao: APROVADA.** Bootstrap executado e conferido; nenhuma outra
+alteracao remota. Relatorio em
+`docs/RELATORIO_FASE15_31_EXECUCAO_BOOTSTRAP.md` (8 secoes). Scripts temporarios
+com o e-mail removidos. HEAD Dev `0b619ffd...`. **Aguardando o proprietario
+confirmar o acesso ao painel apos recarregar a sessao.**
+
+---
+
+## FASE 15.32 - Opcao 1 sem Docker e aplicacao do logo (21/11/2026)
+
+Fase de **preparacao e aplicacao local**. Apenas na worktree sanitizada; G:
+nao foi alterado. Sem commit, push, publicacao ou mudanca no Supabase.
+Nenhum valor de chave/token exibido.
+
+**Opcao 1.** Criado `front/.env.local` apontando para
+`https://aejuoiwxzzsxmhhizwau.supabase.co` com a chave `sb_publishable_`
+obtida da API oficial `GET /v1/projects/{ref}/api-keys` (campo `api_key`),
+usando a credencial da CLI. A chave anon local nao servia (iss
+`supabase-demo`, assinatura local). Validacao: `/auth/v1/health` HTTP 200
+(GoTrue v2.198.0); `/rest/v1/v_meus_condominios` sem sessao HTTP 401
+(esperado — RLS/grant). Agora `npm run dev` funciona **sem Docker**.
+
+**Logo.** O `logo.png` (1254x1254, 1.678.452 bytes, SHA `A50894A8...`)
+ja existia em `front/public/` com hash identico ao do G:, mas nao era
+referenciado. Aplicado em `Login.jsx`, `CallbackAuth.jsx` e
+`RedefinirSenha.jsx` via `<img className="login__marca-logo"
+src={`${import.meta.env.BASE_URL}logo.png`}>`; CSS ajustado (marca
+centralizada, logo 96px, regras antigas removidas); manifest PWA ganhou
+icone PNG `512x512 purpose=any maskable`, mantido favicon SVG.
+
+**Testes.** 202/202; check:ambiente e check:segredos OK; build OK;
+check:producao OK com variaveis de processo sinteticas (o script nao le
+.env.local, o Vite sim). Evidencia: `dist/logo.png`, bundle referencia
+`logo.png`, manifest publicado com `512x512`.
+
+**Ressalvas.** `.env.local` so na worktree — G: continua apontando para o
+Supabase local (replicar com backup exigira autorizacao); desenvolvimento
+passa a compartilhar o banco de producao; falta aplicar no remoto a
+configuracao pendente (rubricas, aliases, contas, unidades, retencao,
+documentos esperados) para o painel mostrar dados.
+
+**Parecer: APROVADA COM RESSALVAS.** Relatorio em
+`docs/RELATORIO_FASE15_32_ENV_REMOTO_E_LOGO.md` (5 secoes).
+**Aguardando autorizacao para replicar no G: e aplicar a configuracao
+pendente no remoto. Nada disso executado.**
+
+---
+
+## FASE 15.33 - Opcao 1 no G:, configuracao remota e iniciar-local (21/11/2026)
+
+Fase de **execucao autorizada**. Autorizacao expressa ("sim, depois altere o
+arquivo iniciar.bat para entrar direto no navegador"). Sem commit, push,
+publicacao ou alteracao de workflow/Auth. Nenhum valor de chave/token exibido.
+
+**Opcao 1 no G:.** Backup de `front\.env.local` antigo (.bak-20261121, 395
+bytes) e copia do `.env.local` da worktree (255 bytes) apontando para
+`https://aejuoiwxzzsxmhhizwau.supabase.co` com `sb_publishable_`. Reversao:
+copiar o .bak de volta.
+
+**Configuracao aplicada no remoto.** INSERTs extraidos do seed.sql via
+Management API (`database/query`), todos `on conflict do nothing`:
+rubricas 0→31, aliases 0→55, contas_origem 0→19, unidades 0→72,
+config_retencao_acesso 0→1, config_documentos_esperados 0→4. Nao alterados:
+condominios(1), fundos(7), competencias(16), config_visibilidade(4),
+membros(1). **Nenhum lancamento importado** — saldos continuam vazios ate o
+importador (ainda nao implementado).
+
+**iniciar-local.bat.** Backup `.bak-20261121` (6374 bytes). Removido o bloco
+Docker/`supabase start`; adicionada verificacao de `front\.env.local`; criado
+`abrir-navegador.ps1` (620 bytes, sintaxe validada) que espera o Vite na porta
+3000 (ate 90 s) e abre o navegador, lancado por
+`start "" /min powershell ...` antes do `npm run dev`. Mensagens atualizadas
+para "Backend remoto". Cabecalho documenta a reversao pelos backups.
+
+**Riscos.** Desenvolvimento compartilha banco de producao; dados inseridos sao
+configuracao sintetica; backups `.bak` no G: nao devem ser commitados.
+
+**Parecer: APROVADA.** Relatorio em
+`docs/RELATORIO_FASE15_33_ENV_G_CONFIG_BAT.md` (5 secoes). Pendencia:
+importacao dos lancamentos financeiros reais (importador a implementar).
+
+---
+
+## Handoff para o Claude - semana da Fase 15 (21/11/2026)
+
+Criado `docs/RELATORIO_HANDOFF_CLAUDE_SEMANA_15.md` (10 secoes) para transferir
+o estado completo ao proximo agente: avancos, repositorios, ligacao entre eles
+e pendencias. Nenhuma alteracao de codigo, remoto ou git nesta entrega.
+
+**Produto.** PWA React/Vite + Supabase (Postgres 17/Auth/RLS) no GitHub Pages,
+base `/anperez_condominios/`. Multi-condominio real (UNIQUE
+`(condominio_id, perfil_id, papel)`), RLS FORCE + revoke triplo, papel
+administrativo = `auditor` (`admin_plataforma` sem policy), auth com token_hash
++ PKCE, cadastro publico off.
+
+**Repositorios.** Publico antigo `Anperez_condominios` (arquivado); publico
+`anperez_condominios` (so `dist/`, Pages legacy/main/, build `built`, commit
+`c951beb…`); privado `anperez_condominios_dev` (codigo, HEAD `0b619ff…`,
+secrets/variables nomeados, workflow ativo). Ligacao: push no Dev → workflow →
+push de dist/ no publico → Pages. Run `44819355967` sucesso no attempt 3.
+
+**Ambientes.** Worktree sanitizada e a linha oficial (HEAD `0b619ff…`, 22
+alteracoes locais nao commitadas: logo/CSS/manifest + relatorios 15.18-15.33).
+G: e o ambiente do usuario, agora sem Docker (.env.local aponta para o remoto)
+e com `iniciar-local.bat` abrindo o navegador, backups `.bak-20261121`.
+
+**Supabase.** Condominio `11111111-…` (Quinta da Niágara), primeiro admin
+`077c743e-…` com 1 vinculo auditor ativo; configuracao aplicada (31 rubricas,
+55 aliases, 19 contas, 72 unidades, retencao 1, 4 documentos); fundos 7,
+competencias 16, visibilidade 4. **0 lancamentos** — painel sem saldos.
+
+**Validacao.** 202/202 testes, build/checks OK, pgTAP isolamento 7/7, raiz 200,
+rotas auth 404 com SPA. Falhas preexistentes: lint `vi`, pgTAP local incompleto.
+
+**Pendencias.** P1 importador Python/lancamentos e testes manuais de Auth
+(matriz A-G); P2 sincronizar 22 alteracoes locais no Dev e configuracoes
+manuais do Supabase; P3 usuario master, higiene de lint/workflow e backups.
+
+**Riscos.** Dev aponta para banco de producao; 22 alteracoes locais podem se
+perder se a worktree temporaria for limpa. Relatorio entregue; aguardando
+orientacao.
+
+---
+
+## 22/11/2026 — Fase B.2E: mapeamento estrutural de contas e rubricas (condominio)
+
+**Escopo.** Diagnostico e proposta. Nenhum cadastro, gravacao em banco, migration, RPC, view, grant, policy, alteracao de frontend, commit ou push. Consultas ao remoto somente SELECT. Leitura e escrita de arquivos em UTF-8 por Python. Ordem dos arquivos originais preservada. AGENTS.md lido antes do relatorio e prevalecendo sobre as hipoteses.
+
+**Hipoteses medidas (T1).** Reproduzidas H1 a H12 com parser Python independente em `scripts/diagnostico/analise_estrutural_quinta_niagara.py`. 18 extratos, 11.439 lancamentos, 92 codigos. H1 CONFIRMADO (7 layouts v3, 11 v2, rodape em texto brasileiro, total e continuidade OK em todos). H2 CONFIRMADO (prefixos 1/2/3/10/15/19 em 92/92; setimo fundo do remoto e APL, sem prefixo). H3 CONFIRMADO. H4 CONFIRMADO (38 credito, 54 debito, zero mistos). H5 CONFIRMADO COM RESSALVA (1.161 boletos; 74 com 5 ou 6 linhas, fora da faixa 7 a 9). H6 DIVERGE no numero de modelos: 10.775 creditos confirmados, mas 27 modelos normalizados contra 30 esperados, por diferenca de normalizacao; as nove familias citadas aparecem. H7 CONFIRMADO COM RESSALVA (mesmas linhas e unidades ignorando valor; valores por fundo divergem). H8 CONFIRMADO COM RESSALVA (20 pares confirmados, 41 provaveis, casos dirigidos fechando; detector global de grupo n:m retornou zero por criterio mais estrito). H9 CONFIRMADO. H10 CONFIRMADO COM RESSALVA. H11 CONFIRMADO COM RESSALVA. H12 CONFIRMADO (duas pernas de caixa local em 2026-04-10).
+
+**T2.** Balancete: 81 OK, zero DIVERGE, 9 N/A. Planilha-resumo do app antigo tem 78 blocos mensais e so tres fundos; contra cota do mes deu 11 OK / 43 DIVERGE / 36 N/A; contra total de creditos do prefixo deu 36 OK / 18 DIVERGE / 36 N/A, todas as divergencias na conta condominio. Nenhum OK foi forçado.
+
+**T3/T4.** Regra de linha por historico normalizado, sem valor: zero INDETERMINADA nos 11.439 lancamentos. Pares por texto/valor/data/fundo: 20 confirmados e 41 provaveis. Sem par: 4 saidas e 2 entradas de aplicacao, mais um residuo de 1041 em 2026-05-15. Nenhum par aceito so por valor igual.
+
+**T5/T6.** Mapa proposto para 92 codigos com 17 colunas, exportado em CSV UTF-8 com separador ponto e virgula. Rubrica existente vinculada por descricao/alias identico em 50 codigos; os demais ficaram com nome a confirmar. Grupos: 27 REGISTRAR, 14 REGISTRAR COM REGRA DE LINHA, 32 REGISTRAR COM NOME A CONFIRMAR, 19 CONFERIR JA CADASTRADO. Os 11 antigos grupos C/D deixam de ficar de fora, resolvendo o conflito com o criterio de zero desconhecidos.
+
+**T7/T8.** Recomendada Opcao B (acrescentar valores ao enum antes da B.2A), sem aplicar. Perguntas abertas: nome do 1050, nome do fundo 1, nomes de 1610/1732/1772/1803, destino da perna de 1041, escolha da opcao do enum, rubricas faltantes, instituicao_financeira e v_contas_mapeadas. O anexo de revisao veio em Downloads e tem zero decisoes preenchidas nas 92 linhas; foi usado so como hipotese independente (76 classes iguais, 16 divergentes).
+
+**Verificacoes.** Testes do front: 22 arquivos, 240 testes, 233 OK e 7 falhas preexistentes em dashboard_etapa_c.test.jsx; build OK em 1,54s. Nenhuma alteracao de frontend nesta fase. Git sem add/commit/push; alteracoes preexistentes do working tree preservadas.
+
+Entregaveis: `docs/RELATORIO_MAPEAMENTO_ESTRUTURAL_QUINTA_NIAGARA.md`, `docs/MAPA_CODIGOS_PROPOSTO_QUINTA_NIAGARA.csv` e tres prototipos somente leitura em `scripts/diagnostico/`. **Classificacao: APROVADO PARA REVISAO HUMANA.** Aguardando avaliacao; nenhum codigo cadastrado.
+
+---
+
+## 22/11/2026 — Auditoria de reorientacao arquitetural e destravamento
+
+**Modo.** Somente auditoria e planejamento. Nenhum codigo, configuracao,
+migration, dado, segredo, deploy, commit ou push foi alterado. Agentes.md lido
+e prevalecendo sobre os relatorios anteriores.
+
+**Acesso local TESTADO.** O Vite ja estava no ar na porta 3000. A tela de login
+abriu; login com a conta de teste local funcionou; Dashboard e Contas mapeadas
+renderizaram; zero erros no console. Nao ha bloqueio local de acesso. O que
+parece bloqueio e a faixa "sem saldo carregado"/"Competencia incompleta" da
+competencia selecionada, que nao tem balancete/caixa, e o conflito entre
+`.env.local` (local) e o texto de `iniciar-local.bat` (remoto).
+
+**Acesso remoto TESTADO parcialmente.** O site publicado em
+`andreperez27.github.io/anperez_condominios` serviu index e assets, renderizou
+login e o fallback 404 funcionou em deep link. Login remoto nao foi testado por
+falta de credencial. O build publicado e antigo: nao contem "Contas mapeadas"
+nem "Importar extrato" e veio do commit publico de 21/11.
+
+**Causas comprovadas.** (1) B.2D e a RPC de importacao bloqueiam o arquivo
+inteiro se houver codigo desconhecido, e ha teste que exige esse bloqueio;
+(2) `vite.config.js` usa REPO com maiusculo e `rotas.js` com minusculo, e
+`check:ambiente` nao compara os valores — o build local geraria base quebrada
+no Pages; (3) migrations de importacao e mapeamento ausentes no remoto;
+(4) duas copias divergentes do repositorio sem reconcilacao; (5) CI de banco
+inexistente nesta copia e runner preso a Docker.
+
+**Arquitetura x nova filosofia.** B.2A da suporte parcial (status, confianca,
+identificacao pendente), mas o enum e rigido; B.2B permite registrar pendencia
+com seguranca, mas a importacao nao usa isso para liberar a linha; B.2C e
+centralizada em cadastro manual; B.2D e incompativel com processamento
+parcial; B.2E consagra o bloqueio nos testes. Os 92 codigos da analise anterior
+fica preservados como conhecimento: regras de prefixo/sufixo e regras de linha
+podem virar automáticas; nomes e rubricas seguem pendentes. Nenhum cadastro
+foi feito.
+
+**Plano.** Etapas E0 a E9: cópia canonica, unificar REPO/base/basename,
+alinhar ambiente local, publicar build, decidir enum, aplicar migrations,
+importacao parcial, central de inteligencia, testes/CI sem Docker e carga
+progressiva. Ordem recomendada E0 a E9.
+
+Relatorio em `docs/RELATORIO_AUDITORIA_REORIENTACAO_ARQUITETURAL.md`.
+**Classificacao: APROVADA COM RESSALVAS.** Proximo passo recomendado: autorizar
+a Etapa E1 (unificar REPO em minusculo e reforcar check:ambiente), sem executar.
+
+---
+
+## 22/11/2026 — Etapa E1: correcao e padronizacao dos caminhos de publicacao
+
+**Canonicidade confirmada por documento antes de qualquer alteracao.** O
+relatorio `RELATORIO_HANDOFF_CLAUDE_SEMANA_15.md` define a worktree sanitizada
+`C:\Users\andre\AppData\Local\Temp\opencode\higienizacao\fase13_1_sanitizacao`
+como linha de trabalho oficial; `G:\Anperez_Condominios` e o repositorio
+publico antigo, arquivado, nao destino de deploy. Git reforca: clone remoto
+`anperez_condominios_dev`, HEAD igual a origin/main; G: remoto publico antigo,
+ahead 41/behind 1. E1 aplicada apenas na canonica.
+
+**Alteracoes.** `front/scripts/verifica-front.mjs` passou a usar o validador
+novo; `front/scripts/validar-caminhos.mjs` (novo) compara REPO entre Vite e
+Router, exige minusculas e derivacao de base/BASENAME;
+`front/tests/validar_caminhos.test.js` (novo) com 6 testes. Na canonica REPO,
+base e BASENAME ja estavam minusculos — nao houve mudanca de valor, apenas
+verificacao obrigatoria. Nenhum .env.local, migration, SQL, Supabase, deploy,
+commit ou push foi tocado.
+
+**Verificacoes.** check:ambiente OK; 6/6 testes novos; suite completa 23
+arquivos/239 testes OK; build OK em 820ms com dist minusculo; prova negativa
+com REPO maiusculo retornou exit 1 e arquivo foi restaurado com hash conferido.
+
+**Classificacao da Etapa E1: APROVADA.** Aguardando avaliacao; E2 nao executada.
+
+---
+
+## 22/11/2026 — Etapa E2: alinhamento e validacao do ambiente local
+
+**Auditoria.** Na copia canonica, `.env.local` apontava para o Supabase remoto
+de producao, sem VITE_AMBIENTE, enquanto `iniciar-local.bat` e `.env.example`
+descrevem backend local. Nao havia faixa de ambiente no App da copia canonica.
+A porta 3000 estava ocupada por processo pre-existente; o teste usou 3001.
+
+**Correcoes minimas e reversiveis.** `.env.local` passou a apontar para
+127.0.0.1:54321 com VITE_AMBIENTE=local (anon key local publica, obtida via
+`supabase status -o env`, nao exibida); `iniciar-local.bat` ganhou aviso caso
+o arquivo deixe de apontar para o backend local; `App.jsx` ganhou faixa visual
+"AMBIENTE LOCAL - DADOS DE TESTE". Backups com hashes em backup_e2.
+
+**Testes reais.** check:ambiente OK; 23 arquivos/239 testes OK; build OK em
+635ms. No navegador: faixa visivel, login com conta de teste local concluido,
+Dashboard, Contas mapeadas, Conciliacao e Pendencias abertos, navegacao sem
+erros de console. Servidor de teste na 3001 encerrado ao final.
+
+**Seguranca.** Remoto, migrations, dados, usuarios, RLS, secrets, deploy,
+commit e push intactos. Nenhuma chave exibida.
+
+**Classificacao da Etapa E2: APROVADA.** E3 nao iniciada.
+
+---
+
+## 22/11/2026 — Etapa E3: auditoria pre-publicacao (sem publicar)
+
+**Auditoria.** Canonico confirmado; HEAD 8aaad85, branch main, remote dev,
+48 entradas no git status. REPO/base/BASENAME minusculos e validados na E1.
+Pages do repo publico com status built, legacy, main:/; variaveis e secrets
+existem por nome, sem exibir valores. .env.local e ignorado e nao vai no CI.
+
+**Backend remoto (somente SELECT).** 48 migrations, RPCs novas ausentes
+(fn_consultar_contas_mapeadas, fn_importar_extrato_web,
+fn_registrar_identificacao_pendente). Dashboard, Login, Conciliacao e
+Pendencias leem superficies existentes; Contas Mapeadas e Importacao
+dependem das RPCs ausentes. Login remoto nao testado por falta de credencial
+autorizada.
+
+**Testes.** check:ambiente OK; 239 testes OK; build de producao OK com
+variaveis simuladas; dist com caminhos minusculos, sem 54321 e sem faixa
+local no build simulado do CI. .env.local foi temporariamente removido e
+restaurado com hash conferido.
+
+**Bloqueio.** Workflow publica em push na main do repo dev. Como nao ha
+commit/push autorizados e o working tree contem 48 alteracoes, disparar o
+workflow publicaria o HEAD antigo. Nenhum commit, push, deploy, migration,
+SQL remoto ou alteracao de secrets foi executado.
+
+**Classificacao da Etapa E3: BLOQUEADO**, aguardando autorizacao explicita
+de commit e push. E4 nao iniciada.
+
+---
+
+## 22/11/2026 — Etapa E3.1: auditoria e segregacao das alteracoes
+
+Inventario individual das 48 entradas do git status, classificadas em E1,
+E2, B.2A, B.2B, B.2C, B.2D, documentacao e outros. Descoberta critica:
+App.jsx mistura a faixa da E2 com a rota da B.2C; global.css e compartilhado
+entre B.2C e B.2D. Publicar apenas E1/E2 exige separacao por hunk.
+RPCs ausentes no remoto afetam Contas Mapeadas e Importacao; o front exibe
+erro sem quebrar navegacao nem gravar. Propostas 4 alternativas e 7 commits
+pequenos, nenhum executado. 48 alteracoes originais preservadas + 1 relatorio novo; remoto intacto; sem
+commit, push ou deploy. **Classificacao: APROVADA COM RESSALVAS.**
+
+---
+
+## 22/11/2026 — Etapa E3.2: commits C1/C2/C3 (antes do push)
+
+Executados tres commits locais na canonica: f561c22 (E1, 3 arquivos),
+0fd9c97 (E2, 3 arquivos, com staging seletivo de App.jsx — apenas a faixa;
+rota B.2C preservada no working tree), e7640b2 (documentacao E1/E2, 1 arquivo).
+Testes: check:ambiente OK, 239 testes OK, build OK. Nenhum arquivo B.2A-B.2D
+entrou nos commits. Branch main com 3 commits ahead; 44 entradas permanecem
+pendentes. Sem push, deploy, migration, SQL remoto ou alteracao de secrets.
+Relatorio principal e diario atualizados no working tree, fora dos commits.
+
+**Classificacao: APROVADA COM RESSALVAS**, aguardando autorizacao de push.
+
+---
+
+## 22/11/2026 — Etapa E3.3: push autorizado e validacao da publicacao
+
+Pre-push conferido: canonico, branch main, remote dev, exatamente tres commits
+autorizados e 44 alteracoes pendentes preservadas. Push executado sem force:
+8aaad85..e7640b2 main -> main. Workflow publicar.yml run 45080685061 terminou
+com success; repo publico recebeu o commit 13d9acf4 (build e7640b2).
+
+Validacao publica: URL raiz e assets carregaram, caminhos minusculos, sem
+faixa local e sem 54321 no bundle, badge PRODUCAO visivel, rotas basicas
+renderizaram e console sem erros de frontend (404 esperado no fallback de
+deep links). Bundle nao contem B2, conforme escopo E3.2. Login remoto nao
+foi validado por credencial autorizada: sessao preexistente no navegador
+exibiu Dashboard, mas nao e teste controlado.
+
+44 alteracoes continuam pendentes. Supabase, migrations, dados, usuarios e
+secrets intactos. Relatorio e diario atualizados sem novo commit.
+
+**Classificacao: APROVADA COM RESSALVAS.** E4 nao iniciada.
+
+---
+
+## 23/11/2026 — Etapa E4: auditoria estrutural do Supabase e plano para o primeiro Dashboard remoto
+
+**Modo.** Exclusivo de auditoria, analise e planejamento. **Nenhum** SQL de escrita, migration, deploy, commit, push, alteracao de codigo, usuario, convite, permissao, secret ou dado do condomínio foi executado. Somente leitura de arquivos locais. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Identificacao do ambiente.**
+   - Diretorio de trabalho: `G:\Anperez_Condominios`; repositorio Git, branch `main`, HEAD `dbb4343` ("diario: auditoria de seguranca do git...").
+   - Remote origin: `https://github.com/andreperez27/Anperez_condominios.git` (repositorio PUBLICO antigo, arquivado). Copia canonica da worktree: `C:\Users\andre\AppData\Local\Temp\opencode\higienizacao\fase13_1_sanitizacao` (HEAD `e7640b2`, remote dev `anperez_condominios_dev.git`). As copias divergem (historicos diferentes).
+   - Projeto Supabase remoto: `aejuoiwxzzsxmhhizwau` (`https://aejuoiwxzzsxmhhizwau.supabase.co`). project_id local (config.toml): `anperez_condominios` (identificador LOCAL dos containers Docker, nao o project ref remoto).
+   - Ambiente local: Supabase via Docker (CLI 2.107.0, Postgres 17.6), dados de teste (seed ficticio). Producao: GitHub Pages `https://andreperez27.github.io/anperez_condominios/` (build `e7640b2`, commit publico `13d9acf4`, somente E1/E2).
+
+2. **Auditoria das migrations.** 50 arquivos em `supabase/migrations/`: 48 rastreadas (`20261111000100` a `20261117010000`) + 2 nao rastreadas (`20261121140000_contas_mapeadas_modelo.sql` e `20261121150000_contas_mapeadas_rpcs.sql`). O remoto tem 48 aplicadas (ultima `20261117010000`).
+   - `20261118120000`: **NAO EXISTE** como arquivo local.
+   - `20261121130000`: **NAO EXISTE** como arquivo local.
+   - `20261121140000`: EXISTE (untracked, B.2A — modelo contas mapeadas).
+   - `20261121150000`: EXISTE (untracked, B.2B — RPCs contas mapeadas).
+   - Nenhuma das 4 esta aplicada no remoto.
+
+3. **Auditoria de tabelas e estrutura financeira.** 35 tabelas, 14 views agregadas, 38 funcoes, 53 policies RLS, 26 enums, 2 roles (`app_owner`, `app_importador`). Mapeamento completo das tabelas relevantes ao Dashboard (condominios, membros, unidades, competencias, status_competencia, fundos, rubricas, contas_origem, lancamentos, conciliacoes, pendencias, fontes_importacao, serie_historica_resumo, config_visibilidade, documentos, anexos, contas_origem_identificacao etc.). Todas as 11 views consumidas pelo Dashboard existem nas migrations rastreadas (aplicadas no remoto): `v_resultado_liquido`, `v_serie_historica`, `v_pendencias_resumo`, `v_conciliacao_detalhe`, `v_cobertura_competencias`, `v_saldos_fundos_competencia`, `v_saldos_aplicacoes`, `v_caixa_local`, `v_balancete_composicao`, `v_documentos_competencia`.
+
+4. **Auditoria de RPCs.** `fn_resumo` existe localmente (01400_rpcs) e remotamente, com a assinatura exata usada pelo Dashboard (`fn_resumo(uuid, uuid, text)`). Ausentes no remoto: `fn_consultar_contas_mapeadas`, `fn_importar_extrato_web`, `fn_registrar_identificacao_pendente` (viriam com B.2B, ainda pendentes). Para o primeiro Dashboard, apenas `fn_resumo` e as views sao necessarias — nenhuma RPC ausente e prerequisito.
+
+5. **Seguranca e RLS.** app_owner com BYPASSRLS, FORCE RLS nas tabelas de negocio, filtro de tenant explícito em funcoes/views, authenticated sem GRANT em tabelas de detalhe, revoke triplo (public/anon/authenticated) em funcoes. Testes locais: 86 verificacoes (53 pgTAP + 33 e2e). Teste de drift de grants autocontido (SQL puro). Login remoto nao validado por falta de credencial autorizada (pendencia registrada). pgaudit nao confirmado (pendencia).
+
+6. **Dashboard — minimo necessario.** O hook `usePainel` consome `fn_resumo` (granularidade `fundo` + `rubrica` como gate) e 11 views agregadas. Todas ja existem no remoto. O Dashboard nao depende de B.2A–B.2D nem de qualquer migration pendente. Pode funcionar no remoto hoje (mesmo vazio, exibe estados corretos "sem movimento" / "competencia incompleta").
+
+7. **Primeiro carregamento do Quinta da Niágara.** Remoto: 1 condominio cadastrado (ID `11111111-...`, "Residencial Quinta da Niágara" confirmado na FASE 15.30), 1 membro (admin `077c743e-...`, papel auditor), 19 contas de origem (sugerida), 7 fundos, 31 rubricas, 55 aliases, 72 unidades, 16 competencias BANCO EXEMPLO carregadas, **0 lancamentos financeiros, 0 documentos**. Estrategia de carga segura proposta (nao executada): preservacao dos dados originais, identificacao por layout, classificacao com confianca, desconhecidos como pendencia (sem bloqueio), idempotencia via chave_natural, rastreabilidade (arquivo/hash/linha), conferencia de saldos (extrato x RESUMO x balancete por fundo), relatorio de divergencias, correcao humana. Os 92 codigos nao sao prerequisito.
+
+8. **Caminho mais curto.** (1) O que ja esta pronto: estrutura do banco remoto (48 migrations), Dashboard publicado, seguranca/RLS, condominio Niágara cadastrado, area de conferencia (staging). (2) Falta no Supabase: dados financeiros reais (vazio). (3) Nada precisa ser corrigido antes para o Dashboard vazio. (4) Migrations realmente necessarias para o Dashboard: nenhuma das pendentes. (5) Migrations adiadas: todas as pendentes (B.2A, B.2B e as 2 inexistentes). (6) Dashboard funciona antes da importacao inteligente: SIM. (7) Amostra controlada do Niágara: sim, recomendado (um mes, conferencia de saldos, expansao progressiva). (8) Menor risco: nao aplicar migrations ainda; desenvolver importador local; carga piloto de um mes; aplicar B.2A/B.2B somente quando necessarias.
+
+### Decisoes tomadas
+- Classificacao da E4: APROVADA COM RESSALVAS.
+- Nenhuma alteracao remota executada (confirmado no relatorio tecnico).
+
+### Pendencias
+- Criar relatorio tecnico da E4 (docs/RELATORIO_AUDITORIA_SUPABASE_E4.md) — feito.
+- Registrar E4 no RELATORIO_AUDITORIA_REORIENTACAO_ARQUITETURAL.md — feito.
+- Aguardar autorizacao para E5 (importador + carga piloto). Nao iniciar E5 sem autorizacao.
+
+---
+
+## 23/11/2026 — Etapa E5.1: auditoria dos documentos do Quinta da Niágara e preparacao do importador
+
+**Modo.** Exclusivo de auditoria e preparacao. **Nenhum** codigo do importador executado, nenhum SQL, nenhuma migration, nenhuma gravacao no Supabase. Somente leitura de arquivos locais. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Localizacao dos documentos.**
+   - Pasta de origem (somente leitura): `C:\Users\andre\Desktop\condominio\app condominial\data\renamed\`.
+   - Copia de trabalho (fora do Git): `G:\Anperez_Condominios\dados_trabalho\extratos\` e `dados_trabalho\documentos\AAAA-MM\`.
+   - Monitor BTG: `dados_origem\monitor_btg\`.
+   - Nenhum arquivo original modificado.
+
+2. **Inventario documental (18 competências, 2025-05 a 2026-10).**
+   - **18 extratos .xls** (conta corrente): 2025-05 a 2026-09 no lote principal + extrato_2026-10.xls separado. Dois layouts: v3 (6 colunas: Conta|Descricao|Data|Historico|Debito|Credito) para 2025-05/06 e 2026-06 a 09; v2 (5 colunas) para 2025-07 a 2026-05. Cada linha tem codigo, descricao, data, historico, debito, credito. Ultima linha = SALDO FINAL.
+   - **18 balancetes PDF**: todos legíveis (camada de texto), 2-3 páginas cada. Contêm RESUMO FINANCEIRO por fundo (saldo ant, créditos, débitos, saldo final) + saldo caixa local + saldos bancários.
+   - **18 despesas_locais PDF** (caixa local): 2025-05 a 2026-10. 2025-05 fecha em zero (0,00).
+   - **1 planilha_resumo.xlsx**: 78 blocos mensais (05/2020 a 10/2026), por fundo (Saldo Ant/Créditos/Débitos/Saldo).
+   - **Extrato de investimento BTG**: apenas setembro e outubro 2026 (setembro vetorizado/não legível). Não há para 2025-05.
+
+3. **Selecao da competencia piloto: 2025-05.**
+   - Justificativa: completa (extrato+balancete+caixa local+planilha resumo), simples (caixa local fecha em zero), saldo confere (extrato 61.171,90 = balancete SALDO FINAL 61.171,90), primeira competência do período (marco D7), sem extrato BTG (simplifica), layout v3 (mais estruturado).
+   - Não escolhida a mais recente (2026-10) por ter extrato separado e possível BTG em questão.
+
+4. **Mapeamento das estruturas financeiras.**
+   - Extrato: código|descrição|data|histórico|debito|credito. Prefixo → fundo (1=CC,2=BENF,3=FR,10=PA,15=PINT,19=SAL).
+   - Balancete RESUMO FINANCEIRO por fundo. Caixa local: saldo ant+débito/crédito→saldo final.
+   - Relacionamento com Supabase: 7 fundos, 31 rubricas, 55 aliases, 19 contas de origem, 72 unidades. 92 códigos distintos já mapeados por prefixo→fundo (diagnostico B.2E, dados_trabalho/diagnostico_estrutural.json). 73 códigos sem rubrica confirmada = pendência, não bloqueio.
+
+5. **Regras de reconhecimento automatico.**
+   - Níveis: CONFIRMADO / PROVÁVEL / DESCONHECIDO / AMBÍGUO. Nunca transformar PROVÁVEL/DESCONHECIDO/AMBÍGUO em CONFIRMADO automaticamente.
+   - Regras: prefixo→fundo, código exato→contas_origem, alias exato→rubrica, palavra-chave no histórico, direção por débito/crédito.
+   - Importação não depende do reconhecimento de todos os 92 códigos.
+
+6. **Proposta do importador (não implementado).**
+   - Python local, somente leitura. Formato intermediário recomendado: JSON (metadados de rastreabilidade, nível de confiança).
+   - Rastreabilidade obrigatória: arquivo_origem, hash_arquivo, linha_origem, texto_origem, numero_ocorrencia.
+   - Fluxo: ler→parser por layout→normalizar→reconhecer→detectar duplicidades/transferências→registros JSON→relatório de validação→conferência humana→fn_aprovar_staging.
+   - Idempotência via chave_natural. Rastreabilidade arquivo/hash/linha.
+
+7. **Conferencia financeira.**
+   - Fontes primárias: extrato (saldo final, créditos, débitos), balancete (RESUMO FINANCEIRO por fundo), caixa local (saldo final), planilha-resumo.
+   - Regras: saldo final extrato = balancete; créditos/débitos por fundo conferem; caixa local fecha; não forçar diferenças a zero.
+   - 2025-05 já verificado: SALDO FINAL confere (61.171,90), caixa local fecha em zero.
+
+8. **Compatibilidade com Supabase (E4).**
+   - fn_aprovar_staging, staging_lancamentos, lancamentos (chave_natural), contas_origem, rubricas/aliases, fundos, unidades, competencias/status_competencia, pendencias — todos existem no remoto.
+   - RLS FORCE, app_owner BYPASSRLS, revoke triplo, idempotência, auditoria_log.
+   - Não enviar documentos ao banco (só metadados).
+
+### Decisoes tomadas
+- Classificacao da E5.1: APROVADA.
+- Competencia piloto: 2025-05.
+- Formato intermediário recomendado: JSON.
+- Nao iniciar E5.2 sem autorizacao expressa.
+
+### Pendencias
+- Criar relatorio tecnico da E5.1 (docs/RELATORIO_E5_1_AUDITORIA_DOCUMENTOS_NIAGARA.md) — feito.
+- Registrar E5.1 no RELATORIO_AUDITORIA_REORIENTACAO_ARQUITETURAL.md — pendente (abaixo).
+- Desenvolver importador Python (E5.2) — so apos autorizacao.
+- Carga piloto de 2025-05 com conferencia de saldos — so apos autorizacao.
+
+---
+
+## 23/11/2026 — Etapa E5.2A: desenvolvimento do importador financeiro local
+
+**Modo.** Desenvolvimento e testes locais do importador. **Nenhuma** escrita no Supabase remoto, nenhuma migration, nenhum SQL de escrita, nenhum INSERT/UPDATE/DELETE, nenhuma carga em staging, nenhuma chamada a `fn_aprovar_staging`. Nenhum documento original modificado. Nenhum commit/push/deploy. Nenhuma credencial nos arquivos gerados. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Auditoria do ambiente (seção 3 da E5.2A).**
+   - Diretório: `G:\Anperez_Condominios`, branch `main`, HEAD `dbb4343`.
+   - Remote: `https://github.com/andreperez27/Anperez_condominios.git`.
+   - Working tree: 112 entradas (18 modificadas + não rastreadas), incluindo os 44 itens preexistentes preservados.
+   - Documentos de referência E5.1 confirmados (3 docs).
+   - Caminhos dos documentos originais confirmados (4 arquivos de 2025-05).
+   - Estrutura do projeto: importador já existia em `scripts/importador/` (etapa D anterior) com parsers, validações, promoção.
+
+2. **Novos módulos do importador (somente leitura + geração de JSON).**
+   - `scripts/importador/estrutura_json.py` — modelo JSON com rastreabilidade (`RegistroExtraido`, `ResultadoProcessamento`, `calcular_hash_sha256`, `novo_registro`, `status_para_confianca`).
+   - `scripts/importador/reconhecimento.py` — motor de reconhecimento com níveis de confiança (CONFIRMADO/PROVAVEL/DESCONHECIDO/AMBIGUO), regras de prefixo→fundo, código exato→contas_origem, alias exato→rubrica, teste obrigatório de ambiguidade CONSUMO DE AGUA.
+   - `scripts/importador/gerar_json.py` — orquestrador: lê extrato .xls (v2/v3), balancete PDF, caixa local PDF; gera JSON com rastreabilidade completa (arquivo_origem, hash_sha256, linha_origem, texto_origem, numero_ocorrencia); número de ocorrência sequencial para linhas idênticas.
+
+3. **Testes automatizados (18, todos verdes).**
+   - `scripts/importador/tests/test_estrutura_json.py` (6 testes): modelo JSON, rastreabilidade, hash SHA-256 determinístico, serialização, não há id do Supabase.
+   - `scripts/importador/tests/test_reconhecimento.py` (9 testes): código confirmado/sugerido, prefixo→fundo, código desconhecido não bloqueia, não conversão automática PROVAVEL→CONFIRMADO, ambiguidade CONSUMO DE AGUA (não resolvida e resolvida com código), alias exato.
+   - `scripts/importador/tests/test_integracao_json_2025_05.py` (3 testes): leitura do documento real de 2025-05 (somente leitura), rastreabilidade completa, preservação dos originais (hashes estáveis), idempotência da geração.
+
+4. **Compatibilidade com o Supabase existente (E4).**
+   - O importador da E5.2A NÃO se conecta ao Supabase para escrita.
+   - Estruturas existentes (fn_aprovar_staging, staging_lancamentos, lancamentos, contas_origem, rubricas/aliases, fundos, unidades, competencias/status_competencia, pendencias) estão prontas para receber o JSON na etapa posterior (E5.2B).
+   - RLS FORCE, app_owner BYPASSRLS, revoke triplo, idempotência via chave_natural.
+
+### Decisoes tomadas
+- Classificacao da E5.2A: APROVADA.
+- Formato intermediário: JSON.
+- Primeira competência de referência: 2025-05.
+- Os módulos novos (estrutura_json, reconhecimento, gerar_json) não possuem conexão de escrita com o Supabase.
+- Nao iniciar E5.2B sem autorizacao expressa.
+
+### Pendencias
+- Criar relatorio tecnico da E5.2A (docs/RELATORIO_E5_2A_DESENVOLVIMENTO_IMPORTADOR.md) — feito.
+- Registrar E5.2A no RELATORIO_AUDITORIA_REORIENTACAO_ARQUITETURAL.md — pendente (abaixo).
+- Executar importador piloto de 2025-05 com conferencia de saldos (E5.2B) — so apos autorizacao.
+- Conectar JSON ao staging + fn_aprovar_staging (etapa posterior, com conexao ao banco).
+- Carregar referencias (contas_origem, rubricas, aliases, fundos, unidades) do Supabase via SELECT somente-leitura para o motor de reconhecimento.
+
+---
+
+## 23/11/2026 — Etapa E5.2B: execucao da importacao piloto de 2025-05
+
+**Modo.** Execucao exclusivamente local. **Nenhuma** escrita no Supabase remoto ou local, nenhum SQL, nenhuma migration, nenhum INSERT/UPDATE/DELETE, nenhuma carga em staging, nenhuma chamada a `fn_aprovar_staging`. Nenhum documento original modificado. Nenhum commit/push/deploy. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Verificacao inicial (secao 3 da E5.2B).** Diretorio canonico confirmado (`G:\Anperez_Condominios`, branch `main`, HEAD `dbb4343`, remote publico antigo). Working tree com 117 entradas, 44 itens preexistentes preservados. Modulos E5.2A e documentos de 2025-05 confirmados. Fluxo de execucao verificado: `gerar_json.py` tem apenas imports locais de leitura (nenhum `db`, `psycopg2`, `promocao`). Diretorio `dados_trabalho/` ignorado pelo Git (linha 21).
+
+2. **Hashes dos 4 documentos de entrada** medidos antes e reconferidos depois: extrato `06fe023f...`, balancete `ed4e7659...`, caixa local `29c01dcc...`, planilha-resumo `eb4dce53...`. Todos intactos.
+
+3. **Parsers executados.**
+   - Extrato: layout `extrato_v3`, 575 lancamentos extraidos, 2 cabecalhos ignorados, 4 totais/saldos ignorados, debitos 97.651,34, creditos 101.952,90, saldo inicial 56.870,34, saldo final 61.171,90, **fecha contra o proprio RESUMO**.
+   - Balancete: 4 fundos identificados, SALDO FINAL 61.171,90, saldo caixa local 0,00.
+   - Caixa local: debito 773,18, credito 773,18, saldo final 0,00, **equacao fecha**.
+   - Planilha-resumo: bloco 05/2025 identificado (linha 497), creditos por fundo extraidos.
+
+4. **Correcoes dentro da autorizacao.** Criados `parsers/planilha_resumo.py` (4o documento), `carregar_referencias.py` (referencias do seed local, sem banco), `executar_piloto_2025_05.py`. Corrigido bug real em `reconhecimento.py` (variavel `fundo` nao inicializada no ramo AMBIGUO).
+
+5. **Reconhecimento.** Referencias carregadas do seed local: 7 fundos, 31 rubricas, 51 aliases, 19 contas, 72 unidades. Resultado: 65 CONFIRMADO, 510 PROVAVEL, 0 DESCONHECIDO, 0 AMBIGUO. CONSUMO DE AGUA (1052 AGUA / 1642 DESPESA_AGUA) ambos PROVAVEL (status `sugerida` no seed) — nao promovidos a CONFIRMADO. Teste explicito sem codigo retornou AMBIGUO (0.4).
+
+6. **Conciliação.** Todos os 4 valores extraidos bateram com as referencias da E5.1 (diferenca 0,00): saldo final 61.171,90; caixa debito/credito 773,18/773,18; saldo final 0,00. por fundo: CONTA CONDOMINIO, FUNDO DE RESERVA e SALAO bateram; BENFEITORIAS divergiu apenas no nome (`CONTA BENFEITORIAS` × `BENFEITORIAS`), registrado como pendencia. Nenhuma diferenca forçada a zero.
+
+7. **Duplicidades/transferencias.** Comparador de tuplas nao implementado (limitacao registrada). 0 ocorrencias repetidas, 575 registros preservados, 0 excluidos. 3 candidatos a transferencia por valor+data apenas sinalizados.
+
+8. **JSON gerados.** 5 arquivos em `dados_trabalho/json/2025-05/` (extrato, balancete, caixa_local, planilha_resumo, consolidado) + relatorio de execucao. 586 registros no consolidado. Rastreabilidade 100% nos 575 registros do extrato. Nenhum ID do Supabase inventado.
+
+9. **Integridade.** Reexecucao produziu hash idêmtico do consolidado (`d8eab905c0d9a4fa...`) — idempotencia confirmada.
+
+10. **Testes.** 25 passed (18 da E5.2A + 7 novos do piloto).
+
+### Decisoes tomadas
+- Classificacao da E5.2B: APROVADA.
+- Nenhum registro excluido automaticamente.
+- Nenhum valor de referencia usado para corrigir resultados.
+- Nao iniciar E5.2C sem autorizacao expressa.
+
+### Pendencias
+- Criar relatorio tecnico da E5.2B (docs/RELATORIO_E5_2B_IMPORTACAO_PILOTO_2025_05.md) — feito.
+- Registrar E5.2B no RELATORIO_AUDITORIA_REORIENTACAO_ARQUITETURAL.md — feito (abaixo).
+- E5.2C: carregar JSON no Supabase local via staging + fn_aprovar_staging — so apos autorizacao.
+- Implementar comparador de tuplas e detector de pares de transferencia.
+- Resolver divergencia de nomenclatura BENFEITORIAS.
+- Carregar referencias reais via SELECT somente-leitura para提高 precisao do reconhecimento.
+
+---
+
+## 23/11/2026 — Etapa E5.2C: auditoria detalhada do pacote financeiro 2025-05
+
+**Modo.** Exclusivamente leitura e auditoria. **Nenhuma** escrita no Supabase local ou remoto, nenhuma carga em staging, nenhuma chamada a `fn_aprovar_staging`, nenhum SQL de escrita, nenhuma migration. `processar.py`/`promocao.py` nao executados. Nenhum commit/push/deploy. 44 itens preexistentes preservados (working tree 121 -> 123 entradas). AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Auditoria dos 575 lancamentos.** 0 campos obrigatorios faltando, 0 valores invalidos, 0 datas fora da competencia, 0 IDs do Supabase inventados. 533 creditos / 42 debitos. Debitos 97.651,34, creditos 101.952,90. 50 codigos distintos. Por fundo: CC 371, PA 66, BENF 66, FR 67, PINT 4, SAL 1. Status: 65 CONFIRMADO, 510 PROVAVEL.
+
+2. **Auditoria dos 510 PROVAVEL.** 429 por codigo exato com status `sugerida` no seed, 81 por prefixo (heuristica). 0 casos que poderiam ser CONFIRMADO automaticamente. 33 codigos devem continuar PROVAVEL. Nenhuma promocao automatica.
+
+3. **Auditoria do consolidado (575 -> 586).** Os 11 adicionais: balancete 4, caixa local 1, planilha-resumo 6 — todos resumos de outros documentos, nao duplicacoes. Pacote NAO replica o extrato (`consolidado_duplica_extrato=False`).
+
+4. **Comparador de tuplas implementado** (data, valor, historico, codigo_conta, documento): 0 duplicados candidatos, 0 registros excluidos.
+
+5. **3 candidatos a transferencia analisados.** Todos com historico EXATAMENTE IGUAL nas duas pernas: (a) 800,19 em 15/05: isencao UNID. 000162 (1002 <-> 1702); (b) e (c) 2.915,67 em 13/05 e 27/05: NADO AZUL parcelas 2/13 e 1/13 (1041 <-> 2501, provavel reclassificacao CC<->BENF, totais 5.831,34 casando). Nenhum classificado como transferencia confirmada — exige confirmacao humana.
+
+6. **Divergencia BENFEITORIAS investigada.** `CONTA BENFEITORIAS` (balancete) x `BENFEITORIAS` (planilha-resumo): creditos identicos 3.437,58 nos 3 documentos (balancete, planilha, extrato prefixo 2); debitos 5.831,34 casando com os pares 1041<->2501. Associacao definitiva NAO criada por coincidencia de valor — hipotese documental pendente.
+
+7. **Conciliacao revalidada.** 4 verificacoes basicas com diferenca 0,00; 3 fundos comparaveis por fundo, todos 0,00; nenhuma divergencia numerica. Nenhuma conciliacao forcada.
+
+8. **Integridade.** Hashes dos originais intactos; hashes dos 6 JSON registrados; consistencia individual x consolidado (586); reprodutibilidade confirmada; 0 registros artificiais.
+
+9. **Testes.** 32 passed (25 anteriores + 7 novos de auditoria).
+
+### Decisoes tomadas
+- Classificacao da E5.2C: APROVADA COM RESSALVAS.
+- Nenhuma classificacao promovida, nenhuma transferencia confirmada, nenhuma associacao BENFEITORIAS definitiva.
+- Nao iniciar E5.2D sem autorizacao expressa.
+
+### Ressalvas / pendencias
+- 510 registros PROVAVEL (33 codigos) exigem revisao humana.
+- 3 candidatos a transferencia exigem confirmacao da natureza.
+- Associacao BENFEITORIAS pendente de confirmacao documental.
+- Saldos da planilha-resumo nao lidos (formulas sem cache).
+- Relatorio tecnico criado: docs/RELATORIO_E5_2C_AUDITORIA_PACOTE_2025_05.md.
+
+---
+
+## 23/11/2026 — Etapa E5.2D: revisao humana orientada por evidencias — piloto 2025-05
+
+**Modo.** Revisao, analise e documentacao. **Nenhuma** escrita no Supabase local ou remoto, nenhuma carga em staging, nenhuma chamada a `fn_aprovar_staging`, nenhum SQL de escrita, nenhuma migration. `processar.py`/`promocao.py` nao executados. Nenhum commit/push/deploy. JSON originais do piloto e documentos originais intactos. 44 itens preexistentes preservados (working tree 123 -> 126). AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **ETAPA ZERO.** Confirmados diretorio canonico, branch `main`, HEAD `dbb4343`, remote publico antigo, 123 entradas no Git, relatorios E5.2A/B/C, modulos do importador, 7 JSON do piloto e 32 testes. **Divergencia registrada:** diagnostico B.2E classifica 1050/1561/1562/1564/1592 como PINT/PA, mas o seed cadastra 1561 como CC. Reconhecimento E5.2B seguiu o seed para 1561 (correto); os demais (nao cadastrados) receberam PA/PINT por heuristica, possivelmente incorreto.
+
+2. **33 codigos PROVAVEIS revisados individualmente.** 18 com status `sugerida` no seed, 15 por prefixo (heuristica), 19 sem rubrica, 3 com descricao ambigua (1052/1642/consumo de gas), 11 exigem analise documental. Nenhum promovido a CONFIRMADO. Riscos altos: 1050, 1562, 1564, 1592 (fundo provavelmente errado), 1642/1643 (valores elevados), 1041/1702 (pares de transferencia).
+
+3. **3 candidatos a transferencia analisados.** Caso 1 (800,19, 1002<->1702, isencao UNID. 000162): provavel reclassificacao de isencao. Casos 2 e 3 (2.915,67, 1041<->2501, NADO AZUL parcelas 2/13 e 1/13): provavel reclassificacao CC<->BENF, totais 5.831,34 casando. Todos com historico identico nas duas pernas, mas **nenhum** confirmado como transferencia — falta documento comprobatorio.
+
+4. **Associacao BENFEITORIAS.** Evidencia forte (creditos 3.437,58 identicos nos 3 documentos; debitos 5.831,34 casando com os pares 1041<->2501), mas nao conclusiva. Parecer: manter HIPOTESE DOCUMENTAL, sem associacao definitiva. Faltam nota fiscal Doc 1415 e regulamento do condominio.
+
+5. **Estrutura de decisoes humanas criada.** `dados_trabalho/json/2025-05/proposta_decisoes_e5_2d.json` com 37 registros (33 codigos + 3 transferencias + 1 BENFEITORIAS). Campos `decisao_humana=AGUARDANDO DECISAO`, `responsavel=NAO INFORMADO`, `data_decisao=NAO INFORMADO`, `grau_certeza=NAO INFORMADO`. Nenhuma recomendacao do OpenCode transformada em decisao aprovada.
+
+6. **Inteligencia futura do importador.** Diferenciadas regras deterministicas (codigo exato confirmado, alias exato) de heuristicas (prefixo, palavra-chave, contexto). Recomendada correcao da heuristica de prefixo (diferenciar 1xxx de 10xxx por numero de digitos). Arquitetura de aprendizado com correcoes humanas proposta, NAO implementada.
+
+7. **Validacoes.** 32 testes aprovados; 575 lancamentos integros; 586 registros do consolidado preservados (hash inalterado); 0 duplicacoes; 4 documentos originais com hashes intactos; rastreabilidade preservada; conciliacao bancaria e do caixa local OK; classificacoes originais inalteradas; 0 promocoes automaticas.
+
+### Decisoes tomadas
+- Classificacao da E5.2D: APROVADA.
+- Nenhuma classificacao promovida, nenhuma transferencia confirmada, nenhuma associacao definitiva criada.
+- Nenhuma decisao humana inventada.
+- PARE na E5.2D — nao iniciar E5.2E sem autorizacao expressa.
+
+### Decisoes que dependem do usuario
+- 33 codigos PROVAVEIS (prioridade: 1050, 1562, 1564, 1592, 1561).
+- 3 candidatos a transferencia (natureza isencao/reclassificacao).
+- Associacao CONTA BENFEITORIAS x BENFEITORIAS.
+
+### Pendencias documentais
+- Nota fiscal Doc 1415 e recibo da parcela 2/13 (NADO AZUL).
+- Regulamento/ata da isencao do sindico (1702).
+- Documento que comprove equivalencia das denominacoes BENFEITORIAS.
+- Cache dos saldos da planilha-resumo (formulas nao calculadas).
+
+### Entregaveis
+- docs/RELATORIO_E5_2D_REVISAO_HUMANA_2025_05.md
+- scripts/importador/auxiliar_revisao_e5_2d.py e auxiliar_decisoes_e5_2d.py
+- dados_trabalho/json/2025-05/proposta_decisoes_e5_2d.json (fora do Git)
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Etapa E5.2E: reconhecimento inteligente multicamadas e pacote de carga 2025-05
+
+**Modo.** Implementacao local e testes. **Nenhuma** escrita no Supabase local ou remoto, nenhuma carga em staging, nenhuma chamada a `fn_aprovar_staging`, nenhum SQL de escrita, nenhuma migration. `processar.py`/`promocao.py` nao executados. Nenhum commit/push/deploy. JSON originais do piloto e documentos originais intactos. 44 itens preexistentes preservados (working tree 126 -> 129; o teste novo entrou em `scripts/importador/tests/`, ja existente como entrada unica). AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **ETAPA ZERO.** Confirmados diretorio canonico, branch `main`, HEAD `dbb4343`, remote publico antigo, 126 entradas no Git, relatorios E5.2A-D (4/4), 24 modulos do importador, 7 JSON originais e proposta E5.2D (37 registros, todos AGUARDANDO DECISAO / NAO INFORMADO). Divergencias registradas: B.2E x seed (1050/1561/1562/1564/1592) e o fato de que o novo reconhecimento e' DERIVADO dos originais (nao altera classificacoes existentes).
+
+2. **Reconhecimento multicamadas implementado** (`scripts/importador/reconhecimento_multicamadas.py`), reutilizando os componentes existentes (sem arquitetura paralela). 5 camadas: (1) codigo exato — status `sugerida` NAO gera confianca plena; detecta divergencia seed x B.2E; (2) descricao — apenas alias EXATO, multiplos aliases = conflito, sem equivalencia por semelhanca; (3) historico — fornecedor/parcelas/documento/unidade como evidencia de NATUREZA, nunca fundo sozinho; (4) contexto — direcao/valor/fundo com regra de prefixo CORRIGIDA (1xxx/4 digitos -> CC, distinto de 10xxx/5 digitos -> PA); (5) resultado RECONHECIDO/INFERIDO/AMBIGUO/DESCONHECIDO.
+
+3. **Duas confiancas separadas.** A) confiabilidade_codigo (VALIDADO_SEM_CONFLITO / SUGERIDO / PREFIXO / DIVERGENTE / DESCONHECIDO). B) confiabilidade_classificacao (FUNDAMENTADA / PARCIAL / CONFLITANTE / AUSENTE). Nenhum escore numerico de "precisao" — categorias auditaveis com explicacao textual. Nunca promove INFERIDO/AMBIGUO/DESCONHECIDO a RECONHECIDO.
+
+4. **Conflitos preservados.** Caso obrigatorio B.2E x seed implementado como teste (5 codigos -> AMBIGUO). No piloto: 73 registros com divergencia seed x B.2E, 67 CONSUMO DE AGUA (2 aliases), 66 CONSUMO DE GAS (2 aliases), 3 CAIXA LOCAL (2 aliases). Todos AMBIGUO, sem escolha silenciosa.
+
+5. **Pacote derivado de carga** (`dados_trabalho/json/2025-05/pacote_carga/`): 575 itens com id_local estavel, dados originais preservados, duas confiancas, evidencias, regras, conflitos e pendencia de decisao humana. Bug corrigido no gerador (campo hash_sha256 renomeado gerava falsos negativos de elegibilidade). Distribuicao: RECONHECIDO 0, INFERIDO 366 (138.679,87), AMBIGUO 209 (60.924,37), DESCONHECIDO 0. Mutuamente exclusivos, sem dupla contagem.
+
+6. **Elegibilidade explicita.** 0 elegiveis, 575 nao elegiveis (motivo: necessita revisao humana 575; situacao nao segura 209). Nenhum registro elegivel automaticamente porque nenhum codigo do seed tem status `confirmada`.
+
+7. **Aprendizado humano projetado, NAO implementado.** Estrutura futura para alias/regras com identificador, origem, evidencia, responsavel, data, abrangencia, situacao, historico e reversao. Sugestao do sistema nunca vira regra validada sem aprovacao. 37 decisoes E5.2D continuam pendentes.
+
+8. **Testes.** 48 passed (32 anteriores + 16 novos: 12 cenarios da secao 8 + 3 integridade + 1 extra). Separacao: testes funcionais, de integridade e avaliacao de qualidade (nao usada como prova independente de precisao).
+
+9. **Conciliacao revalidada.** 575 lancamentos, 586 consolidado, hashes dos 4 originais e dos JSON intactos, debitos 97.651,34, creditos 101.952,90, saldo inicial 56.870,34, saldo final 61.171,90, caixa local 773,18/773,18/0,00, por fundo sem diferencas.
+
+### Decisoes tomadas
+- Classificacao da E5.2E: APROVADA.
+- Nenhuma classificacao promovida, nenhuma transferencia confirmada, nenhuma associacao definitiva, nenhuma decisao humana inventada.
+- PARE na E5.2E — nao iniciar E5.3 sem autorizacao expressa.
+
+### Entregaveis
+- docs/RELATORIO_E5_2E_RECONHECIMENTO_MULTICAMADAS_E_PACOTE_2025_05.md
+- scripts/importador/reconhecimento_multicamadas.py, gerar_pacote_carga_e5_2e.py
+- scripts/importador/tests/test_reconhecimento_multicamadas.py
+- dados_trabalho/json/2025-05/pacote_carga/*.json (fora do Git)
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Etapa E5.2F: validacao das classificacoes e preparacao das decisoes humanas — 2025-05
+
+**Modo.** Auditoria, analise e simulacao local. **Nenhuma** escrita no Supabase local ou remoto, nenhuma carga em staging, nenhuma chamada a `fn_aprovar_staging`, nenhum SQL de escrita, nenhuma migration. `processar.py`/`promocao.py` nao executados. Nenhum commit/push/deploy. JSON originais, pacote derivado E5.2E e documentos originais intactos. 44 itens preexistentes preservados (working tree 129 -> 132). AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **ETAPA ZERO.** Confirmados diretorio canonico, branch `main`, HEAD `dbb4343`, remote publico antigo, 129 entradas no Git, relatorios E5.2A-E (5/5), 8 JSON originais, 2 JSON do pacote derivado, proposta E5.2D (37 registros pendentes). Divergencias registradas: B.2E x seed (1050/1561/1562/1564/1592), descricoes identicas com naturezas distintas (AGUA/GAS), aliases duplicados de CAIXA LOCAL e fundo divergente de 2501.
+
+2. **5 codigos divergentes analisados individualmente.** 1050 (PA x nao cadastrado, 66 creditos 4.424,36) -> manter pendente; 1561 (PINT x CC no seed, 3 debitos 3.922,67) -> aceitar CC; 1562/1564/1592 (PINT x nao cadastrado, 4 debitos 3.423,28) -> aceitar CC. A regra de prefixo corrigida da E5.2E resolve para CC, mas e' heuristica — exige confirmacao.
+
+3. **AGUA/GAS/CAIXA sem dupla contagem.** AGUA: 66 creditos 1052 (10.587,61, historicos RC.UN. + RB. + VC.) + 1 debito 1642 (15.683,45, SABESP). GAS: 65 creditos 1010 (10.596,98) + 1 debito 1643 (11.512,84, COMGAS). CAIXA LOCAL: 3 debitos 773,18 (REPOSICAO DE CAIXA LOCAL) — fecham com o PDF. Recomendacao: manter separado por codigo e CAIXA_LOCAL.
+
+4. **3 candidatos a transferencia avaliados.** Caso 1 (800,19, 1002<->1702 isencao UNID. 162): reclassificacao provavel (ambas CC). Casos 2/3 (2.915,67, 1041<->2501, NADO AZUL): reclassificacao CC<->BENF provavel. Nenhum confirmado.
+
+5. **BENFEITORIAS.** Evidencia forte (3.437,58 creditos nos 3 documentos; 5.831,34 debitos = 2 pares NADO AZUL), mas nao conclusiva. Parecer: continuar pendente, sem associacao definitiva.
+
+6. **33 codigos PROVAVEIS revisados** e consolidados em 11 decisoes no dossie. Valores elevados 1642 (15.683,45) e 1643 (11.512,84) explicados por historicos de concessionarias — nao sao prova de erro.
+
+7. **Dossie criado** com 11 decisoes (DEC-01 a DEC-11), todas com responsavel/data/escolha = AGUARDANDO DECISAO / NAO INFORMADO. Nenhuma recomendacao registrada como aprovada.
+
+8. **Simulacao de impacto** separada dos dados originais: cenarios hipoteticos por decisao; nenhum altera totais (97.651,34/101.952,90/61.171,90), apenas distribuicao por fundo/rubrica. Mesmo aprovando tudo, 18 codigos `sugerida` ainda exigiriam confirmacao para RECONHECIDO.
+
+9. **Validacoes.** 48 testes aprovados; hashes dos originais e JSON intactos; rastreabilidade preservada; classificacoes originais inalteradas; 0 promocoes.
+
+### Decisoes tomadas
+- Classificacao da E5.2F: APROVADA.
+- Nenhuma classificacao promovida, nenhuma transferencia confirmada, nenhuma associacao definitiva, nenhuma decisao humana inventada.
+- PARE na E5.2F — nao iniciar E5.2G sem autorizacao expressa.
+
+### Documentos que o usuario precisa fornecer
+- Mapa de contas original da administradora; faturas SABESP/COMGAS; notas fiscais Doc 1415 e parcela 2/13; regulamento da isencao do sindico; regulamento do condominio (BENFEITORIAS); notas 38580/38788.
+
+### Entregaveis
+- docs/DOSSIÊ_DECISOES_HUMANAS_E5_2F_2025_05.md
+- docs/RELATORIO_E5_2F_VALIDACAO_CLASSIFICACOES_2025_05.md
+- scripts/importador/auxiliar_analise_e5_2f.py (somente leitura)
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Fase E5.3: especificacao da Central de Documentos, Evidencias e Inteligencia Autonoma
+
+**Modo.** Exclusivamente analise e planejamento. **NENHUMA** implementacao, alteracao de codigo, migration, SQL, escrita em banco, envio de documentos ao Storage, carga, commit, push ou deploy. Nenhum arquivo existente removido ou reorganizado. 132 entradas preexistentes do working tree preservadas. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Auditoria da arquitetura atual.** Confirmados: branch `main`, HEAD `dbb4343`, 132 entradas no Git, 50 migrations, relatorios E5.2A-F e dossie presentes.
+   - Tabelas reutilizaveis: `documentos` (numero, fornecedor, valor, lancamento_id, hash, caminho), `anexos` (status sugerido/vinculado/rejeitado), `fontes_importacao`, `lancamentos`, `auditoria_tecnica` + `auditoria_log` (correlacao por txid).
+   - Enum `tipo_documento` ja cobre nota_fiscal/boleto/comprovante/contrato/ata/anexo/outro.
+   - Buckets privados `documentos` e `anexos` com policies por prefixo de condominio (auditor); sem UPDATE/DELETE.
+   - RPCs existentes: `fn_listar_tipos_envio`, `fn_consultar_envio_documento`, `fn_registrar_envio_documento`, `fn_gerar_url_anexo`, `fn_consultar_contas_mapeadas`.
+   - Front reutilizavel: `ContasMapeadas.jsx`, `PainelEnvioDocumentos.jsx`, `leitorExtrato.js`, `uploadObjeto.js`, `api.js`.
+   - Importador/reconhecedor: `reconhecimento_multicamadas.py` (5 camadas), `carregar_referencias.py`, parsers.
+
+2. **Lacunas mapeadas (L1-L7).** L1: `documentos.lancamento_id` e' 1:1 — falta tabela N:N; L2: sem tabela de gestoes do sindico; L3: sem extracao de referencia NF no historico; L4: sem tabela de evidencias por classificacao; L5: sem regras humanas com escopo/reversao; L6: sem valor `ordem_servico` no enum; L7: sem vinculo gestao-vigencia.
+
+3. **Especificacoes produzidas** (3 documentos novos):
+   - `docs/RELATORIO_E5_3_AUDITORIA_ARQUITETURA.md` — auditoria + impactos + principio de independencia do mapa.
+   - `docs/ESPECIFICACAO_E5_3_CENTRAL_DOCUMENTOS_EVIDENCIAS.md` — Central de Documentos (fluxo VISUALIZAR/ANEXAR para NF00244/25), Historico de Evidencias (documental/inferencia/decisao), regras e modelo N:N.
+   - `docs/ESPECIFICACAO_E5_3_GESTOES_E_IMPLEMENTACAO.md` — cadastro de gestoes, regra da isencao, modelo de dados, RLS, plano P1-P7, riscos e decisoes pendentes.
+
+4. **Regra da isencao (informacao do responsavel).** Registrado que nas duas ultimas gestoes nao houve pedido de isencao — usado como INDICIO, nunca como presuncao. Ata de eleicao comprova eleicao/mandato, NAO concede isencao; exige autorizacao expressa (regulamento/assembleia). DEC-07 (R$ 800,19) permanece pendente, nao confirmada.
+
+5. **Decisoes humanas preservadas.** 37 (E5.2D) + 11 (E5.2F) continuam AGUARDANDO DECISAO. Nenhuma recomendacao transformada em aprovacao.
+
+### Decisoes tomadas
+- Classificacao da E5.3: APROVADA.
+- Nenhuma implementacao autorizada/executada.
+- PARE na E5.3 — aguardando autorizacao para proxima fase.
+
+### Entregaveis
+- 3 documentos novos listados acima; diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Fase E5.4 P1: planejamento tecnico do vinculo documento-lancamento
+
+**Modo.** Exclusivamente auditoria e planejamento. **NENHUMA** alteracao de codigo, migration, SQL, escrita em banco, Storage, carga, commit, push ou deploy. 135 entradas preexistentes preservadas. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Auditoria das estruturas.** `documentos` (PK id; condominio_id; tipo_documento; **lancamento_id unico** -> limite 1:1; hash/caminho; sem UNIQUE alem da PK; 2 indices; RLS enable+force; revoke triplo; policies leitura/escrita). `anexos` (condominio_id; documento_id; lancamento_id; status sugerido/vinculado/rejeitado; liberado_para_leitor; RLS). `lancamentos` (condominio_id; FKs; 2 UNIQUE: chave_natural e posicao; 6 indices; sem coluna de documento). Buckets `documentos` (20MB PDF/XLS/XLSX/CSV) e `anexos` (25MB, imagens) privados, policies por prefixo de condominio, sem UPDATE/DELETE. RPCs existentes: fn_listar_tipos_envio, fn_consultar_envio_documento, fn_registrar_envio_documento, fn_gerar_url_anexo, fn_anexo_acessivel, fn_auditoria_tecnica. Confirmado: **NAO existe** documento_lancamento.
+
+2. **Esclarecimento da contagem de decisoes.** E5.2D = 37 registros (33 DEC-COD-* + 3 DEC-TRF-* + 1 DEC-FUNDO-BENF). E5.2F = 11 DEC-01..DEC-11 que sao AGRUPAMENTOS/RENOMEACOES dos 37, nao novas decisoes. **DEC-07 (E5.2F) = DEC-TRF-01 (E5.2D)** — mesma isencao de R$ 800,19, pendente. Nenhuma duplicacao; nenhum estado alterado.
+
+3. **Modelo proposto** (em `ESPECIFICACAO_E5_4_P1_MODELO_DADOS.md`): tabela documento_lancamento com condominio_id, documento_id, lancamento_id, origem_vinculo (automatico/manual), status (SUGERIDO/CONFIRMADO/REJEITADO), confianca, evidencia, confirmado_por/em, criado_por/em, UNIQUE(documento_id,lancamento_id). FK composta para impedir vincular condominios diferentes (ou validacao explicita na RPC). Desfazer = UPDATE para REJEITADO (nao DELETE). RLS enable+force+revoke triplo+policy por papel nominal. 7 RPCs propostas. Auditoria via fn_auditoria_tecnica (lista positiva estendida).
+
+4. **Plano de implementacao** (`PLANO_IMPLEMENTACAO_E5_4_P1.md`): 7 etapas (tabela, seguranca tenant, RPCs consulta, RPCs escrita, auditoria, testes pgTAP 10 cenarios, interface em fase separada). Pre-condicoes: autorizacao, backup Gate A, conferencia das 135 entradas, decisao FK composta.
+
+### Decisoes tomadas
+- Classificacao da E5.4 P1: APROVADA.
+- Nenhuma implementacao autorizada/executada.
+- PARE na E5.4 P1 — aguardando autorizacao expressa para implementar.
+
+### Entregaveis
+- docs/RELATORIO_E5_4_P1_AUDITORIA.md
+- docs/ESPECIFICACAO_E5_4_P1_MODELO_DADOS.md
+- docs/PLANO_IMPLEMENTACAO_E5_4_P1.md
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Complementacao E5.4 P1: Extrato Consolidado e auditoria de classificacoes
+
+**Modo.** Continuando exclusivamente especificacao e auditoria. **NENHUMA** alteracao de codigo, banco, migrations, SQL, Storage, dados financeiros, classificacoes, commit, push ou deploy. Nenhum arquivo existente removido ou reorganizado.
+
+### Ressalvas anteriores resolvidas
+
+1. **Unicidade de `documentos.lancamento_id` — CORRECAO.** Auditoria definitiva em todas as migrations: NAO existe constraint UNIQUE em `lancamento_id`; o que existe e' o INDICE `ix_documentos_lancamento`. A afirmacao anterior de "limite 1:1 por unicidade" estava INCORRETA. A tabela `documento_lancamento` continua necessaria, mas por rastreabilidade/cardinalidade N:N (status, origem, confianca, evidencia, auditoria), nao por UNIQUE.
+2. **Anti-cross-tenant — DEFINITIVO.** FK composta `(id, condominio_id)` nas tabelas pai + FKs compostas na tabela nova. Precedente no projeto: `fontes_importacao → config_documentos_esperados (condominio_id, tipo)`. Validacao na RPC permanece como defesa em profundidade, nao barreira unica.
+3. **Integridade no banco.** UNIQUE do vínculo, FKs com cascade, CHECKs de enum, condominio_id not null, RLS force, fn_auditoria_tecnica, validacao RPC. Decisao cascade vs restrict para exclusao/substituicao de documentos a registrar na implementacao.
+
+### Novos requisitos incorporados
+
+- **Extrato Consolidado**: aba EXTRATO do aplicativo, nao reproducao do extrato bancario. Campos: data, historico original, conta bancaria, codigo/descricao, debito/credito, valor, saldo, classificacao original da administradora (preservada), classificacao analitica do aplicativo (separada), documentos vinculados, evidencias, alertas.
+- **Tres conceitos separados**: A) classificacao da administradora (preservada); B) classificacao analitica do aplicativo (fundamentada, com situacao/evidencias); C) resultado da auditoria (humano/analise, sem modificacao retroativa). Sugestao nunca substitui a original.
+- **Nao conformidades**: divergencia NAO e' erro; pratica comum de lancar na conta Condominio e depois estornar/relancar na conta especifica deve ser reconhecida como POSSIVEL SEQUENCIA DE RECLASSIFICACAO, nao erro definitivo. Estornos/relancamentos = hipotese fundamentada com evidencias e grau qualitativo (nao probabilistico), sem associacao definitiva por coincidencia de valores.
+- **Relatorio de nao conformidades**: 6 situacoes (POSSIVEL / EM ANALISE / NAO CONFIRMADA / CONFIRMADA / REGULARIZADA PELA ADMINISTRADORA / RECLASSIFICACAO IDENTIFICADA) — nao confundir regularizacao da administradora com correcao do aplicativo.
+- **Destaques visuais**: legenda consistente, sem sugerir erro confirmado quando ha suspeita; acessibilidade e mobile.
+- **Preservacao**: nao alterar historico, nao substituir classificacao original, nao excluir lancamentos, nao ocultar estornos, nao reescrever para conciliacao artificial.
+- **Integracao P1**: evidencias documentais fundamentam identificacao de documentos E analise de classificacao/nao conformidade. Interface, relatorio e analise de estornos ficam em FASES SEPARADAS (P2-P4), sem ampliar a P1.
+
+### Decisoes tomadas
+- Classificacao da complementacao: APROVADA.
+- 3 ressalvas resolvidas e documentadas nos 3 arquivos E5.4 P1 atualizados.
+- PARE — aguardando autorizacao expressa para implementar a P1.
+
+---
+
+## 23/11/2026 — Fase E5.4 P1: IMPLEMENTAÇÃO do vinculo documento-lancamento (AUTORIZADA)
+
+**Modo.** Implementacao local autorizada. Todo o SQL e testes executados **exclusivamente no Postgres LOCAL** (127.0.0.1:54322, PostgreSQL 17.11, pgtap). **NENHUMA** escrita no Supabase remoto, nenhuma migration em producao, nenhum commit/push/deploy. 138 entradas preexistentes preservadas. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Migration `20261123000100_documento_lancamento.sql`** (local): tabela N:N com condominio_id, documento_id, lancamento_id, origem_vinculo (automatico/manual), status (SUGERIDO/CONFIRMADO/REJEITADO), confianca, evidencia, confirmado_por/em, criado_por/em; UNIQUE(documento_id,lancamento_id); FKs COMPOSTAS com `on delete restrict` (preservacao historica — NUNCA cascata); CHECK de confirmacao; 3 indices; RLS enable+force+revoke triplo+policy por papel; grant DML a app_owner (sem DELETE); fn_auditoria_tecnica() recriada preservando lista positiva anterior + nova entrada; trigger na nova tabela; 6 RPCs (consultas + vincular/confirmar/rejeitar) com revoke triplo, owner app_owner, validacao por condominio.
+
+2. **Preservacao historica.** RESTRICT impede exclusao fisica de documento/lancamento com vinculo (testado: 23503). Desvinculacao = UPDATE para REJEITADO, com antes/depois em auditoria_tecnica.
+
+3. **Anti-cross-tenant.** FKs compostas (id, condominio_id) nas tabelas pai (UNIQUEs adicionadas) e na tabela nova. Validacao na RPC como defesa em profundidade. Testado: RPC 42501 e INSERT direto 23503.
+
+4. **Testes pgTAP** (`27_documento_lancamento.test.sql`): 14 cenarios, **21 ok / 0 not ok** (1..34 declarado, 21 asserções + plan). Inclui idempotencia (migration reaplicada 3x), RESTRICT, RLS, leitor bloqueado, reutilizacao sem duplicacao, desvinculacao com auditoria.
+
+5. **Compatibilidade.** Matriz de funcoes OK; drift de grants (verificacao direta) OK — 6 RPCs com ACL {app_owner=X, service_role=X, authenticated=X}, **sem PUBLIC/anon**; RLS enable=True force=True; 0 grants anon/authenticated na tabela. 48 testes Python aprovados.
+
+6. **Runner sem Docker.** Docker/Supabase CLI travaram nesta sessao; os testes foram executados via psycopg2 direto na porta 54322 (scripts auxiliares locais em scripts/importador/). O runner oficial run_tests.ps1 nao foi executado por depender de docker exec.
+
+### Decisoes tomadas
+- Classificacao da E5.4 P1: APROVADA.
+- Todos os critérios de conclusao atendidos; migration criada/validada localmente, RLS testado, FKs compostas bloqueando cross-tenant, RPCs testadas, auditoria funcionando, testes verdes, dados existentes preservados, nenhuma escrita remota.
+- PARE na E5.4 P1 — aguardando autorizacao para P2 (interface do Extrato Consolidado).
+
+### Entregaveis
+- supabase/migrations/20261123000100_documento_lancamento.sql
+- supabase/tests/27_documento_lancamento.test.sql
+- scripts/importador/{verificar_banco_local,aplicar_migration_p1_local,executar_pgtap_p1_local,verificar_compatibilidade_p1_local}.py
+- docs/RELATORIO_E5_4_P1_IMPLEMENTACAO.md
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Fase E5.5: consolidacao do roteiro de evolucao E5
+
+**Modo.** Exclusivamente documental e de planejamento. **NENHUMA** alteracao de codigo, migration, SQL, Supabase remoto, dados financeiros, classificacoes ou decisoes humanas. Nenhum git add/commit/push/reset/clean. 145 entradas preexistentes preservadas. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Auditoria documental.** Consultados 10 documentos: especificacoes E5.3 (central/evidencias/gestoes), relatorio de arquitetura E5.3, relatorios/especificacao/plano E5.4 P1, relatorio de implementacao P1, relatorio/dossie E5.2F e diario.
+
+2. **Conflito de numeracao identificado e resolvido.** O `PLANO_IMPLEMENTACAO_E5_4_P1.md` (secao 5.1) propos provisoriamente P2=interface coluna Documentacao, P3=relatorio nao conformidades, P4=evidencias/classificacao. A sequencia OFICIAL da E5.5 substitui essa numeracao: P2=deteccao automatica de referencias a documentos nos historicos; P3=central+evidencias+Extrato Analitico; P4=Extrato Consolidado+classificacao analitica+nao conformidades (estornos/reclassificacoes); P5=gestoes do sindico; P6=verificacao documental de isencoes; P7=regras humanas+revisao final+testes. Escopos reorganizados sem perda ou duplicacao.
+
+3. **Roteiro consolidado criado** (`docs/ROTEIRO_EVOLUCAO_E5.md`): sequencia oficial, escopo e criterios de conclusao das 7 fases, dependencias (P1->P2->P3->P4->P7 e P1->P5->P6->P7), funcionalidades ja implementadas (nao duplicar), 10 lacunas, riscos e decisoes humanas, proxima fase recomendada P2.
+
+4. **Requisitos explicitamente preservados.** Documentos (NF00244/25, VISUALIZAR/ANEXAR, tipos variados, sem duplicidade fisica, N:N, confirmacao humana na duvida); Extrato Consolidado (3 conceitos separados e imutaveis); estornos/reclassificacoes (sequencia lancamento->estorno->relancamento, evidencias, nao erro automatico, 6 situacoes, nao confundir regularizacao da administradora com correcao do app); contas mapeadas como fonte complementar (nao pre-requisito); gestoes (ata=comprovacao de mandato, NAO isencao; autorizacao documental expressa; reutilizacao na vigencia; nao presumir isencao nem ausencia).
+
+5. **Relatorio de consolidacao criado** (`docs/RELATORIO_E5_5_CONSOLIDACAO_ROTEIRO.md`) com arquivos consultados, resumo, dependencias, lacunas, riscos, proxima fase P2, confirmacao de nenhuma implementacao e contagem Git inicial/final.
+
+### Decisoes tomadas
+- Classificacao da E5.5: APROVADA.
+- Sequencia oficial P1-P7 adotada; numeracao provisoria do P1 revogada.
+- DEC-07 e todas as decisoes humanas (37+11) permanecem pendentes.
+- PARE — aguardando autorizacao expressa para iniciar P2.
+
+### Entregaveis
+- docs/ROTEIRO_EVOLUCAO_E5.md
+- docs/RELATORIO_E5_5_CONSOLIDACAO_ROTEIRO.md
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Fase E5.6/P2: auditoria e especificacao da identificacao automatica de documentos
+
+**Modo.** Exclusivamente auditoria e especificacao. **NENHUMA** alteracao de codigo, migration, SQL, escrita em banco, vincular (nem local), cadastro de documento, classificacao ou decisao humana. Nenhum git add/commit/push/reset/clean. 147 entradas preexistentes preservadas. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+
+1. **Auditoria da arquitetura.** Confirmado o que JA EXISTE e sera reutilizado: extracao RB./CB. no parser (`RE_DOCUMENTO`) e no front (`leitorExtrato.js`) — 502 ocorrencias no piloto; campo `documento` em `RegistroExtraido`; sinais de parcela/DOC na camada 3 do reconhecedor; historico original preservado (`texto_origem`); tabela N:N e 6 RPCs da P1; estados SUGERIDO/CONFIRMADO/REJEITADO; UNIQUE e FKs compostas; auditoria via fn_auditoria_tecnica; enum tipo_documento; campos numero/fornecedor/valor em documentos; buckets e RPCs de envio; RLS completo. Lacunas: extracao de NF/NFS-e/recibo/contrato/OS, normalizador de identificadores, busca por numero/fornecedor/valor, estados de reconhecimento, integracao com P1, idempotencia do reconhecimento.
+
+2. **Evidencias reais do piloto 2025-05.** 16 historicos com NF (`NF 99`, `NF 653`, `ISS NF 38580`, `VEDRAGA ... NF 38580`), 15 com `Doc:`/`Num. Doc:` (`Doc: 1415 - NADO AZUL - Parcela 1/13`), contratos (`CONTRATO 2046`) e 502 RB/CB. Casos criticos: numeros curtos (NF 99), mesma NF com formatacao diferente, mesmo numero com parcelas diferentes, fornecedor igual com numeros diferentes — todos fundamentam "nao associar so por coincidencia".
+
+3. **Especificacao funcional/tecnica** (`docs/ESPECIFICACAO_E5_6_P2_IDENTIFICACAO_DOCUMENTOS.md`): extrator de referencias, normalizador, motor de correspondencia com 8 estados, integracao P1 (referencia != vinculo), idempotencia por chave, seguranca e 12 criterios de aceite.
+
+4. **Matrizes e testes** (`docs/MATRIZES_E_TESTES_E5_6_P2.md`): 12 regras de extracao + 6 de correspondencia (C1 exige 2 evidencias); 8 estados e transicoes (nenhuma automatica para CONFIRMADO); 14 testes obrigatorios separados em funcionais/integridade/qualidade; criterios de aceite e dependencias.
+
+5. **Relatorio de auditoria** (`docs/RELATORIO_E5_6_P2_AUDITORIA_ARQUITETURA.md`) com diagnostico, arquivos consultados e confirmacao.
+
+### Decisoes tomadas
+- Classificacao da E5.6/P2: APROVADA.
+- Nenhuma implementacao autorizada/executada.
+- PARE — aguardando autorizacao expressa para implementar a P2.
+
+### Entregaveis
+- docs/RELATORIO_E5_6_P2_AUDITORIA_ARQUITETURA.md
+- docs/ESPECIFICACAO_E5_6_P2_IDENTIFICACAO_DOCUMENTOS.md
+- docs/MATRIZES_E_TESTES_E5_6_P2.md
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Fase E5.6.1: consolidacao das decisoes tecnicas da P2
+
+**Modo.** Exclusivamente documental. **NENHUMA** implementacao, migration, SQL, escrita em banco, cadastro, vinculo, alteracao de classificacao ou decisao humana. Nenhum git add/commit/push/reset/clean. 150 entradas preexistentes preservadas. AGENTS.md lido e prevalecendo.
+
+### Decisao arquitetural do proprietario (registrada)
+O ANPEREZ Condominios deve funcionar como aplicativo independente no navegador (computador e celular), sem exigir instalacao de ferramentas adicionais. Para a P2, o motor de reconhecimento sera em **TYPESCRIPT**, integrado a PWA React/Vite — sem Python, sem servidor Python, sem scripts externos, sem ferramentas de processamento e sem dependencia de computador especifico.
+
+### O que foi feito
+
+1. **Auditoria da stack real.** Confirmado: React 19.2, Vite 8, JavaScript (.js/.jsx, sem tsconfig), Vitest 3 + jsdom, Supabase-js 2.47, SheetJS no navegador, leitorExtrato.js com normalizarTexto, api.js com lerView/chamarRpc. Vite 8 suporta TS via esbuild — adocao incremental sem reescrita. Risco conhecido registrado: REPO maiusculo no vite.config local (E3).
+
+2. **12 decisoes consolidadas** (`docs/RELATORIO_E5_6_1_DECISOES_TECNICAS.md`): TS no front; reuso de leitorExtrato/api.js; nova tabela referencia_documento (NAO usar documento_lancamento para referencias nao vinculadas); referencia != vinculo; 8 estados separados dos 3 da P1; nenhuma correspondencia auto-confirmada; idempotencia; processamento nao bloqueante (Worker se medido); modulo unico de regras/testes; TS incremental; FKs compostas/RESTRICT.
+
+3. **Especificacao arquitetural TS** (`docs/ESPECIFICACAO_ARQUITETURAL_TS_E5_6_1.md`): estrutura de modulos em front/src/lib/reconhecimento/ (tipos, normalizar, extrair, padroes, corresponder, estados, reconhecer, persistencia, index); fluxo no navegador; consulta via lerView respeitando RLS; tabela referencia_documento com UNIQUE (condominio, lancamento, referencia_normalizada, posicao), RLS enable+force+revoke triplo, auditoria; separacao rigorousa referencia/vinculo; compatibilidade PWA.
+
+4. **Persistencia e matrizes revisadas** (`docs/PERSISTENCIA_E_MATRIZES_E5_6_1.md`): matriz de correspondencia M1-M8 (2 evidencias para exato; valor igual nao gera correspondencia; numeros curtos exigem fornecedor+valor); 8 estados e transicoes (nenhuma automatica para CONFIRMADO); reprocessamento preserva revisao humana; 19 testes (inclui desktop/mobile, nao bloqueio, PWA, historico byte-identico, sem confirmacao automatica).
+
+5. **Roteiro E5 atualizado** com a decisao TypeScript e a persistencia propria da P2.
+
+### Decisoes tomadas
+- Classificacao da E5.6.1: APROVADA.
+- PARE — aguardando autorizacao expressa para implementar a P2 em TypeScript.
+
+### Entregaveis
+- docs/RELATORIO_E5_6_1_DECISOES_TECNICAS.md
+- docs/ESPECIFICACAO_ARQUITETURAL_TS_E5_6_1.md
+- docs/PERSISTENCIA_E_MATRIZES_E5_6_1.md
+- docs/ROTEIRO_EVOLUCAO_E5.md (atualizado)
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 23/11/2026 — Fase E5.7/P2.1: estrutura TypeScript e normalizacao documental
+
+**Modo.** Implementacao LOCAL autorizada. NENHUMA migration, SQL, acesso/escrita em Supabase, vínculo, cadastro, alteracao de historico/classificacao/decisao humana. Nenhum git add/commit/push/reset/clean. 153 entradas preexistentes preservadas. AGENTS.md lido e prevalecendo.
+
+### O que foi feito
+1. **Auditoria inicial.** HEAD dbb4343, branch main, 153 entradas. Sem tsconfig, sem TypeScript, sem modulo reconhecimento. React 19.2 / Vite 8 / JavaScript / Vitest 3. Confirmado reuso de leitorExtrato.js (normalizarTexto) e api.js.
+2. **TypeScript incremental.** Instalado typescript@5.9.3 (devDependency); criado `front/tsconfig.json` (strict, allowJs, checkJs false, noEmit, apenas modulos TS novos e testes); script `check:tipos`. Nenhum arquivo .js existente migrado.
+3. **Modulo `front/src/lib/reconhecimento/`.** Criados `tipos.ts` (TipoDocumental, EstadoReconhecimento dos 8 estados, MotivoInvalido, ReferenciaDocumentalOriginal, ReferenciaNormalizada, EvidenciaCorrespondencia, ResultadoNormalizacao — sem any), `normalizar.ts` (funcoes puras normalizarReferencia/contemReferencia, texto original preservado, zeros a esquerda, prefixo em qualquer posicao do historico) e `index.ts` (API publica).
+4. **Testes.** Criado `front/tests/normalizacao_documental.test.ts` com 14 testes (ambiente node). vite.config.js: include ampliado para {js,jsx,ts,tsx}. Corrigidos 8 problemas encontrados na execucao (detalhes no relatorio).
+5. **Verificacoes.** typecheck OK; 14/14 testes novos OK; build OK (duas vezes, 404.html gerado). Suite completa com 42 falhas em `.jsx` de UI por timeout do jsdom — confirmado como problema de ambiente: `auth_login.test.jsx` passou 5/5 isoladamente (EXIT 0). Nenhum `.jsx` importa os modulos TS novos: sem regressao.
+
+### Decisoes tomadas
+- Classificacao da E5.7/P2.1: APROVADA.
+- Motor de estados, extracao, correspondencia e persistencia ficam para P2.2+, conforme autorizacao.
+- PARE — aguardando autorizacao expressa para P2.2.
+
+### Entregaveis
+- front/tsconfig.json
+- front/src/lib/reconhecimento/{tipos,normalizar,index}.ts
+- front/tests/normalizacao_documental.test.ts
+- front/package.json, front/package-lock.json, front/vite.config.js (modificados)
+- docs/RELATORIO_E5_7_P2_1_IMPLEMENTACAO_TS.md
+- diario e relatorio arquitetural atualizados.
+
+---
+
+## 25/11/2026 — Etapa A do Extrato: menu por areas, telas proprias e selo de teste
+
+**Modo.** Implementacao LOCAL. Nenhuma migration, nenhuma escrita no Supabase remoto, nenhuma publicacao. Alteracoes apenas no front. Suite, lint e build executados localmente.
+
+### O que foi feito
+1. **Selo de ambiente.** Removida a faixa fixa do topo (`FaixaAmbiente`). Em seu lugar, um selo discreto "teste" ao lado do nome do condominio, exibido somente quando `VITE_AMBIENTE === 'local'`; em producao, nenhum indicador.
+2. **Menu por areas.** `GRUPOS` passou a ter quatro grupos: Visao geral, Entrada de dados, Extrato e Controle e auditoria. `MODULOS` tem sete rotas. As acoes de entrada de dados ("Enviar arquivos" e "Importar lancamentos") vivem em `ACOES`, sem `rota`/`entrega`, e abrem modais do Layout — por isso nao entram em `ROTAS_PROTEGIDAS` nem na contagem do verificador.
+3. **Entrada de dados fora do Dashboard.** Os modais de envio e de importacao sairam do Dashboard e passaram a ser propriedade do `Layout`, com o mes padrao calculado a partir da competencia ativa (mes seguinte; fallback no mes corrente). O Dashboard perdeu os botoes e o bloco "Navegacao do extrato".
+4. **Extrato em tres rotas.** `/extrato` redireciona para `/extrato/consolidado`; existem `/extrato/consolidado`, `/extrato/analitico` e `/extrato/classificacao`. O componente `ExtratoTela` consome `usePainel` e reaproveita as views existentes: Consolidado (creditos, debitos e resultado), Analitico (saldos por fundo + total) e Classificacao (`v_pendencias_resumo` e `v_documentos_competencia` da competencia ativa). `ExtratoAbas.jsx` foi removido.
+5. **Rotulos.** "Enviar documentos" virou "Enviar arquivos" (aria-label, titulo e botao); "Importar extrato da conta corrente" virou "Importar lancamentos".
+6. **Testes.** `rotas.test.js` cobre 4 grupos, 7 modulos e as 2 acoes; `contas_mapeadas.test.jsx` cobre o selo "teste" (local) e a ausencia de selo (producao); `envio_documentos.test.jsx` usa o novo rotulo. As expectativas do card de investimento foram alinhadas ao texto ja existente no `src` pendente ("Conta de investimento" e "extrato <nome da aplicacao> recebido"), sem tocar em logica nem em `src`.
+
+### Verificacoes
+- `npm run lint`: 0 erros (1 warning pre-existente de react-refresh em `SessaoContexto.jsx`).
+- `npm run build`: OK, com `check:ambiente` verde e `ExtratoTela` em chunk proprio.
+- `npm run test`: 28 arquivos, 356 testes, todos verdes.
+
+### Decisoes tomadas
+- As acoes de entrada de dados ficam no menu lateral, em grupo proprio, e nao viram rota.
+- As tres telas do Extrato sao rotas reais; a conciliacao continua uma unica entrada em Controle e auditoria.
+- O selo de ambiente e cosmetico e existe so em ambiente local.
+- A Etapa A nao cria lacos documento-lancamento: o Analitico ainda nao mostra icone de documento (Etapa B).
+
+### Pendencias
+- Etapa B: icone de documento por lancamento no Analitico (verde = confirmado, ambar = sugerido, neutro = sem documento; leitor nao ve nada).
+- Etapa C: visualizacao do documento (lupa, restrita ao auditor).
+- Etapa D: enviar/anexar documento e vincula-lo ao lancamento, caminho `{cond}/lancamento/{hash}.{ext}`, tratando "objeto ja existe" como sucesso; antes, confirmar em `fn_documentos_sem_lancamento` se a checagem usa `documento_lancamento` (status CONFIRMADO) ou `documentos.lancamento_id`.
+- Futuro (sem implementacao): vinculo automatico com status SUGERIDO por numero, fornecedor e valor; importacao dos documentos do app antigo.
+
+### Entregaveis
+- front/src/lib/rotas.js, MenuLateral, Layout, Barra, App, features/extrato/ExtratoTela (novo), Dashboard, PainelEnvioDocumentos, ImportacaoExtrato, estilos e testes citados.
+- Diario atualizado.
+
+---

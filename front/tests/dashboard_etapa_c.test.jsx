@@ -64,8 +64,10 @@ function montarPainel({
   acessoRubricas = true,
   aplicacoes = APLICACOES,
   documentos = [],
+  saldosBrutos = SALDOS,
+  cobertura = [],
 } = {}) {
-  const saldos = saldosDaCompetencia(SALDOS, COMP)
+  const saldos = saldosDaCompetencia(saldosBrutos, COMP)
   const aplicacoesPainel = aplicacoesDaCompetencia(aplicacoes, COMP)
   return {
     resumo: [],
@@ -73,17 +75,17 @@ function montarPainel({
     serie: [],
     pendencias: [],
     conciliacoes: [],
-    cobertura: [],
+    cobertura,
     saldos,
     // o que o Dashboard consome e' o OBJETO AGRUPADO da competencia (o hook
     // faz o mesmo: usePainel.js, `aplicacoes: aplicacoesMes`); as funcoes
     // puras abaixo recebem a LISTA BRUTA (elas filtram internamente).
     aplicacoes: aplicacoesPainel,
-    saldoTotal: saldoTotalDoMes(SALDOS, aplicacoes, COMP),
-    variacao: variacaoDoMes(SALDOS, aplicacoes, COMP),
+    saldoTotal: saldoTotalDoMes(saldosBrutos, aplicacoes, COMP),
+    variacao: variacaoDoMes(saldosBrutos, aplicacoes, COMP),
     fundoReserva: totalDoFundo(saldos.fundos, aplicacoes, 'FR'),
     categorias: despesasPorCategoria(COMPOSICAO, COMP),
-    evolucaoSaldo: evolucaoDoSaldo(SALDOS, aplicacoes),
+    evolucaoSaldo: evolucaoDoSaldo(saldosBrutos, aplicacoes),
     caixaLocal: caixaLocal || caixaLocalDoMes([], COMP),
     documentos,
     acessoRubricas,
@@ -191,7 +193,7 @@ describe('dashboard — linha 1 (saldo)', () => {
 describe('dashboard — o card Conta Investimento BTG', () => {
   it('com extrato do mes, mostra o saldo da conta de investimento', () => {
     renderizar(montarPainel())
-    expect(screen.getByText('Conta Investimento BTG')).toBeInTheDocument()
+    expect(screen.getByText('Conta de investimento')).toBeInTheDocument()
     expect(screen.getByText('extrato do mês no lugar')).toBeInTheDocument()
     // APL: 4.255,00 (getAllByText: o total do Fundo de Reserva tambem o usa)
     expect(screen.getAllByText(/4\.255,00/).length).toBeGreaterThan(0)
@@ -220,7 +222,7 @@ describe('dashboard — o card Conta Investimento BTG', () => {
         aplicacoes: [{ ...APLICACOES[0], saldo_atual: null, saldo_ultima_posicao: null }],
       }),
     )
-    expect(screen.getByText('Conta Investimento BTG')).toBeInTheDocument()
+    expect(screen.getByText('Conta de investimento')).toBeInTheDocument()
     expect(screen.getByText('sem extrato recebido até agora')).toBeInTheDocument()
   })
 
@@ -243,7 +245,7 @@ describe('dashboard — o card Conta Investimento BTG', () => {
     // o valor mostrado e' o ULTIMO saldo conhecido (4.100,00) — e a data dele
     expect(screen.getAllByText(/4\.100,00/).length).toBeGreaterThan(0)
     // sem data_ultima_atualizacao, a competencia da posicao vira a data
-    expect(screen.getByText(/Saldo de set\/2026, último extrato BTG recebido/)).toBeInTheDocument()
+    expect(screen.getByText(/Saldo de set\/2026, último extrato Aplicação Financeira recebido/)).toBeInTheDocument()
     // o aviso detalhado aparece NO CARD e no AvisoAplicacoes (abaixo da linha)
     expect(screen.getAllByText(/1 mes\(es\) em atraso/).length).toBeGreaterThan(1)
   })
@@ -263,7 +265,7 @@ describe('dashboard — o card Conta Investimento BTG', () => {
         ],
       }),
     )
-    expect(screen.getByText(/Saldo de 30\/09\/2026, último extrato BTG recebido/)).toBeInTheDocument()
+    expect(screen.getByText(/Saldo de 30\/09\/2026, último extrato Aplicação Financeira recebido/)).toBeInTheDocument()
   })
 
   it('posicao do HISTORICO (planilha do app antigo): o aviso diz de onde o saldo veio', () => {
@@ -300,7 +302,7 @@ describe('dashboard — o card Conta Investimento BTG', () => {
       }),
     )
     expect(screen.getByText(/Saldo de 30\/09\/2026/)).toBeInTheDocument()
-    expect(screen.queryByText(/último extrato BTG recebido/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/último extrato Aplicação Financeira recebido/)).not.toBeInTheDocument()
   })
 
   it('movimento SEM composicao: "Movimento líquido" no lugar de aportes/resgates', () => {
@@ -316,7 +318,7 @@ describe('dashboard — o card Conta Investimento BTG', () => {
         ],
       }),
     )
-    const card = screen.getByText('Conta Investimento BTG').closest('article')
+    const card = screen.getByText('Conta de investimento').closest('article')
     // o card da aplicacao mostra o movimento liquido com o sinal
     expect(within(card).getByText('Movimento líquido')).toBeInTheDocument()
     expect(within(card).getByText(/− R\$ 77\.300,00/)).toBeInTheDocument()
@@ -444,6 +446,75 @@ describe('dashboard — a Porta Automatica (negativo, regularizado e oculto)', (
     renderizar(painelComPa(PA_ZERADA))
     expect(screen.queryByText('Porta Automática')).not.toBeInTheDocument()
     expect(screen.getByText('Saldo total')).toBeInTheDocument()
+  })
+})
+
+describe('dashboard — competencia SEM balancete (a importacao nao aconteceu)', () => {
+  const COBERTURA_INCOMPLETA = [
+    { ano: 2026, mes: 10, fonte: 'extrato', status: 'importado' },
+    { ano: 2026, mes: 10, fonte: 'balancete', status: 'sem_fonte' },
+    { ano: 2026, mes: 10, fonte: 'caixa_local', status: 'sem_fonte' },
+    { ano: 2026, mes: 10, fonte: 'planilha_resumo', status: 'sem_fonte' },
+  ]
+
+  function painelSemBalancete() {
+    return montarPainel({
+      saldosBrutos: [],
+      cobertura: COBERTURA_INCOMPLETA,
+      aplicacoes: [
+        APLICACOES[0],
+        {
+          ...APLICACOES[0],
+          aplicacao_id: 'a-2',
+          aplicacao_codigo: 'APL2',
+          aplicacao_nome: 'Aplicação Reserva de Pintura',
+          fundo_origem_id: 'f-pint',
+          saldo_atual: null,
+          saldo_ultima_posicao: null,
+          competencia_posicao_ano: null,
+          competencia_posicao_mes: null,
+        },
+      ],
+    })
+  }
+
+  it('o saldo total mostra a posicao das aplicacoes com o selo "parcial"', () => {
+    renderizar(painelSemBalancete())
+    expect(screen.getByText('Saldo total')).toBeInTheDocument()
+    expect(screen.getByText('parcial')).toBeInTheDocument()
+    expect(screen.getByText(/só as aplicações — sem balancete/)).toBeInTheDocument()
+    expect(screen.getAllByText(/R\$ 4\.255,00/).length).toBeGreaterThan(0)
+    expect(screen.queryByText('sem saldo carregado')).not.toBeInTheDocument()
+  })
+
+  it('o card da conta de investimento mostra a posicao do mes (nao "sem aplicacao cadastrada")', () => {
+    renderizar(painelSemBalancete())
+    expect(screen.getByText('Conta de investimento')).toBeInTheDocument()
+    expect(screen.getByText('extrato do mês no lugar')).toBeInTheDocument()
+    expect(screen.queryByText('sem aplicação cadastrada')).not.toBeInTheDocument()
+  })
+
+  it('a competencia incompleta e DITA na tela (o que falta importar)', () => {
+    renderizar(painelSemBalancete())
+    expect(screen.getByText(/Competência incompleta/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem o balancete e as despesas locais de outubro de 2026/)).toBeInTheDocument()
+    // `extrato` e `planilha_resumo` nunca recebem status de competencia: nao
+    // entram na lista (seria um "falta importar" permanente em todo mes).
+    expect(screen.queryByText(/planilha-resumo/)).not.toBeInTheDocument()
+  })
+
+  it('a competencia incompleta NAO cai no "sem movimento" (nada de tela vazia)', () => {
+    const painel = painelSemBalancete()
+    renderizar({
+      ...painel,
+      // sem nenhuma serie/categoria: so a cobertura e a posicao da aplicacao
+      evolucaoSaldo: [],
+      categorias: [],
+      resumo: [],
+    })
+    expect(screen.queryByText('Sem movimento no periodo')).not.toBeInTheDocument()
+    expect(screen.getByText('Conta de investimento')).toBeInTheDocument()
+    expect(screen.getByText(/Competência incompleta/)).toBeInTheDocument()
   })
 })
 

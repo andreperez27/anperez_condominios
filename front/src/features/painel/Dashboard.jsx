@@ -7,18 +7,14 @@ import SeletorCompetencia from '../../components/layout/SeletorCompetencia.jsx'
 import Badge from '../../components/ui/Badge.jsx'
 import Icone from '../../components/ui/Icone.jsx'
 import Modal from '../../components/ui/Modal.jsx'
-import Botao from '../../components/ui/Botao.jsx'
 import Tabela from '../../components/ui/Tabela.jsx'
 import GraficoLinha from '../../components/graficos/GraficoLinha.jsx'
 import GraficoBarra from '../../components/graficos/GraficoBarra.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio, AvisoSuprimido } from '../../components/ui/Estados.jsx'
 import { usePainel } from '../../hooks/usePainel.js'
-import { useSessao } from '../../context/SessaoContexto.jsx'
-import PainelEnvioDocumentos from '../../components/envio/PainelEnvioDocumentos.jsx'
 import { moeda, percentual, competenciaCurta, numero, data } from '../../lib/formato.js'
 import { rotuloCompetencia } from '../../lib/periodos.js'
 import { fundosVisiveis } from '../../lib/painel.js'
-import { periodoPadrao } from '../../lib/envioDocumentos.js'
 import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.js'
 
 /* ============================================================================
@@ -37,7 +33,7 @@ import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.
       saldo total NÃO se repete na grade de cards.
    1. SALDO: um card por
       fundo (saldo final em destaque; saldo anterior, créditos e débitos no
-      detalhe) e o card da "Conta Investimento BTG" (a posição consolidada da
+      detalhe) e o card da "Conta de investimento" (a posição consolidada da
       conta de investimento, extrato do mês em destaque; sem extrato, "—" com
       ÍCONE e texto — nunca 0,00).
    2. MÊS: Receitas ordinárias, Despesas ordinárias, Despesas locais (parte
@@ -48,6 +44,17 @@ import { SITUACAO_CONCILIACAO, SITUACAO_COMPETENCIA } from '../../lib/situacoes.
       último só para quem passa no gate de granularidade; para quem não passa,
       o aviso de acesso restrito (sem dado).
    ========================================================================== */
+
+/* O rotulo de cada FONTE da competencia (a cobertura vem do banco com o
+   nome tecnico; a tela fala a lingua do sindico). So as fontes que alimentam
+   os NUMEROS do mes entram no aviso: `extrato` (conta corrente) e
+   `planilha_resumo` nunca recebem status de competencia — lista-los diria
+   "falta importar" todo mes. */
+const ROTULO_FONTE = {
+  balancete: 'o balancete',
+  caixa_local: 'as despesas locais',
+}
+const FONTES_DO_MES = Object.keys(ROTULO_FONTE)
 
 /* O componente de dados recebe o painel ja carregado (props), para que o
    teste possa renderiza-lo sem depender do Supabase. */
@@ -97,10 +104,6 @@ function ConteudoDashboard({
   carregar,
 }) {
   const [composicaoAberta, setComposicaoAberta] = useState(false)
-  const [envioAberto, setEnvioAberto] = useState(false)
-  const { papeis } = useSessao()
-  const eAuditor = papeis.includes('auditor')
-  const mesEnvioPadrao = periodoPadrao(evolucaoSaldo)
 
   const pendenciasAbertas = useMemo(
     () => (pendencias || []).filter((p) => p.status === 'aberta' || p.status === 'em_analise'),
@@ -158,6 +161,50 @@ function ConteudoDashboard({
     return vinculadas[0] || null
   }, [fundoReserva, aplicacoes])
 
+  // O CARD da conta de investimento NAO depende do balancete: ele mostra a
+  // posicao das aplicacoes da COMPETENCIA (a do mes, a desatualizada ou a que
+  // nunca teve extrato). Antes ele saia do `fundoReserva` — que so existe com
+  // o balancete — e a competencia sem balancete dizia "sem aplicacao
+  // cadastrada" mesmo com a posicao do mes conhecida.
+  // Com o balancete, mantem o comportamento antigo: o card mostra a aplicacao
+  // do FUNDO DE RESERVA. Sem ele, mostra a primeira aplicacao com posicao.
+  const aplicacoesDoMes = useMemo(
+    () => [
+      ...(aplicacoes.ativas || []),
+      ...(aplicacoes.desatualizadas || []),
+      ...(aplicacoes.semPosicao || []),
+    ],
+    [aplicacoes],
+  )
+  const aplicacaoDoCartao = useMemo(() => {
+    const comPosicao = aplicacoesDoMes.filter(
+      (a) => a.saldo_atual !== null && a.saldo_atual !== undefined,
+    )
+    if (fundoReserva) {
+      const doFundoDeReserva = comPosicao.find(
+        (a) => a.fundo_origem_id === fundoReserva.fundo?.fundo_id,
+      )
+      if (doFundoDeReserva) return doFundoDeReserva
+    }
+    return comPosicao[0] || aplicacoesDoMes[0] || null
+  }, [aplicacoesDoMes, fundoReserva])
+
+  // O QUE FALTA NA COMPETENCIA (a cobertura por fonte do mes). A pagina de um
+  // mes com o balancete fora da importacao mostra os cartoes do mes vazios —
+  // e precisa DIZER isso, em vez de "sem movimento".
+  const fontesFaltando = useMemo(
+    () =>
+      (cobertura || [])
+        .filter((c) => FONTES_DO_MES.includes(c.fonte) && c.status !== 'importado')
+        .map((c) => ROTULO_FONTE[c.fonte]),
+    [cobertura],
+  )
+  const listaFontesFaltando =
+    fontesFaltando.length <= 1
+      ? fontesFaltando[0]
+      : `${fontesFaltando.slice(0, -1).join(', ')} e ${fontesFaltando[fontesFaltando.length - 1]}`
+  const mesIncompleto = !(saldos.fundos || []).length && fontesFaltando.length > 0
+
   // O DOCUMENTO do extrato da conta de investimento da competencia: e' ele
   // que diz se o extrato chegou (e se foi RECUSADO — por exemplo, o PDF
   // sem texto legivel).
@@ -180,10 +227,15 @@ function ConteudoDashboard({
   if (carregando) return <EstadoCarregando mensagem="Carregando o painel..." />
   if (erro) return <EstadoErro mensagem={erro} aoTentarNovamente={carregar} />
 
+  // O estado vazio so vale quando NAO HA NADA a mostrar — inclusive a
+  // competencia incompleta: nela os cartoes do mes aparecem vazios, com o
+  // aviso do que falta importar, em vez de "sem movimento" (que sugere que o
+  // mes nao teve movimento, e nao que a importacao nao aconteceu).
   const semDados =
     !(saldos.fundos || []).length &&
     !(evolucaoSaldo || []).length &&
-    !(categorias || []).length
+    !(categorias || []).length &&
+    !mesIncompleto
   const situacaoCompetencia = conciliacoes.find((c) => c.situacao_competencia)?.situacao_competencia
 
   return (
@@ -210,11 +262,11 @@ function ConteudoDashboard({
       </header>
 
       {/* ======== A FAIXA SUPERIOR (Etapa F1) ========
-          A esquerda: o seletor de competencia (e, na Etapa F2, o botao de
-          envio de documentos). A direita: o "Saldo total" com o valor em
-          destaque — o card SAIU da grade de cards (nao duplica). Em tela
-          estreita a faixa empilha: seletor em cima, saldo total logo abaixo,
-          em largura total. */}
+          A esquerda: o seletor de competencia. A direita: o "Saldo total" com
+          o valor em destaque — o card SAIU da grade de cards (nao duplica).
+          Em tela estreita a faixa empilha: seletor em cima, saldo total logo
+          abaixo, em largura total. As entradas de dados (enviar arquivos e
+          importar lancamentos) ficam no menu lateral. */}
       <div className="painel__faixa">
         <div className="painel__faixa-esquerda">
           <SeletorCompetencia
@@ -222,22 +274,23 @@ function ConteudoDashboard({
             ativo={competencia?.id}
             aoMudar={aoMudarCompetencia}
           />
-          {eAuditor ? (
-            <Botao
-              variante="primario"
-              icone="download"
-              className="faixa__enviar"
-              onClick={() => setEnvioAberto(true)}
-            >
-              Enviar documentos
-            </Botao>
-          ) : null}
         </div>
         <CartaoSaldoTotal
           saldoTotal={saldoTotal}
           aoClicar={() => setComposicaoAberta(true)}
         />
       </div>
+
+      {mesIncompleto ? (
+        <div className="aviso" role="status">
+          <Icone nome="alerta" tamanho={18} />
+          <p>
+            <strong>Competência incompleta.</strong> Sem {listaFontesFaltando} de{' '}
+            {rotuloPeriodo}, os números do mês ficam incompletos até a importação. O
+            que já chegou aparece nos cartões.
+          </p>
+        </div>
+      ) : null}
 
       {semDados ? (
         <EstadoVazio
@@ -270,7 +323,7 @@ function ConteudoDashboard({
             })}
 
             <CartaoContaInvestimento
-              aplicacao={aplicacaoDoFundo}
+              aplicacao={aplicacaoDoCartao}
               documento={documentoExtrato}
               periodo={periodoCurto}
             />
@@ -484,37 +537,22 @@ function ConteudoDashboard({
           da administradora — nunca é somada junto com os fundos.
         </p>
       </Modal>
-
-      {/* O painel de ENVIO de documentos (Etapa F2). O envio apenas guarda o
-          documento — nada aqui processa nem altera saldo. */}
-      <PainelEnvioDocumentos
-        aberto={envioAberto}
-        aoFechar={() => setEnvioAberto(false)}
-        mesInicial={mesEnvioPadrao}
-        /* NADA de `carregar` aqui: a tela inteira viraria "Carregando o
-           painel..." e o painel de envio MONTARIA de novo (os campos e o
-           resumo do envio sumiriam — o usuario veria o painel "reiniciado"
-           e acharia que nada aconteceu). A cobertura NUNCA e' exibida no
-           dashboard; quem mostra "recebido" e a tela de Pendencias (que
-           revalida ao montar). */
-        depoisDeEnvio={undefined}
-      />
     </div>
   )
 }
 
 /* ---------------------------------------------------------------------------
-   A CONTA INVESTIMENTO BTG
+   A CONTA INVESTIMENTO BANCO EXEMPLO
    ---------------------------------------------------------------------------
-   O card da conta de investimento (o extrato do BTG, consolidado na
+   O card da conta de investimento (o extrato do BANCO EXEMPLO, consolidado na
    aplicação vinculada ao Fundo de Reserva). Três estados, SEM INVENTAR
    número:
      • com dado do mês        — o saldo em destaque e o MOVIMENTO do mês
        (saldo anterior, aportes, rendimentos e resgates; quando a
        composição não é conhecida, o MOVIMENTO LÍQUIDO no lugar dos
-       aportes/resgates — a ETAPA 36, o histórico do BTG);
+       aportes/resgates — a ETAPA 36, o histórico do BANCO EXEMPLO);
      • sem dado neste mês     — o ÚLTIMO saldo enviado, com a DATA da
-       última atualização (o "Saldo de dd/mm/AAAA, último extrato BTG
+       última atualização (o "Saldo de dd/mm/AAAA, último extrato BANCO EXEMPLO
        recebido") e o aviso de quantos meses estão em atraso (o valor
        antigo NUNCA aparece como se fosse o saldo do mês);
      • sem dado algum         — "—", com o aviso (ou com o motivo da
@@ -543,10 +581,11 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
           `${aplicacao.competencia_posicao_ano}-${String(aplicacao.competencia_posicao_mes || 0).padStart(2, '0')}`,
         )
       : null
-  // A origem da posicao: o extrato do BTG, a planilha do app antigo ou a
+  // A origem da posicao: o extrato do BANCO EXEMPLO, a planilha do app antigo ou a
   // repeticao do saldo (que a view IGNORA — a repeticao e' computada por
   // ela, nunca contada como dado real).
   const origem = aplicacao?.posicao_origem || 'extrato'
+  const nomeAplicacao = aplicacao?.aplicacao_nome || 'conta de investimento'
   const rotuloOrigem =
     origem === 'planilha_historica'
       ? 'saldo do histórico — planilha do app antigo'
@@ -561,7 +600,7 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
 
   return (
     <article className={`indicador ${ativa ? 'indicador--neutro' : 'indicador--alerta'}`}>
-      <p className="rotulo">Conta Investimento BTG</p>
+      <p className="rotulo">Conta de investimento</p>
       <p className="indicador__valor num">{moeda(valor)}</p>
       {ativa ? (
         <dl className="indicador__detalhe">
@@ -621,7 +660,7 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
             <Icone nome="alerta" tamanho={16} />
             <span>
               Saldo de {dataPosicao}
-              {origem === 'extrato' ? ', último extrato BTG recebido' : ''}
+              {origem === 'extrato' ? `, último extrato ${nomeAplicacao} recebido` : ''}
               {meses ? ` — ${numero(meses)} mes(es) em atraso` : ''}
             </span>
           </>
@@ -630,7 +669,7 @@ function CartaoContaInvestimento({ aplicacao, periodo, documento }) {
             <Icone nome="alerta" tamanho={16} />
             <span>
               {recusado
-                ? 'extrato recusado — peça uma nova emissão ao BTG'
+                ? `extrato recusado — peça uma nova emissão à ${nomeAplicacao}`
                 : aplicacao
                   ? 'sem extrato recebido até agora'
                   : 'sem aplicação cadastrada'}

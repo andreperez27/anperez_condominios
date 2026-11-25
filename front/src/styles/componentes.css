@@ -242,7 +242,7 @@
 .barra__marca-texto strong { font-size: var(--t-16); letter-spacing: 0.08em; }
 .barra__marca-texto span { font-size: var(--t-11); color: var(--dourado); letter-spacing: 0.18em; text-transform: uppercase; }
 .barra__contexto { flex: 1; min-width: 0; }
-.barra__condominio { font-size: var(--t-13); color: var(--cinza-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.barra__condominio { min-width: 0; font-size: var(--t-13); color: var(--cinza-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .barra__condominio--vazio { font-style: italic; }
 .barra__usuario { display: flex; align-items: center; gap: var(--e-3); }
 .barra__usuario-botao { display: inline-flex; align-items: center; gap: var(--e-2); padding: 6px var(--e-3); border: 1px solid rgba(255,255,255,0.18); border-radius: var(--r-md); background: transparent; color: inherit; font-family: var(--fonte); font-size: var(--t-12); cursor: pointer; }
@@ -272,6 +272,17 @@
 .menu__item:hover { background: var(--azul-luz-2); text-decoration: none; }
 .menu__item--ativo { background: var(--azul-luz); border-left-color: var(--dourado-forte); font-weight: 600; }
 .menu__item--desabilitado { color: var(--cinza-400); cursor: not-allowed; }
+/* Acao do menu (abre um modal em vez de navegar). */
+.menu__item--acao {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  font-family: inherit;
+  font-size: var(--t-13);
+  text-align: left;
+  cursor: pointer;
+}
 .menu__tag {
   display: block;
   font-size: var(--t-10);
@@ -291,15 +302,16 @@
 
 .login { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: var(--e-5); background: var(--azul-marinho); }
 .login__painel { width: 100%; max-width: 420px; background: var(--branco); border-radius: var(--r-lg); padding: var(--e-8); box-shadow: var(--sombra-3); }
-.login__marca { display: flex; flex-direction: column; margin-bottom: var(--e-5); }
-.login__marca-nome { font-size: var(--t-20); font-weight: 700; letter-spacing: 0.1em; color: var(--azul-marinho); }
-.login__marca-sub { font-size: var(--t-11); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dourado-forte); }
+.login__marca { display: flex; flex-direction: column; align-items: center; margin-bottom: var(--e-5); }
+.login__marca-logo { display: block; width: 96px; height: auto; object-fit: contain; }
 .login__titulo { font-size: var(--t-20); margin-bottom: var(--e-2); }
 .login__texto { color: var(--texto-suave); font-size: var(--t-13); }
 .login__texto--suave { display: flex; align-items: center; gap: var(--e-2); }
 .login__formulario { display: flex; flex-direction: column; gap: var(--e-4); margin-top: var(--e-5); }
 .login__erro { color: var(--erro); font-size: var(--t-12); }
+.login__sucesso { color: var(--sucesso); font-size: var(--t-12); }
 .login__link { display: inline-block; margin-top: var(--e-4); font-size: var(--t-13); }
+.login__link-botao { align-self: flex-start; padding-left: 0; padding-right: 0; }
 .conta { display: grid; grid-template-columns: 120px 1fr; gap: var(--e-2) var(--e-3); margin: 0 0 var(--e-4); font-size: var(--t-13); }
 .conta dt { color: var(--texto-suave); }
 .conta dd { margin: 0; }

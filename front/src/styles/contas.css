@@ -1,0 +1,209 @@
+/* ============================================================================
+   CONTAS MAPEADAS — B.2C
+   ----------------------------------------------------------------------------
+   Cartoes adaptaveis: em celular a lista vira uma coluna, sem tabela larga
+   nem rolagem horizontal.
+   ========================================================================== */
+
+.pagina-contas {
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--e-6);
+}
+
+.pagina-contas__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-4);
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--e-6);
+}
+
+.pagina-contas__cabecalho p {
+  color: var(--texto-suave);
+  margin-top: var(--e-2);
+}
+
+.pagina-contas__abas {
+  display: flex;
+  gap: var(--e-2);
+  border-bottom: 1px solid var(--cinza-200);
+  margin-bottom: var(--e-5);
+  overflow-x: auto;
+}
+
+.aba {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: var(--e-3) var(--e-4);
+  color: var(--texto-suave);
+  font: inherit;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 44px;
+}
+
+.aba--ativa {
+  color: var(--azul-marinho);
+  border-bottom-color: var(--dourado-forte);
+}
+
+.conta-pesquisa {
+  margin-bottom: var(--e-5);
+}
+
+.conta-pesquisa input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--e-4);
+  border: 1px solid var(--cinza-300);
+  border-radius: var(--r-md);
+  font: inherit;
+  background: var(--branco);
+}
+
+.conta-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--e-4);
+}
+
+.conta-cartao {
+  background: var(--branco);
+  border: 1px solid var(--cinza-200);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sombra-1);
+  padding: var(--e-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  min-width: 0;
+}
+
+.conta-cartao__topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-3);
+}
+
+.conta-cartao__topo h3 {
+  font-size: var(--t-16);
+  overflow-wrap: anywhere;
+}
+
+.conta-etiqueta {
+  flex: none;
+  font-size: var(--t-11);
+  font-weight: 700;
+  border-radius: var(--r-full);
+  padding: var(--e-1) var(--e-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.conta-etiqueta--ativa { background: var(--sucesso-luz); color: var(--sucesso); }
+.conta-etiqueta--inativa { background: var(--cinza-100); color: var(--cinza-600); }
+.conta-etiqueta--pendente { background: var(--alerta-luz); color: var(--alerta); }
+
+.conta-cartao__dados {
+  margin: 0;
+  display: grid;
+  gap: var(--e-2);
+}
+
+.conta-cartao__dados > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) 1fr;
+  gap: var(--e-2);
+  align-items: baseline;
+  border-bottom: 1px dashed var(--cinza-200);
+  padding-bottom: var(--e-2);
+}
+
+.conta-cartao__dados dt {
+  font-size: var(--t-11);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texto-suave);
+}
+
+.conta-cartao__dados dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.conta-cartao__apelidos {
+  font-size: var(--t-13);
+  color: var(--texto-suave);
+}
+
+.conta-cartao__acoes,
+.conta-modal__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  margin-top: auto;
+}
+
+.conta-form {
+  display: grid;
+  gap: var(--e-4);
+}
+
+.conta-form input,
+.conta-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--e-3);
+  border: 1px solid var(--cinza-300);
+  border-radius: var(--r-md);
+  background: var(--branco);
+  font: inherit;
+}
+
+.conta-aviso {
+  border-radius: var(--r-md);
+  padding: var(--e-3) var(--e-4);
+  margin-bottom: var(--e-4);
+  font-size: var(--t-13);
+}
+
+.conta-aviso--ok { background: var(--sucesso-luz); color: var(--sucesso); }
+.conta-aviso--erro { background: var(--erro-luz); color: var(--erro); }
+
+/* Selo discreto do ambiente de teste, ao lado do nome do condominio. */
+.barra__condominio-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: 0;
+}
+
+.barra__teste {
+  flex: none;
+  font-size: var(--t-10);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-radius: var(--r-full);
+  padding: 1px var(--e-2);
+  background: var(--dourado-luz);
+  color: var(--azul-marinho);
+  border: 1px solid var(--dourado);
+}
+
+@media (max-width: 720px) {
+  .pagina-contas { padding: var(--e-4); }
+  .pagina-contas__cabecalho h1 { font-size: var(--t-20); }
+  .conta-lista { grid-template-columns: 1fr; }
+  .conta-cartao { padding: var(--e-4); }
+  .conta-cartao__dados > div { grid-template-columns: 1fr; gap: 0; }
+  .conta-cartao__acoes .botao { flex: 1 1 140px; }
+}

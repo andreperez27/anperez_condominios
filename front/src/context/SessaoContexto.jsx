@@ -72,14 +72,23 @@ export function SessaoContexto({ children }) {
           cidade: c.cidade,
           uf: c.uf,
         }))
-        setCondominios(lista)
-        // Primeiro acesso (ou recarregamento direto numa rota que NAO e o
-        // painel): escolhe o primeiro condominio — o bando e' a autoridade
-        // sobre a lista; o front apenas escolhe o inicial. A escolha
-        // acontece AQUI, no contexto (e nao numa tela), para que TODAS as
-        // rotas encontrem o condominio ja escolhido.
-        if (lista.length > 0) {
-          setCondominioAtivo((atual) => atual ?? lista[0].id)
+        // `v_meus_condominios` nao tem ORDER BY. Ordenar no front evita que
+        // um condominio de testes vazio seja escolhido por acaso no primeiro
+        // acesso. A ultima escolha do usuario e' preservada por sessao.
+        const ordenada = [...lista].sort((a, b) =>
+          String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR'),
+        )
+        const chave = `anperez:condominio-ativo:${sessao?.user?.id ?? ''}`
+        let salvo = null
+        try {
+          salvo = globalThis.localStorage?.getItem(chave) ?? null
+        } catch {
+          salvo = null
+        }
+        const inicial = ordenada.find((c) => c.id === salvo)?.id ?? ordenada[0]?.id
+        setCondominios(ordenada)
+        if (inicial) {
+          setCondominioAtivo((atual) => atual ?? inicial)
         }
       } catch (e) {
         if (vivo) setErro(e)
@@ -91,6 +100,19 @@ export function SessaoContexto({ children }) {
       vivo = false
     }
   }, [sessao, condominioAtivo])
+
+  // Persiste a escolha do condominio por usuario (somente preferencia local).
+  useEffect(() => {
+    if (!sessao?.user?.id || !condominioAtivo) return
+    try {
+      globalThis.localStorage?.setItem(
+        `anperez:condominio-ativo:${sessao.user.id}`,
+        condominioAtivo,
+      )
+    } catch {
+      // Ambiente sem localStorage (teste/privacidade): segue sem persistir.
+    }
+  }, [condominioAtivo, sessao?.user?.id])
 
   // Competencias do condominio ativo.
   //

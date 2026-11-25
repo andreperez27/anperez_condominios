@@ -57,6 +57,35 @@ const RECUSAS_CONHECIDAS = [
     teste: /sem politica de visibilidade/i,
     texto: 'Este condominio ainda nao tem politica de visibilidade configurada.',
   },
+  // B.2B — contas mapeadas
+  {
+    teste: /sem permissão para administrar contas mapeadas/i,
+    texto: 'Somente o sindico ou o auditor deste condominio pode administrar contas mapeadas.',
+  },
+  {
+    teste: /código já cadastrado/i,
+    texto: 'Ja existe uma conta mapeada com este codigo neste condominio.',
+  },
+  {
+    teste: /apelido já associado/i,
+    texto: 'Este apelido ja esta associado a outra conta ativa neste condominio.',
+  },
+  {
+    teste: /identificação já associada|chave da identificação já está ativa/i,
+    texto: 'Esta identificacao ja esta associada a outra conta ativa neste condominio.',
+  },
+  {
+    teste: /código e descrição originais são obrigatórios|identificação, código e descrição originais são obrigatórios/i,
+    texto: 'Codigo, descricao e identificacao originais sao obrigatorios.',
+  },
+  {
+    teste: /conta associada não está ativa|conta ativa não encontrada/i,
+    texto: 'A conta escolhida nao esta ativa neste condominio.',
+  },
+  {
+    teste: /fundo informado não pertence|rubrica informada não pertence/i,
+    texto: 'O fundo ou a rubrica informada nao pertence a este condominio.',
+  },
 ]
 
 /** Mensagem neutra (a UI nunca revela se o registro existe). */

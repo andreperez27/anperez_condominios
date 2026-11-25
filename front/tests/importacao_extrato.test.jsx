@@ -1,0 +1,247 @@
+/* Testes — ETAPA B.2D: integração da importação de extrato. */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+
+const mocks = vi.hoisted(() => ({
+  papeis: ['auditor'],
+  rpc: vi.fn(),
+  ler: vi.fn(),
+  upload: vi.fn(),
+}))
+
+vi.mock('../src/context/SessaoContexto.jsx', () => ({
+  useSessao: () => ({
+    papeis: mocks.papeis,
+    condominioAtivo: 'cond-A',
+    competencias: [{ ano: 2026, mes: 10, competencia_id: 'comp-1' }],
+    sessao: { access_token: 'token-teste' },
+  }),
+}))
+
+vi.mock('../src/lib/api.js', () => ({
+  chamarRpc: (...args) => mocks.rpc(...args),
+  mensagemDeErro: (e) => e?.message || 'erro',
+}))
+
+vi.mock('../src/lib/envioDocumentos.js', () => ({
+  sha256EmHex: async () => 'hash-teste',
+  validarArquivo: () => null,
+  montarCaminho: () => 'cond-A/2026-10/extrato/hash-teste.xls',
+  cryptoDisponivel: () => true,
+}))
+
+vi.mock('../src/lib/uploadObjeto.js', () => ({
+  enviarObjeto: (...args) => mocks.upload(...args),
+}))
+
+vi.mock('../src/lib/leitorExtrato.js', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, lerArquivoExtrato: (...args) => mocks.ler(...args) }
+})
+
+import ImportacaoExtrato from '../src/features/importacao/ImportacaoExtrato.jsx'
+import { parsearLinhas, normalizarTexto, valorCelula, dataBR } from '../src/lib/leitorExtrato.js'
+
+const LINHA = {
+  linha_origem: 4, texto_origem: '1723 | CAIXA LOCAL | 02/10/2026 | CAIXA LOCAL | 10,00 | 0,00',
+  data_lancamento: '2026-10-02', data_vencimento: '', codigo_conta: '1723',
+  descricao_conta: 'CAIXA LOCAL', historico: 'CAIXA LOCAL', documento: '',
+  unidade_numero: '', valor: 10, tipo_movimento: 'debito',
+}
+const LIDO = {
+  layout: 'extrato_v3', competencia: '2026-10',
+  periodoInicio: '2026-10-01', periodoFim: '2026-10-31',
+  linhas: [LINHA], resumo: { saldo_inicial: 100, debito_total: 10, credito_total: 0, saldo_final: 90 },
+  somaCreditos: 0, somaDebitos: 10, divergencias: [],
+}
+
+function rpcPadrao(nome) {
+  if (nome === 'fn_consultar_envio_documento') return { status: 'nao_enviado' }
+  if (nome === 'fn_consultar_contas_mapeadas') return {
+    total: 1, linhas: [{ id: 'conta-1', codigo: '1723', nome_padronizado: 'Caixa Local', ativo: true }],
+  }
+  if (nome === 'fn_registrar_envio_documento') return { status: 'registrado', id: 'fonte-1' }
+  if (nome === 'fn_importar_extrato_web') return {
+    status: 'importado', lancamentos_criados: 1, lancamentos_atualizados: 0,
+    duplicatas_criadas: 0, pendencias_criadas: 0,
+    internas_sugeridas: 0, pendencias_descricao_1723: 1,
+  }
+  if (nome === 'fn_registrar_identificacao_pendente') return { id: 'pend-1', duplicata: false }
+  return {}
+}
+
+function renderizar() {
+  return render(<ImportacaoExtrato aberto aoFechar={() => {}} />)
+}
+
+async function selecionar() {
+  const arquivo = new File(['conteudo'], 'extrato.xls', { type: 'application/vnd.ms-excel' })
+  fireEvent.change(screen.getByLabelText('Arquivo de extrato'), { target: { files: [arquivo] } })
+  await screen.findByText('Confirmar importação')
+}
+
+beforeEach(() => {
+  mocks.papeis = ['auditor']
+  mocks.rpc.mockReset(); mocks.rpc.mockImplementation(async (nome) => rpcPadrao(nome))
+  mocks.ler.mockReset(); mocks.ler.mockResolvedValue(LIDO)
+  mocks.upload.mockReset(); mocks.upload.mockResolvedValue({ status: 200, jaExiste: false })
+})
+
+describe('leitor puro de extrato', () => {
+  const linhas = () => [
+    ['Conta Corrente'], ['Período', 'DE: 01/10/2026', 'ATE: 31/10/2026'],
+    ['Conta', 'Descrição Conta', 'Data', 'Histórico', 'Débito', 'Crédito'],
+    ['1723', 'CAIXA LOCAL', '02/10/2026', 'CAIXA LOCAL', 10, 0],
+    ['RESUMO'], ['SALDO INICIAL', '', '', '', '', '100,00'],
+    ['DÉBITO TOTAL', '', '', '', '', '10,00'], ['CRÉDITO TOTAL', '', '', '', '', '0,00'],
+    ['SALDO FINAL', '', '', '', '', '90,00'],
+  ]
+
+  it('normaliza texto como o banco', () => {
+    expect(normalizarTexto('  código  -  CAIXA   LOCAL ')).toBe('CODIGO - CAIXA LOCAL')
+  })
+
+  it('converte valor BR e data BR', () => {
+    expect(valorCelula('1.234,56')).toBe(1234.56)
+    expect(dataBR('02/10/2026')).toBe('2026-10-02')
+  })
+
+  it('parseia layout v3 com RESUMO e periodo', () => {
+    const r = parsearLinhas(linhas())
+    expect(r.layout).toBe('extrato_v3')
+    expect(r.competencia).toBe('2026-10')
+    expect(r.linhas).toHaveLength(1)
+    expect(r.divergencias).toHaveLength(0)
+  })
+
+  it('bloqueia RESUMO divergente', () => {
+    const l = linhas(); l[8] = ['SALDO FINAL', '', '', '', '', '999,00']
+    expect(parsearLinhas(l).divergencias.length).toBeGreaterThan(0)
+  })
+
+  it('recusa arquivo vazio e layout desconhecido', () => {
+    expect(() => parsearLinhas([])).toThrow(/vazio/)
+    expect(() => parsearLinhas([['x'], ['y']])).toThrow(/desconhecido/)
+  })
+})
+
+describe('importação — B.2D', () => {
+  it('reconhece conta mapeada e mostra conferência', async () => {
+    renderizar()
+    await selecionar()
+    expect(screen.getByText(/Caixa Local/)).toBeTruthy()
+    expect(screen.getByText(/As três validações do RESUMO/)).toBeTruthy()
+  })
+
+  it('mostra identificações desconhecidas e bloqueia a gravação', async () => {
+    mocks.rpc.mockImplementation(async (nome) => nome === 'fn_consultar_contas_mapeadas'
+      ? { total: 0, linhas: [] }
+      : rpcPadrao(nome))
+    renderizar()
+    await selecionar()
+    expect(screen.getByText(/não reconhecida/)).toBeTruthy()
+    expect(screen.getByText('Confirmar importação').closest('button').disabled).toBe(true)
+  })
+
+  it('registra pendência explicitamente', async () => {
+    mocks.rpc.mockImplementation(async (nome) => nome === 'fn_consultar_contas_mapeadas'
+      ? { total: 0, linhas: [] }
+      : rpcPadrao(nome))
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Registrar pendência'))
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith(
+      'fn_registrar_identificacao_pendente',
+      expect.objectContaining({ p_codigo_original: '1723' }),
+    ))
+  })
+
+  it('confirma, envia pelo Storage e chama as RPCs na ordem', async () => {
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Confirmar importação'))
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith(
+      'fn_importar_extrato_web',
+      expect.objectContaining({
+        p_condominio_id: 'cond-A', p_fonte_id: 'fonte-1',
+        p_competencia_id: 'comp-1', p_layout: 'extrato_v3',
+      }),
+    ))
+    expect(mocks.upload).toHaveBeenCalledTimes(1)
+  })
+
+  it('mostra o retorno da importação', async () => {
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Confirmar importação'))
+    expect(await screen.findByText('Importação concluída pelo banco.')).toBeTruthy()
+    expect(screen.getByText(/Lançamentos criados/)).toBeTruthy()
+  })
+
+  it('detecta reenvio do mesmo arquivo', async () => {
+    mocks.rpc.mockImplementation(async (nome) => nome === 'fn_consultar_envio_documento'
+      ? { status: 'duplicata' }
+      : rpcPadrao(nome))
+    renderizar()
+    fireEvent.change(screen.getByLabelText('Arquivo de extrato'), {
+      target: { files: [new File(['x'], 'extrato.xls')] },
+    })
+    expect(await screen.findByText(/já foi enviado neste condomínio/)).toBeTruthy()
+    expect(mocks.upload).not.toHaveBeenCalled()
+  })
+
+  it('mostra erro vindo da RPC sem texto cru', async () => {
+    mocks.rpc.mockImplementation(async (nome) => {
+      if (nome === 'fn_consultar_contas_mapeadas') throw new Error('falha de permissão')
+      return rpcPadrao(nome)
+    })
+    renderizar()
+    fireEvent.change(screen.getByLabelText('Arquivo de extrato'), {
+      target: { files: [new File(['x'], 'extrato.xls')] },
+    })
+    expect(await screen.findByRole('alert')).toBeTruthy()
+  })
+
+  it('valida o condomínio em toda chamada', async () => {
+    renderizar()
+    await selecionar()
+    const chamadas = mocks.rpc.mock.calls.map(([nome, args]) => [nome, args?.p_condominio_id])
+    expect(chamadas.every(([, cond]) => cond === 'cond-A')).toBe(true)
+  })
+
+  it('oculta a importação do leitor', () => {
+    mocks.papeis = ['leitor']
+    renderizar()
+    expect(screen.getByText(/Somente o auditor pode importar/)).toBeTruthy()
+  })
+
+  it('não grava quando há divergência do RESUMO', async () => {
+    mocks.ler.mockResolvedValue({ ...LIDO, divergencias: ['soma divergente'] })
+    renderizar()
+    await selecionar()
+    expect(screen.getByText('Confirmar importação').closest('button').disabled).toBe(true)
+    fireEvent.click(screen.getByText('Cancelar'))
+    expect(mocks.upload).not.toHaveBeenCalled()
+  })
+
+  it('cancela antes da confirmação', async () => {
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Cancelar'))
+    expect(screen.queryByText('Confirmar importação')).toBeNull()
+  })
+
+  it('aceita duas linhas idênticas como ocorrências distintas', () => {
+    const lido = parsearLinhas([
+      ['Conta Corrente'],
+      ['Conta', 'Descrição Conta', 'Data', 'Histórico', 'Débito', 'Crédito'],
+      ['1723', 'CX', '02/10/2026', 'IGUAL', 5, 0],
+      ['1723', 'CX', '02/10/2026', 'IGUAL', 5, 0],
+      ['RESUMO'], ['SALDO INICIAL', '', '', '', '', '0,00'],
+      ['DÉBITO TOTAL', '', '', '', '', '10,00'],
+      ['CRÉDITO TOTAL', '', '', '', '', '0,00'],
+      ['SALDO FINAL', '', '', '', '', '-10,00'],
+    ])
+    expect(lido.linhas).toHaveLength(2)
+  })
+})
