@@ -235,7 +235,11 @@ begin
                              'fn_auditoria_tecnica',
                              -- funcao TRIGGER do gatilho de inicializacao
                              -- (Fase 1.4): a prova de EXECUCAO e' a bateria 20
-                             'fn_inicializar_visibilidade_do_condominio')
+                             'fn_inicializar_visibilidade_do_condominio',
+                              -- funcao TRIGGER de guarda do subtipo (P2.5b):
+                              -- nao e chamavel diretamente; a prova de execucao
+                              -- e a bateria 28 (subtipo valido/invalido)
+                              'fn_validar_subtipo_documental')
        and not exists (
             select 1 from cobertura_casos c where c.fnome = p.proname
        );

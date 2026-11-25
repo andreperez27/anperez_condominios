@@ -657,7 +657,7 @@ begin
         raise notice 'OK: as 2 funcoes novas da Fase 1.2 estao no contrato de seguranca';
     end if;
 
-    -- T54 — os 12 triggers da trilha tecnica, um por tabela de negocio.
+    -- T54 — os 16 triggers da trilha tecnica, um por tabela de negocio.
     select count(*)::int,
            coalesce(string_agg(format('  - %s', t), E'
 '), '')
@@ -674,7 +674,9 @@ begin
                  'lancamentos', 'lancamento_rubrica', 'duplicatas_candidatas',
                  'grupos_transferencia', 'transferencias_internas', 'contestacoes',
                  'pendencias', 'pendencia_anotacoes', 'conciliacoes',
-                 'documentos', 'anexos', 'contas_origem')
+                 'documentos', 'anexos', 'contas_origem',
+                  'contas_origem_identificacao', 'documento_lancamento',
+                  'config_subtipo_documental', 'documento_extracao')
       ) s;
 
     if v_qtd > 0 then
@@ -688,11 +690,11 @@ begin
          where n.nspname = 'public'
            and g.tgname = 'trg_auditoria_tecnica'
            and not g.tgisinternal;
-        if v_qtd <> 12 then
+        if v_qtd <> 16 then
             v_falhas := v_falhas || format(E'
-[T54] AUSENTE: %s triggers de trilha tecnica (esperado 12)', v_qtd);
+[T54] AUSENTE: %s triggers de trilha tecnica (esperado 16)', v_qtd);
         else
-            raise notice 'OK: 12 triggers de trilha tecnica, um por tabela de negocio';
+            raise notice 'OK: 16 triggers de trilha tecnica, um por tabela de negocio';
         end if;
     end if;
 

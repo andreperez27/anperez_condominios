@@ -100,7 +100,7 @@ select extensions.is(
 );
 
 -- ----------------------------------------------------------------------------
--- Anti-recursão: 12 triggers, exatamente nas tabelas de negócio
+-- Anti-recursão: 16 triggers, exatamente nas tabelas de negócio
 -- ----------------------------------------------------------------------------
 select extensions.is(
     (select count(*)::int
@@ -109,8 +109,8 @@ select extensions.is(
        join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public'
         and t.tgname = 'trg_auditoria_tecnica'),
-    12,
-    'exatamente 12 triggers de auditoria tecnica (nenhuma em tabela de log)'
+    16,
+    'exatamente 16 triggers de auditoria tecnica (nenhuma em tabela de log)'
 );
 
 reset role;

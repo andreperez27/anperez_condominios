@@ -50,7 +50,9 @@ $Testes = @(
     # Etapa C (15/11/2026): aplicacoes financeiras e cobertura de documentos
     '22_aplicacoes_cobertura.test.sql',
     # Etapa F2 (15/11/2026): envio de documentos pelo app
-    '23_envio_documentos.test.sql'
+    '23_envio_documentos.test.sql',
+    # Etapa P2.5b (24/11/2026): schema e RLS da ingestao documental
+    '28_ingestao_metadados.test.sql'
 )
 
 # Verificacoes AUTOCONTIDAS (SQL puro, sem pgtap, sem usuario, sem dado).

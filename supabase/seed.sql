@@ -262,3 +262,27 @@ on conflict (condominio_id, tipo) do update
         pendencia_auditor = excluded.pendencia_auditor,
         extensoes_aceitas = excluded.extensoes_aceitas,
         ativo             = true;
+
+-- ---------------------------------------------------------------------------
+-- E5.13 P2.5b — CATÁLOGO INICIAL DE SUBTIPOS DOCUMENTAIS (D6)
+-- ---------------------------------------------------------------------------
+-- Configuração (não dado de negócio): linhas GLOBAIS (condominio_id NULL).
+-- Um subtipo novo entra como linha nova — sem migration e sem enum novo.
+-- Nenhuma coluna financeira: isto NÃO é fundo, rubrica nem categoria contábil.
+insert into public.config_subtipo_documental (
+    condominio_id, codigo, nome, descricao, tipo_principal, ativo
+)
+values
+    (null, 'NF',                    'Nota fiscal (genérica)',              'Prefixo NF genérico reconhecido na P2.1',        'nota_fiscal',  true),
+    (null, 'NFE',                   'Nota fiscal eletrônica (produtos)',  'NF-e, categoria distinta de NFS-e',             'nota_fiscal',  true),
+    (null, 'NFSE',                  'Nota fiscal de serviços eletrônica', 'NFS-e, categoria distinta de NF-e',            'nota_fiscal',  true),
+    (null, 'CUPOM',                 'Cupom fiscal',                       'Documento fiscal de varejo',                   'nota_fiscal',  true),
+    (null, 'RECIBO',                'Recibo',                             'Recibo emitido pelo fornecedor',               'comprovante',  true),
+    (null, 'BOLETO',                'Boleto bancário',                    'Boleto de cobrança',                           'boleto',       true),
+    (null, 'COMPROVANTE_PAGAMENTO', 'Comprovante de pagamento',           'Comprovante genérico de quitação',             'comprovante',  true),
+    (null, 'CONTRATO',              'Contrato',                           'Instrumento contratual',                       'contrato',     true),
+    (null, 'ATA',                   'Ata',                                'Ata de assembleia ou gestão',                  'ata',          true),
+    (null, 'ORDEM_SERVICO',         'Ordem de serviço',                   'Ordem de serviço (OS)',                        'outro',        true),
+    (null, 'DOC_GENERICO',          'Documento genérico',                 'Referência Doc:/Num. Doc: sem tipo específico', 'outro',        true),
+    (null, 'INDETERMINADO',         'Não identificado / pendente',        'Valor desconhecido — nunca é classificação automática', 'outro', true)
+on conflict (codigo) where condominio_id is null do nothing;
