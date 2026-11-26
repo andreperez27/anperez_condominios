@@ -19,7 +19,13 @@
 # (inadimplência, consumo por unidade, valores pagos).
 dados_origem/
 dados_trabalho/
+# Pacote de migracao E6.0/E6.1: contem copias de extratos, balancetes e
+# relatorios com proveniencia de dado real. Fica fora do Git por padrao.
+dados_migracao_niagara/
 
+# Backups locais (ex.: G:\Anperez_Backups) ficam FORA deste repositorio por
+# construcao — nenhum caminho absoluto entra no indice do Git. Os Padroes
+# acima (*.dump, *.bak, *.sql.bak, backups/) cobrem copias trazidas para dentro.
 # Regra negativa global de formatos de dado. Sem ela, basta um "git add ."
 # numa pasta com a planilha-resumo para versionar dados de inadimplência
 # por unidade no repositório.
@@ -102,6 +108,8 @@ logs/
 *.sqlite3
 *.dump
 *.bak
+*.sql.bak
+backups/
 output/
 
 # ============================================================================

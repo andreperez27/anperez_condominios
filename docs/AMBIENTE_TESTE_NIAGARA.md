@@ -280,3 +280,38 @@ origem do arquivo são restritas ao papel nominal).
 
 Lista **só as competências que têm dado** (saldo do balancete importado ou
 documentos recebidos); o padrão é a mais recente.
+
+### 8.5 Extrato Analítico — lançamento é o dado base
+
+**Regra de projeto (atualização do plano da Etapa C).** O extrato
+(`lancamentos`) é a fonte única do que a tabela mostra. Classificação
+(`lancamento_rubrica`) e mapeamento de contas (`contas_origem`) são **camadas
+de análise**, não pré-requisito de leitura. Nenhuma classificação manual foi
+feita até agora; a reimportação não perde trabalho do usuário.
+
+A tabela do **Extrato Analítico** da competência selecionada deve:
+
+1. listar **todos os lançamentos ativos da competência**, independentemente
+   de existir classificação ou de o código de conta estar mapeado;
+2. agrupar por conta **quando houver código mapeado**, mantendo os lançamentos
+   com código não mapeado em um grupo próprio, **"Sem conta mapeada"** — sem
+   descartá-los e sem inventar rubrica;
+3. mostrar **subtotal de débito e de crédito por grupo** e o total da
+   competência calculado sobre os lançamentos, nunca sobre classificações;
+4. exibir um indicador discreto de **"pendente de classificação"**
+   **separado** do indicador de documento (`v_lancamentos_com_documentos`):
+   documento ausente e classificação ausente são estados distintos e não se
+   substituem;
+5. manter valor, saldo e totais **idênticos** com ou sem classificação. A
+   ausência de classificação nunca altera número — apenas o rótulo neutro.
+
+Superfícies de leitura já conferidas: `fn_resumo` usa `LEFT JOIN` com
+`lancamento_rubrica`/`rubricas` (sem perda; o grupo `sem_rubrica` aparece na
+granularidade `rubrica`); `v_resultado_liquido` e os agregados de saldo não
+dependem de classificação. `v_lancamentos_com_documentos` não faz `JOIN` com
+classificação nem com mapeamento — apenas subconsultas em
+`documento_lancamento`. A exceção conhecida é
+`v_resumo_competencia_rubrica`, que usa `JOIN` interno e por isso exclui
+lançamentos sem classificação; ela **não** alimenta o Dashboard nem o Extrato
+e não deve ser usada como fonte destes números.
+
