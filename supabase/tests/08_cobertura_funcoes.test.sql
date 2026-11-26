@@ -44,6 +44,13 @@
 -- não depende de pgtap nem de 00_preparacao.
 -- ============================================================================
 
+-- O arquivo inteiro roda dentro de UMA transacao com ROLLBACK. Antes da
+-- blindagem, cada bloco era autocommit e o Bloco E apagava dados reais do
+-- banco de trabalho via test_limpar_dados(). As estatisticas do
+-- pg_stat_user_functions sao GLOBAIS e sobrevivem ao rollback — a prova de
+-- execucao continua valida sem nenhuma escrita persistente.
+begin;
+
 -- ----------------------------------------------------------------------------
 -- Bloco A — tabelas temporárias de caso e de resultado
 -- ----------------------------------------------------------------------------
@@ -480,3 +487,5 @@ $$;
 select ordem, verificacao, resultado, detalhe
   from cobertura_resultado
  order by ordem;
+
+rollback;

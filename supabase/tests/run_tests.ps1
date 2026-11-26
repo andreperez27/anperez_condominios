@@ -18,11 +18,18 @@ Set-Location $Raiz
 $Container = if ($env:SUPABASE_DB_CONTAINER) {
     $env:SUPABASE_DB_CONTAINER
 } else {
-    'supabase_db_anperez_condominios'
+    'supabase_db_anperez_testes'
+}
+
+# TRAVA: a bateria NUNCA pode rodar no banco de trabalho. Exige o ambiente
+# exclusivo de testes (project_id anperez_testes).
+if ($Container -notmatch 'anperez_testes') {
+    throw "Bateria recusada: container '$Container' nao e o ambiente de testes (anperez_testes). NUNCA rode no banco de trabalho."
 }
 
 # Baterias pgTAP (dependem de 00_preparacao, que cria os usuarios de teste).
 $Testes = @(
+    '00_guarda_testes.sql',
     '00_preparacao.test.sql',
     '01_leitor_tabela_detalhe.test.sql',
     '02_granularidade_limiar.test.sql',
@@ -278,18 +285,9 @@ foreach ($t in $Testes) {
     # A preparacao (usuarios de teste, helpers, fixtures) roda ANTES de cada
     # bateria: um `supabase db reset` apaga as funcoes de teste, e as
     # baterias dependem delas.
-    if ($t -ne '00_preparacao.test.sql') {
-        Invoke-PsqlArquivo $caminho | Out-Null
-        # A fixture do B vem ANTES da limpeza: `test_limpar_dados` apaga
-        # competencias e fontes de importacao.
-        # Ordem importa: `test_limpar_dados` apaga competencias e fontes
-        # de importacao (inclusive as do condominio B), entao a fixture do
-        # B vem DEPOIS da limpeza.
-        Invoke-Psql "select public.test_limpar_dados();
-select public.test_criar_fixture_cond_b();
-select public.test_criar_lancamentos_fixture();
-select public.test_criar_fixture_matriz();" | Out-Null
-    }
+    # Nenhuma limpeza fora de transacao: cada arquivo da bateria ja faz
+    # begin/rollback e o helper test_limpar_dados() so toca os condominios
+    # sinteticos. Nada e apagado do banco de trabalho.
 
     $saida = Invoke-PsqlArquivo $caminho
     $saida | ForEach-Object { Write-Host $_ }

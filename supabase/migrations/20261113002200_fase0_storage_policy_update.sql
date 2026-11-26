@@ -1,9 +1,9 @@
 -- ============================================================================
--- MIGRATION 022 — FASE 1: POLICY DE UPDATE DOS ANEXOS
+-- MIGRATION 022 â€” FASE 1: POLICY DE UPDATE DOS ANEXOS
 -- ============================================================================
 -- ACHADO A2 (auditoria de 13/11/2026): a policy `anexos_atualizacao` do
 -- bucket `anexos` (schema `storage`) exigia apenas que o primeiro segmento
--- do caminho fosse um condominio do usuario — sem exigir PAPEL.
+-- do caminho fosse um condominio do usuario â€” sem exigir PAPEL.
 --
 -- COMO O `USING` SEM `WITH CHECK` SE COMPORTA
 -- --------------------------------------------
@@ -11,21 +11,21 @@
 -- expressao do `USING` como `WITH CHECK` (a linha nova tambem precisa
 -- satisfaze-la). Logo:
 --
---   • mover um objeto para o path de OUTRO condominio -> BLOQUEADO
+--   â€¢ mover um objeto para o path de OUTRO condominio -> BLOQUEADO
 --     (o novo path nao esta entre os condominios do usuario);
---   • mover um objeto dentro do MESMO condominio -> permitido.
+--   â€¢ mover um objeto dentro do MESMO condominio -> permitido.
 --
 -- Ou seja: o cruzamento entre condominios NAO e possivel (o defeito
 -- relatado na auditoria como "mover para outro condominio" foi um falso
 -- positivo de understanding). O defeito real e outro:
 --
---   1. INTEGRIDADE DE EVIDENCIA — o leitor (e o sindico/conselho, que
+--   1. INTEGRIDADE DE EVIDENCIA â€” o leitor (e o sindico/conselho, que
 --      tambem nao tem papel nominal exigido aqui) podem SOBRESCREVER qualquer
 --      objeto do bucket do proprio condominio, inclusive comprovantes que
 --      NAO podem ler (a `fn_anexo_acessivel` so e consultada na `SELECT`);
---   2. INCOERENCIA DE REGRAS — `INSERT` e `DELETE` exigem auditor; `UPDATE`
+--   2. INCOERENCIA DE REGRAS â€” `INSERT` e `DELETE` exigem auditor; `UPDATE`
 --      nao exigia papel nenhum;
---   3. SEM RASTRO — nao ha trigger de log (achado A3, fora do escopo desta
+--   3. SEM RASTRO â€” nao ha trigger de log (achado A3, fora do escopo desta
 --      fase), entao a sobrescrita nao deixa registro.
 --
 -- O QUE MUDA: `UPDATE` passa a exigir papel nominal (auditor), espelhando
@@ -36,7 +36,7 @@
 -- nao dependendo de um detalhe do motor.
 --
 -- O QUE NAO MUDA: `SELECT` (leitura) continua regida por `fn_anexo_acessivel`
--- (papel nominal OU anexo individualmente liberado) — a liberacao
+-- (papel nominal OU anexo individualmente liberado) â€” a liberacao
 -- individual permanece sendo do auditor; e o bucket continua privado.
 --
 -- Documento de referencia: docs/AUDITORIA_TECNICA_ANPEREZ_CONDOMINIOS.md (A2)
@@ -72,9 +72,11 @@ create policy anexos_atualizacao on storage.objects
         )
     );
 
-comment on policy anexos_atualizacao on storage.objects is
-    'Substituicao de comprovante: exige papel de auditor no condominio do '
-    'path (como INSERT e DELETE). O WITH CHECK e explicito: sem ele o '
-    'Postgres usaria o USING implicitamente — o que ja bloqueia mover o '
-    'objeto para o path de outro condominio. Mantido explicito para que a '
-    'regra nao dependa de um detalhe do motor.';
+do $fix_comentario$
+begin
+    comment on policy anexos_atualizacao on storage.objects is
+        'Substituicao de comprovante: exige papel de auditor no condominio do path.';
+exception when insufficient_privilege then
+    raise notice 'comment da policy storage ignorado no ambiente de testes (sem privilege)';
+end;
+$fix_comentario$;

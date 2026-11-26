@@ -7414,3 +7414,24 @@ O 08 pode ser verificado sem enfraquecimento usando o runner do proprio projeto:
 - Diario e baseline atualizados.
 
 ---
+
+## 26/11/2026 — Blindagem da bateria pgTAP (incidente do teste 08)
+
+**Motivo.** O teste `08_cobertura_funcoes.test.sql` rodava sem `begin/rollback` e chamava `test_limpar_dados()`, que apagava `lancamentos`, `competencias`, `serie_historica_resumo`, `importacoes`, `documentos` etc. do banco de trabalho. Cinco execucoes na sessao anterior (3 baterias completas + 2 isoladas) deixaram so as fixtures. Backup do estado anterior em `G:\Anperez_Backups\local_antes_blindagem_20261125\01_todos_os_dados.sql` (917.518 bytes).
+
+**O que foi feito**
+1. **Ambiente exclusivo de testes.** Projeto `G:\Anperez_Testes` (`project_id = anperez_testes`), portas 55421/55422/55420/55429/55423/55424/55427, volume proprio. As migrations sao COPIA do repositorio (nao junction) com dois ajustes de inicializacao: `comment on policy` em `storage.objects` e `alter view ... owner to app_owner` toleram falta de privilegio quando o CLI roda como `postgres`; o owner/view e o marcador `public.test_marcador_ambiente` foram ajustados depois como `supabase_admin`. Grants de `extensions`/`auth.users` para `app_owner` e ACL de `storage.objects`/`buckets` foram alinhados aos do banco de trabalho (config do ambiente, nao dos testes).
+2. **Trava de ambiente.** `00_guarda_testes.sql` (primeiro da bateria) aborta se o marcador nao for `anperez_testes` ou se houver qualquer linha fora dos condominios sinteticos A/B. `run_tests.ps1` recusa qualquer container que nao contenha `anperez_testes`; padrao agora e `supabase_db_anperez_testes`. Wrapper `bateria_testes.ps1` chama `supabase --workdir G:\Anperez_Testes test db`.
+3. **Transacao.** O 08 inteiro agora roda em `begin ... rollback`. Estatisticas de `pg_stat_user_functions` sao globais e sobrevivem ao rollback — a prova de execucao nao foi enfraquecida.
+4. **Limpeza filtrada.** `test_limpar_dados()` so apaga linhas dos condominios `1111...`/`9999...` (ou vinculadas a eles, para tabelas sem `condominio_id`). Nenhum `delete` solto. A chamada de limpeza autocommit do `run_tests.ps1` foi removida.
+5. **Migration 022.** O `comment on policy` passou a ser tolerante a `insufficient_privilege`, para permitir subir um projeto local novo.
+
+**Verificacao.** `supabase test db` somente no projeto de testes: `Files=32, Tests=479, Result: FAIL`. Guarda aprovada; `05_drift_grants` (zero drift) e `07_matriz_funcoes` verdes; `06`, `27`, `29` e `30` verdes. Falhas restantes = exatamente o baseline conhecido: 02 (plano), 03 (plano), 04 (plano), 08 (parte ambiental `track_functions=none` + 22 RPCs sem caso), 21/22 (`/tmp/fixtures` ausente), 26 (plano). Nenhuma falha nova. Banco de trabalho intacto: condominios 2, competencias 2, lancamentos 14, contas_origem 133.
+
+**Privacidade.** `dados_trabalho/`, `dados_migracao_niagara/`, `*.xls/xlsx/pdf/csv`, `*.dump/*.bak`, `*.local` e `backups/` estao no `.gitignore`; zero commits no historico para esses caminhos. `G:\Anperez_Backups` e externo ao repositorio.
+
+**Conciliacao.** `fn_reconciliar_competencia(uuid)` le `config_conciliacao` apenas para `tolerancia_reais`, via `coalesce(cc.tolerancia_reais, 0.50)`; a tabela tem default 0.50 e `exige_conferencia_detalhe = true`. Vazia, NAO bloqueia: usa 0,50. Quem a popula hoje e so o helper de teste `00_preparacao` — nem seed, nem migration, nem uso normal.
+
+**Pendencias.** Reimportacao dos 18 extratos e do BTG NAO executada; Etapa C aguardando autorizacao.
+
+---

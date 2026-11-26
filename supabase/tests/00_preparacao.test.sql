@@ -1346,38 +1346,79 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 begin
-    delete from public.duplicatas_candidatas;
-    delete from public.transferencias_internas;
-    delete from public.grupos_transferencia;
-    delete from public.lancamento_rubrica;
-    delete from public.lancamentos;
-    delete from public.conciliacao_detalhe;
-    delete from public.conciliacoes;
-    delete from public.conciliacoes_historico;
-    delete from public.config_conciliacao;
-    delete from public.auditoria_tecnica;
-    delete from public.lancamento_rubrica;
-    delete from public.anexos;
-    delete from public.documentos;
-    delete from public.pendencia_anotacoes;
-    delete from public.pendencias;
-    delete from public.contestacoes;
-    delete from public.acesso_log;
-    delete from public.auditoria_log;
-    delete from public.serie_historica_anotacoes;
-    delete from public.serie_historica_resumo;
-    delete from public.staging_duplicatas;
-    delete from public.staging_transacoes;
-    delete from public.staging_lancamentos;
-    delete from public.importacoes;
+    -- NUNCA `delete from public.x;` solto. Toda exclusao e' limitada aos
+    -- condominios sinteticos (A e B) e as fixtures que pertencem a eles.
+    -- Dado de producao ou de recarga nao pode ser apagado por um teste.
+    delete from public.duplicatas_candidatas
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.transferencias_internas
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.grupos_transferencia
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.lancamento_rubrica
+     where lancamento_id in (
+        select id from public.lancamentos
+         where condominio_id in (public.test_cond_a(), public.test_cond_b()));
+    delete from public.lancamentos
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.conciliacao_detalhe
+     where conciliacao_id in (
+        select id from public.conciliacoes
+         where condominio_id in (public.test_cond_a(), public.test_cond_b()));
+    delete from public.conciliacoes
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.conciliacoes_historico
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.config_conciliacao
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.auditoria_tecnica
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.anexos
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.documentos
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.pendencia_anotacoes
+     where pendencia_id in (
+        select id from public.pendencias
+         where condominio_id in (public.test_cond_a(), public.test_cond_b()));
+    delete from public.pendencias
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.contestacoes
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.acesso_log
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.auditoria_log
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.serie_historica_anotacoes
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.serie_historica_resumo
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.staging_duplicatas
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.staging_transacoes
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.staging_lancamentos
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.importacoes
+     where fonte_id in (
+        select id from public.fontes_importacao
+         where condominio_id in (public.test_cond_a(), public.test_cond_b()));
     -- As tabelas da Etapa B/C referenciam a fonte por FK: precisam sair
     -- ANTES das `fontes_importacao`.
-    delete from public.balancete_composicao;
-    delete from public.aplicacao_financeira_competencia;
-    delete from public.caixa_local_competencia;
-    delete from public.fontes_importacao;
-    delete from public.status_competencia;
-    delete from public.competencias;
+    delete from public.balancete_composicao
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.aplicacao_financeira_competencia
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.caixa_local_competencia
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.fontes_importacao
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
+    delete from public.status_competencia
+     where competencia_id in (
+        select id from public.competencias
+         where condominio_id in (public.test_cond_a(), public.test_cond_b()));
+    delete from public.competencias
+     where condominio_id in (public.test_cond_a(), public.test_cond_b());
 end;
 $fn$;
 
