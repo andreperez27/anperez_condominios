@@ -315,3 +315,38 @@ classificação nem com mapeamento — apenas subconsultas em
 lançamentos sem classificação; ela **não** alimenta o Dashboard nem o Extrato
 e não deve ser usada como fonte destes números.
 
+
+
+### 8.6 Atualização do plano da Etapa C — dois blocos no Extrato Analítico
+
+Esta seção **atualiza e complementa a 8.5**. A tela do Extrato Analítico passa
+a ter **dois blocos financeiros separados**, mais a tabela detalhada:
+
+**(a) Saldos por fundo da administradora** — como hoje, com o total próprio
+de `R$ XX.XXX,XX` (valor real mascarado neste documento versionado). É o lado
+balancete/Conta Condomínio e não inclui a aplicação financeira.
+
+**(b) Bloco "Aplicações financeiras (BTG)"** — separado, com `saldo anterior`,
+`aportes`, `retiradas` (o campo `resgates` do banco, rotulado de forma a não
+confundir com resgates internos entre fundos), `rendimento` e `saldo final`.
+O saldo final do BTG é `R$ XX.XXX,XX`. **Nenhum valor deste bloco entra nos
+totais de créditos e débitos do bloco (a)**: as duas pontas da transferência
+(saída no Fundo de Reserva da administradora e entrada na conta BTG) não
+podem ser somadas duas vezes.
+
+**Saldo total geral** — mostrado à parte, como `administradora + aplicações`,
+com o rótulo explicando que as transferências entre elas são internas e não
+alteram o total.
+
+**Tabela de lançamentos detalhados** — abaixo dos dois blocos: todos os
+lançamentos ativos da competência, independentemente de classificação,
+agrupados por conta quando houver código mapeado; os não mapeados ficam no
+grupo "Sem conta mapeada". Cada grupo tem subtotal de débito e de crédito.
+Coluna de documento com ícone verde (confirmado), lupa (visualizar) e ação
+de anexar; indicador discreto de **classificação pendente**, separado do
+indicador de documento.
+
+**Competência sem lançamentos importados** — o Extrato Consolidado deve
+dizer explicitamente **"lançamentos ainda não importados"**, em vez de um
+traço. O traço sugere dado zerado; a frase distingue "ausência de carga" de
+"valor zero".

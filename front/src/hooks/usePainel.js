@@ -58,6 +58,7 @@ export function usePainel(condominioId, competenciaId) {
     caixaLocal: [],
     composicao: [],
     documentos: [],
+    lancamentos: [],
     acessoRubricas: false,
   })
 
@@ -94,6 +95,7 @@ export function usePainel(condominioId, competenciaId) {
         caixaLocal,
         composicao,
         documentos,
+        lancamentos,
       ] = await Promise.all([
         // Agregado do banco, com a granularidade e o limiar do PAPEL.
         chamarRpc('fn_resumo', {
@@ -162,6 +164,13 @@ export function usePainel(condominioId, competenciaId) {
           'ano, mes, competencia_id, data_inicio, data_fim, tipo_documento, documento_nome, ordem, pendencia_auditor, status, data_recebimento, origem_arquivo',
           { condominioId, limite: 2000 },
         ),
+        // ETAPA C: detalhe por lancamento. A view nao depende de classificacao
+        // nem de mapeamento: os indicadores vem como colunas derivadas.
+        lerView(
+          'v_lancamentos_com_documentos',
+          'lancamento_id, competencia_id, codigo_conta, descricao_conta, historico, valor, tipo_movimento, situacao_documento, classificacao_pendente, conta_mapeada',
+          { condominioId, limite: 5000 },
+        ),
       ])
 
       // O GATE das categorias e' perguntado ao BANCO: a RPC `fn_resumo` so
@@ -191,6 +200,7 @@ export function usePainel(condominioId, competenciaId) {
         caixaLocal: caixaLocal || [],
         composicao: composicao || [],
         documentos: documentos || [],
+        lancamentos: lancamentos || [],
         acessoRubricas,
       })
     } catch (e) {
@@ -265,6 +275,44 @@ export function usePainel(condominioId, competenciaId) {
     const categorias = despesasPorCategoria(dados.composicao || [], competenciaId)
     const evolucaoSaldo = evolucaoDoSaldo(dados.saldos || [], dados.aplicacoes || [])
 
+    // --- ETAPA C: tabela detalhada, agrupada por conta -------------------
+    // Lancamento sem classificacao ou com codigo nao mapeado continua na
+    // lista: o grupo "Sem conta mapeada" e explicito e os subtotais usam
+    // somente o valor do lancamento, nunca a classificacao.
+    const lancamentosMes = (dados.lancamentos || []).filter(
+      (l) => l.competencia_id === competenciaId,
+    )
+    const gruposMapa = new Map()
+    for (const l of lancamentosMes) {
+      const chave = l.conta_mapeada
+        ? `${l.codigo_conta || ''} - ${l.descricao_conta || 'Conta'}`
+        : 'Sem conta mapeada'
+      if (!gruposMapa.has(chave)) {
+        gruposMapa.set(chave, {
+          chave,
+          codigo: l.conta_mapeada ? l.codigo_conta : null,
+          descricao: l.conta_mapeada ? l.descricao_conta : null,
+          linhas: [],
+          creditos: 0,
+          debitos: 0,
+          pendentesClassificacao: 0,
+          comDocumento: 0,
+        })
+      }
+      const g = gruposMapa.get(chave)
+      const valor = Number(l.valor || 0)
+      g.linhas.push(l)
+      if (l.tipo_movimento === 'credito') g.creditos += valor
+      else g.debitos += valor
+      if (l.classificacao_pendente) g.pendentesClassificacao += 1
+      if (l.situacao_documento === 'CONFIRMADO' || l.situacao_documento === 'SUGERIDO') {
+        g.comDocumento += 1
+      }
+    }
+    const gruposLancamentos = [...gruposMapa.values()].sort((a, b) =>
+      a.chave.localeCompare(b.chave),
+    )
+
     return {
       ...dados,
       totais: {
@@ -292,6 +340,8 @@ export function usePainel(condominioId, competenciaId) {
       caixaLocal,
       categorias,
       evolucaoSaldo,
+      lancamentos: lancamentosMes,
+      gruposLancamentos,
     }
   }, [dados, competenciaId])
 

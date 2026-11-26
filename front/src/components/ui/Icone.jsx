@@ -17,6 +17,8 @@ const CAMINHOS = {
   filtro: 'M3 5h18l-7 8v6l-4 2v-8z',
   download: 'M12 3v12M7 11l5 5 5-5M4 21h16',
   vazio: 'M4 8h16v12H4zM4 8l4-4h8l4 4',
+  lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  anexar: 'M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17.5a2 2 0 0 1-3-3l8-8',
 }
 
 export default function Icone({ nome, tamanho = 20, className = '', ...resto }) {
