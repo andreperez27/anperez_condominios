@@ -268,3 +268,102 @@
 .extrato-doc { display: inline-flex; align-items: center; gap: var(--e-1); color: var(--texto-suave); }
 .extrato-doc--ok { color: #2f855a; }
 .extrato-doc--anexar { color: var(--cor-acento, var(--texto-suave)); }
+
+/* E6.7.2-A: cards analiticos (natureza, estado e limitacao explicita). */
+.analitico__grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--e-3, 12px);
+  width: 100%;
+}
+
+.cartao-indicador {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2, 8px);
+  padding: var(--e-3, 12px);
+  border: 1px solid var(--borda, #d9e2ec);
+  border-radius: var(--raio, 8px);
+  background: var(--superficie, #fff);
+  min-width: 0;
+}
+
+.cartao-indicador[data-natureza='declarada'] { border-left: 3px solid #3182ce; }
+.cartao-indicador[data-natureza='calculada'] { border-left: 3px solid #805ad5; }
+.cartao-indicador[data-natureza='verificada'] { border-left: 3px solid #2f855a; }
+.cartao-indicador[data-estado='pendente_documentacao'] { opacity: 0.85; }
+
+.cartao-indicador__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-1, 4px);
+}
+
+.cartao-indicador__titulo {
+  margin: 0;
+  font-size: var(--t-14, 14px);
+  font-weight: 600;
+}
+
+.cartao-indicador__etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-1, 4px);
+}
+
+.cartao-indicador__valor {
+  margin: 0;
+  font-size: var(--t-22, 22px);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cartao-indicador__valor--ausente {
+  font-size: var(--t-14, 14px);
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.cartao-indicador__descricao,
+.cartao-indicador__limitacao {
+  margin: 0;
+  font-size: var(--t-12, 12px);
+  line-height: 1.5;
+  color: var(--texto-suave);
+}
+
+.cartao-indicador__limitacao { font-style: italic; }
+
+.cartao-indicador__detalhe-botao {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cor-acento, #2b6cb0);
+  font-size: var(--t-12, 12px);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.cartao-indicador__detalhes {
+  margin: 0;
+  display: grid;
+  gap: var(--e-1, 4px);
+  font-size: var(--t-12, 12px);
+}
+
+.cartao-indicador__detalhes div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-1, 4px);
+}
+
+.cartao-indicador__detalhes dt { font-weight: 600; }
+.cartao-indicador__detalhes dd { margin: 0; color: var(--texto-suave); }
+
+@media (max-width: 600px) {
+  .analitico__grade { grid-template-columns: 1fr; }
+  .cartao-indicador__valor { font-size: var(--t-18, 18px); }
+}

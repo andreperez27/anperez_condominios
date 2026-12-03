@@ -54,3 +54,12 @@ export function AvisoSuprimido({ mensagem = 'dado suprimido pelo limiar de priva
     </p>
   )
 }
+
+export function EstadoSucesso({ mensagem = 'Operacao concluida com sucesso' }) {
+  return (
+    <div className="estado estado--sucesso" role="status" aria-live="polite">
+      <span className="estado__check" aria-hidden="true" />
+      <p>{mensagem}</p>
+    </div>
+  )
+}

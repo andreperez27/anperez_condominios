@@ -1,16 +1,18 @@
 import { useRef } from 'react'
 import { useSessao } from '../../context/SessaoContexto.jsx'
+import { EstadoCarregando, EstadoSucesso, EstadoErro, EstadoVazio } from '../../components/ui/Estados.jsx'
 import Botao from '../../components/ui/Botao.jsx'
 import Modal from '../../components/ui/Modal.jsx'
-import { EstadoCarregando, EstadoErro, EstadoVazio } from '../../components/ui/Estados.jsx'
 import useImportacaoExtrato from './useImportacaoExtrato.js'
 import '../../styles/importacao.css'
 
 /* ============================================================================
-   IMPORTAÇÃO DE EXTRATO — B.2D
+   IMPORTAÇÃO DE EXTRATO — E6.8
    ----------------------------------------------------------------------------
-   Tela de conferência antes de gravar. O usuario ve identificacoes
-   reconhecidas, pendentes e rejeitadas. Nada e' escrito sem confirmacao.
+   O usuario envia o extrato e o aplicativo processa automaticamente.
+   Nao e necessario clicar em "Promover para staging" nem aprovar explicitamente.
+   O sistema identifica as linhas reconhecidas, promove automaticamente e
+   compila a competencia. O usuario visualiza um resumo claro do resultado.
    ========================================================================== */
 
 function moeda(valor) {
@@ -43,7 +45,7 @@ export default function ImportacaoExtrato({ aberto, aoFechar }) {
 
       {podeImportar && fluxo.etapa === 'selecao' ? (
         <div className="imp">
-          <p>Escolha o arquivo XLS/XLSX do extrato. A leitura acontece no navegador; o arquivo original só é enviado após a sua confirmação.</p>
+          <p>Selecione o arquivo XLS/XLSX do extrato. A leitura acontece no navegador; o arquivo original sera processado automaticamente.</p>
           <input
             ref={inputRef}
             type="file"
@@ -55,14 +57,14 @@ export default function ImportacaoExtrato({ aberto, aoFechar }) {
         </div>
       ) : null}
 
-      {fluxo.etapa === 'conferencia' && fluxo.dados ? (
+      {podeImportar && fluxo.etapa === 'conferencia' && fluxo.dados ? (
         <div className="imp">
           <div className="imp__resumo">
-            <div><span className="rotulo">Período</span><strong>{fluxo.dados.periodoInicio} a {fluxo.dados.periodoFim}</strong></div>
+            <div><span className="rotulo">Periodo</span><strong>{fluxo.dados.periodoInicio} a {fluxo.dados.periodoFim}</strong></div>
             <div><span className="rotulo">Layout</span><strong>{fluxo.dados.layout}</strong></div>
             <div><span className="rotulo">Linhas</span><strong className="num">{fluxo.linhas.length}</strong></div>
-            <div><span className="rotulo">Créditos</span><strong className="num">{moeda(fluxo.dados.somaCreditos)}</strong></div>
-            <div><span className="rotulo">Débitos</span><strong className="num">{moeda(fluxo.dados.somaDebitos)}</strong></div>
+            <div><span className="rotulo">Creditos</span><strong className="num">{moeda(fluxo.dados.somaCreditos)}</strong></div>
+            <div><span className="rotulo">Debitos</span><strong className="num">{moeda(fluxo.dados.somaDebitos)}</strong></div>
             <div><span className="rotulo">Saldo final</span><strong className="num">{moeda(fluxo.dados.resumo.saldo_final)}</strong></div>
           </div>
 
@@ -71,10 +73,10 @@ export default function ImportacaoExtrato({ aberto, aoFechar }) {
               {fluxo.dados.divergencias.map((d) => <p key={d}>{d}</p>)}
             </div>
           ) : (
-            <p className="imp__aviso imp__aviso--ok" role="status">As três validações do RESUMO foram aprovadas no navegador; o banco as repetirá antes de gravar.</p>
+            <p className="imp__aviso imp__aviso--ok" role="status">As questoes fundamentais do RESUMO foram verificadas no navegador.</p>
           )}
 
-          <h3>Reconhecidas ({fluxo.reconhecidas.length})</h3>
+          <h3>Linha(s) reconhecidas ({fluxo.reconhecidas.length})</h3>
           {fluxo.reconhecidas.length === 0 ? <EstadoVazio titulo="Nenhuma linha reconhecida" /> : (
             <ul className="imp__linhas">
               {fluxo.reconhecidas.slice(0, 30).map((l) => (
@@ -87,47 +89,58 @@ export default function ImportacaoExtrato({ aberto, aoFechar }) {
             </ul>
           )}
 
-          <h3>Desconhecidas ou pendentes ({fluxo.desconhecidas.length})</h3>
-          {fluxo.desconhecidas.length === 0 ? <EstadoVazio titulo="Nenhuma identificação pendente" /> : (
-            <ul className="imp__linhas">
-              {fluxo.desconhecidas.map((l) => (
-                <li key={l.linha_origem}>
-                  <span>{l.codigo_conta} — {l.descricao_conta || '(sem descrição)'}</span>
-                  <span>{l.pendenteRegistrada ? 'pendente registrada' : 'não reconhecida'}</span>
-                  {!l.pendenteRegistrada ? (
-                    <Botao tamanho="pequeno" variante="secundario" onClick={() => fluxo.registrarPendencia(l)}>
-                      Registrar pendência
-                    </Botao>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+          <h3>Outras linhas ({fluxo.desconhecidas.length})</h3>
+          {fluxo.desconhecidas.length > 0 ? (
+            <p className="imp__aviso" role="status">
+              Estas linhas serao preservadas para classificacao manual; nao serao descartadas nem excluidas.
+            </p>
+          ) : (
+            <EstadoVazio titulo="Nenhuma linha pendente" />
           )}
 
-          <div className="imp__acoes">
-            <Botao
-              onClick={fluxo.confirmar}
-              carregando={fluxo.carregando}
-              desabilitado={fluxo.desconhecidas.length > 0 || Boolean(fluxo.dados.divergencias?.length)}
-            >
-              Confirmar importação
-            </Botao>
-            <Botao variante="secundario" onClick={fechar} desabilitado={fluxo.carregando}>Cancelar</Botao>
+          <div className="imp__resultado">
+            <p className="imp__aviso imp__aviso--ok" role="status">
+              {fluxo.resultado?.mensagem || 'Processamento automatico concluido.'}
+            </p>
+            {fluxo.resultado?.compilacao && fluxo.resultado.compilacao.status === 'concluida' ? (
+              <p className="imp__info">Competencia compilada e indicadores atualizados.</p>
+            ) : null}
+            {fluxo.resultado?.lancamentos_criados > 0 && (
+              <p className="imp__sucesso">
+                {fluxo.resultado.lancamentos_criados} lancamento(ns) efetivado(s) automaticamente.
+              </p>
+            )}
+            {fluxo.resultado?.pendencias_criadas > 0 && (
+              <p className="imp__aviso">
+                {fluxo.resultado.pendencias_criadas} pendencia(ns) para classificacao manual.
+              </p>
+            )}
+            {fluxo.resultado?.codigos_nao_mapeados && fluxo.resultado.codigos_nao_mapeados.length > 0 && (
+              <div className="imp__aviso">
+                <p>Codigos sem mapeamento preservados para classificacao:</p>
+                <ul>
+                  {fluxo.resultado.codigos_nao_mapeados.map((codigo) => (
+                    <li key={codigo}>{codigo}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-          {fluxo.progresso > 0 && fluxo.progresso < 100 ? <p>Enviando arquivo: {fluxo.progresso}%</p> : null}
         </div>
       ) : null}
 
-      {fluxo.etapa === 'resultado' && fluxo.resultado ? (
+      {podeImportar && fluxo.etapa === 'resultado' && fluxo.resultado ? (
         <div className="imp">
-          <p className="imp__aviso imp__aviso--ok" role="status">Importação concluída pelo banco.</p>
+          <p className="imp__aviso imp__aviso--ok" role="status">
+            {fluxo.resultado.mensagem || 'Processamento automatico concluido.'}
+          </p>
           <ul className="imp__resultado">
-            <li>Lançamentos criados: <strong>{fluxo.resultado.lancamentos_criados}</strong></li>
-            <li>Atualizados: <strong>{fluxo.resultado.lancamentos_atualizados}</strong></li>
-            <li>Duplicatas: <strong>{fluxo.resultado.duplicatas_criadas}</strong></li>
-            <li>Pendências: <strong>{fluxo.resultado.pendencias_criadas}</strong></li>
-            <li>Linhas internas sugeridas: <strong>{fluxo.resultado.internas_sugeridas}</strong></li>
-            <li>Pendências de descrição (caixa local): <strong>{fluxo.resultado.pendencias_descricao_1723}</strong></li>
+            <li>Linhas lidas: <strong>{fluxo.resultado.linhas_lidas ?? fluxo.linhas.length}</strong></li>
+            <li>Lancamentos efetivados automaticamente: <strong>{fluxo.resultado.lancamentos_criados ?? 0}</strong></li>
+            <li>Lancamentos atualizados: <strong>{fluxo.resultado.lancamentos_atualizados ?? 0}</strong></li>
+            <li>Duplicatas: <strong>{fluxo.resultado.duplicatas_criadas ?? 0}</strong></li>
+            <li>Pendencias de classificacao: <strong>{fluxo.resultado.pendencias_criadas ?? 0}</strong></li>
+            <li>Codigos sem mapeamento: <strong>{fluxo.resultado.codigos_nao_mapeados?.length ?? 0}</strong></li>
           </ul>
           <div className="imp__acoes">
             <Botao variante="secundario" onClick={fechar}>Fechar</Botao>

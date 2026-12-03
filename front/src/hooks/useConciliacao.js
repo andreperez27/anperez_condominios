@@ -25,6 +25,8 @@ export function useConciliacao(condominioId, competencia) {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState(null)
   const [executando, setExecutando] = useState(false)
+  const [compilando, setCompilando] = useState(false)
+  const [compilacao, setCompilacao] = useState(null)
   const [ultimaOperacao, setUltimaOperacao] = useState(null)
 
   const [dados, setDados] = useState({
@@ -46,7 +48,7 @@ export function useConciliacao(condominioId, competencia) {
     setCarregando(true)
     setErro(null)
     try {
-      const [fundos, fontes, historico, pendencias] = await Promise.all([
+      const [fundos, fontes, historico, pendencias, statusCompilacao] = await Promise.all([
         lerView(
           'v_conciliacao_detalhe',
           'ano, mes, fundo_id, fundo_nome, status, creditos_extrato, debitos_extrato, creditos_balancete, debitos_balancete, diferenca_creditos, diferenca_debitos, diferenca_saldo_final, fonte_extrato_id, fonte_balancete_id, tolerancia_reais, situacao_competencia, pendencias_abertas',
@@ -67,7 +69,15 @@ export function useConciliacao(condominioId, competencia) {
           'id, tipo, origem, gravidade, status, titulo, resolucao, competencia_id, fundo_id, criada_em, resolvida_em',
           { condominioId, filtros: { competencia_id: competencia?.id }, limite: 200 },
         ),
+        competencia?.id
+          ? chamarRpc('fn_status_compilacao', { p_competencia_id: competencia.id })
+          : Promise.resolve(null),
       ])
+
+      const status = Array.isArray(statusCompilacao)
+        ? statusCompilacao[0]
+        : statusCompilacao
+      setCompilacao(status || null)
 
       const carregado = {
         fundos: fundos || [],
@@ -88,6 +98,66 @@ export function useConciliacao(condominioId, competencia) {
   useEffect(() => {
     carregar()
   }, [carregar])
+
+  /**
+   * Compila a competencia (acao explicita do auditor). A RPC e' idempotente
+   * e devolve contagens e pendencias; o sucesso so e' aceito se o retorno
+   * trouxer a competencia e as contagens esperadas.
+   */
+  const compilar = useCallback(async () => {
+    if (!competencia?.id) return { ok: false, mensagem: 'Nenhuma competencia selecionada.' }
+    setCompilando(true)
+    setErro(null)
+    try {
+      const retorno = await chamarRpc('fn_compilar_competencia', {
+        p_competencia_id: competencia.id,
+      })
+      const r = Array.isArray(retorno) ? retorno[0] : retorno
+      const falha = (mensagem, detalhe = null) => {
+        setUltimaOperacao({ tipo: 'compilacao', ok: false, mensagem, detalhe, retorno: r })
+        return { ok: false, mensagem, detalhe }
+      }
+
+      // Erro FUNCIONAL devolvido pela RPC e' diferente de erro de comunicacao
+      // (que vai para o catch). Nunca e' tratado como sucesso.
+      if (r && r.status === 'erro') {
+        return falha(
+          'A compilacao nao pôde ser concluida. A geração anterior foi preservada.',
+          r.erro || null,
+        )
+      }
+      const STATUS_SUCESSO = ['compilado', 'compilado_com_pendencias', 'concluido']
+      if (!r || typeof r !== 'object' || !STATUS_SUCESSO.includes(r.status)
+          || r.competencia_id !== competencia.id) {
+        return falha('A compilacao nao retornou um resultado valido para esta competencia.')
+      }
+      const pendencias = Array.isArray(r.pendencias) ? r.pendencias : []
+      const detalhes = pendencias
+        .map((p) => `${p.quantidade} ${p.motivo}`)
+        .join(', ')
+      const mensagem =
+        `Compilacao v${r.versao}: ${r.lancamentos_compilados} lancamento(s), ` +
+        `${r.serie_linhas} serie, ${r.composicao_linhas} composicao, ` +
+        `${r.caixa_linhas} caixa, ${r.aplicacao_linhas} aplicacao(oes).` +
+        (detalhes ? ` Pendencias: ${detalhes}.` : '')
+      setUltimaOperacao({
+        tipo: 'compilacao',
+        ok: true,
+        mensagem,
+        retorno: r,
+      })
+      await carregar()
+      return { ok: true, retorno: r }
+    } catch (e) {
+      const detalhe = e.message || mensagemDeErro(e)
+      const mensagem = 'Nao foi possivel compilar a competencia no momento.'
+      setErro(mensagem)
+      setUltimaOperacao({ tipo: 'compilacao', ok: false, mensagem, detalhe })
+      return { ok: false, mensagem, detalhe }
+    } finally {
+      setCompilando(false)
+    }
+  }, [competencia?.id, carregar])
 
   /**
    * Executa a conciliacao e VERIFICA o retorno funcional.
@@ -191,7 +261,10 @@ export function useConciliacao(condominioId, competencia) {
     carregando,
     erro,
     executando,
+    compilando,
+    compilacao,
     ultimaOperacao,
+    compilar,
     reconciliar,
     transicionar,
     carregar,

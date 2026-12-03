@@ -226,6 +226,42 @@
 .envio__resumo ul { padding-left: var(--e-4); }
 .envio__nota { font-size: var(--t-12); color: var(--texto-suave); }
 
+.envio__processamento { margin-top: var(--e-3); border-top: 1px solid var(--borda); padding-top: var(--e-2); }
+.envio__processamento h4 { margin: 0 0 var(--e-1); font-size: var(--t-13); }
+.envio__processamento-lista { list-style: none; margin: var(--e-2) 0 0; padding: 0; display: grid; gap: var(--e-2); }
+.envio__processamento-lista li {
+  display: grid;
+  gap: 2px;
+  padding: var(--e-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--r-md);
+  background: var(--superficie-suave, transparent);
+  font-size: var(--t-12);
+}
+.envio__processamento-lista li > :last-child { justify-self: start; }
+
+/* E6.7.7 — decisao humana explicita por item de staging */
+.envio__decisoes {
+  display: grid;
+  gap: var(--e-1);
+  border: 1px solid var(--borda);
+  border-radius: var(--r-md);
+  padding: var(--e-2);
+  background: var(--superficie-suave, transparent);
+}
+.envio__decisoes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.envio__decisoes label { display: inline-flex; align-items: center; gap: var(--e-1); cursor: pointer; }
+.envio__rejeicao { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; }
+.envio__rejeicao input[type="text"] {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: var(--e-1) var(--e-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-size: var(--t-12);
+}
+
 /* O botao "Enviar" como atalho nas linhas faltantes (Pendencias) */
 .cobertura__acoes { display: flex; align-items: center; gap: var(--e-2); }
 .cobertura__enviar {

@@ -12,6 +12,8 @@ import GraficoLinha from '../../components/graficos/GraficoLinha.jsx'
 import GraficoBarra from '../../components/graficos/GraficoBarra.jsx'
 import { EstadoCarregando, EstadoErro, EstadoVazio, AvisoSuprimido } from '../../components/ui/Estados.jsx'
 import { usePainel } from '../../hooks/usePainel.js'
+import { useIndicadoresAnaliticos } from '../../hooks/useIndicadoresAnaliticos.js'
+import CartaoIndicadorAnalitico from '../../components/ui/CartaoIndicadorAnalitico.jsx'
 import { moeda, percentual, competenciaCurta, numero, data } from '../../lib/formato.js'
 import { rotuloCompetencia } from '../../lib/periodos.js'
 import { fundosVisiveis } from '../../lib/painel.js'
@@ -104,6 +106,7 @@ function ConteudoDashboard({
   carregar,
 }) {
   const [composicaoAberta, setComposicaoAberta] = useState(false)
+  const analise = useIndicadoresAnaliticos(condominioId, competencia?.id)
 
   const pendenciasAbertas = useMemo(
     () => (pendencias || []).filter((p) => p.status === 'aberta' || p.status === 'em_analise'),
@@ -291,6 +294,38 @@ function ConteudoDashboard({
           </p>
         </div>
       ) : null}
+
+      {/* E6.7.2-A: analise progressiva. Natureza e estado vem do banco;
+          nenhum indicador dependente de documento complementar e' inventado. */}
+      <Card
+        titulo="Analise da competencia"
+        subtitulo="O que o extrato ja permite afirmar e o que ainda depende de documentos"
+      >
+        {analise.carregando ? (
+          <p className="vazio__texto vazio__texto--suave">Carregando indicadores...</p>
+        ) : analise.erro ? (
+          <p className="aviso aviso--erro" role="alert">
+            Nao foi possivel carregar os indicadores desta competencia.
+          </p>
+        ) : analise.dados ? (
+          <>
+            <p className="vazio__texto vazio__texto--suave">
+              Situacao: {analise.dados.estado_analitico || 'nao determinada'}. Fonte principal:
+              extrato mensal. Valores declarados e calculados aparecem com identificacoes
+              diferentes; nenhum deles e' apresentado como verificado sem reconciliacao.
+            </p>
+            <div className="analitico__grade">
+              {(analise.dados.indicadores || []).map((indicador) => (
+                <CartaoIndicadorAnalitico key={indicador.codigo} indicador={indicador} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="vazio__texto vazio__texto--suave">
+            Selecione uma competencia para ver a analise.
+          </p>
+        )}
+      </Card>
 
       {semDados ? (
         <EstadoVazio

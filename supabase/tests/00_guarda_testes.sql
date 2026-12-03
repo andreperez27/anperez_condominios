@@ -36,24 +36,51 @@ begin
 
     select
           (select count(*) from public.condominios
-            where id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.competencias
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.lancamentos
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.documentos
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.fontes_importacao
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.serie_historica_resumo
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.contas_origem
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.unidades
-            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
         + (select count(*) from public.lancamento_rubrica r
              join public.lancamentos l on l.id = r.lancamento_id
-            where l.condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid))
+            where l.condominio_id not in ('11111111-1111-1111-1111-111111111111'::uuid, '99999999-9999-9999-9999-999999999999'::uuid,
+         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'::uuid,
+         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'::uuid,
+         'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid))
       into v_reais;
 
     if v_reais > 0 then

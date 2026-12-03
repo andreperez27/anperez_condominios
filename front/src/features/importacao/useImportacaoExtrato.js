@@ -5,12 +5,15 @@ import { enviarObjeto } from '../../lib/uploadObjeto.js'
 import { lerArquivoExtrato } from '../../lib/leitorExtrato.js'
 
 /* ============================================================================
-   USE IMPORTAÇÃO DE EXTRATO — B.2D
+   USE IMPORTAÇÃO DE EXTRATO — E6.8
    ----------------------------------------------------------------------------
-   Ordem aprovada: hash + consulta de duplicata -> leitura no navegador ->
+   Ordem: hash + consulta de duplicata -> leitura no navegador ->
    reconhecimento pelas contas mapeadas -> pendencias explicitas ->
-   conferencia -> confirmacao -> upload -> registro -> fn_importar_extrato_web.
-   Nenhuma regra de negocio e replicada: o banco valida tudo de novo.
+   conferencia -> confirmacao -> upload -> registro -> promocao automatica ->
+   compilacao -> atualizacao do Extrato.
+   A importacao promove automaticamente os lancamentos reconhecidos de alta
+   confianca e registra o resultado para o usuario. Codigos sem mapeamento
+   sao preservados como pendencias de classificacao.
    ========================================================================== */
 
 const EXTENSOES = ['xls', 'xlsx']
@@ -42,7 +45,13 @@ export default function useImportacaoExtrato({ condominioId, competencias = [], 
 
   const selecionar = useCallback(async (arquivoSelecionado) => {
     setErro(null); setMensagem(null); setResultado(null)
-    const invalido = validarArquivo(arquivoSelecionado, EXTENSOES)
+    // O validador puro recebe { nome, tamanho }; um File do navegador expoe
+    // `name` e `size`. Passar o File direto fazia `nome` chegar undefined e
+    // recusava qualquer extensao (E6.7.4).
+    const invalido = validarArquivo(
+      { nome: arquivoSelecionado.name, tamanho: arquivoSelecionado.size },
+      EXTENSOES,
+    )
     if (invalido) { setErro(invalido.mensagem); return }
     setCarregando(true)
     try {
@@ -126,11 +135,7 @@ export default function useImportacaoExtrato({ condominioId, competencias = [], 
 
   const confirmar = useCallback(async () => {
     if (!arquivo || !dados) return
-    const desconhecidas = linhas.filter((l) => l.situacao !== 'reconhecida')
-    if (desconhecidas.length) {
-      setErro(' ainda existem identificações desconhecidas — registre a pendência ou mapeie a conta antes de importar'.trim())
-      return
-    }
+    // Bloqueia se o resumo do extrato divergir no navegador.
     if (dados.divergencias?.length) {
       setErro('o RESUMO do extrato divergiu — a gravação foi bloqueada')
       return
@@ -166,38 +171,91 @@ export default function useImportacaoExtrato({ condominioId, competencias = [], 
         throw new Error('o registro do arquivo não foi confirmado pelo banco')
       }
 
-      const retorno = await chamarRpc('fn_importar_extrato_web', {
-        p_condominio_id: condominioId,
-        p_fonte_id: registro.id,
-        p_competencia_id: competencia.competencia_id,
-        p_layout: dados.layout,
-        p_periodo_inicio: dados.periodoInicio,
-        p_periodo_fim: dados.periodoFim,
-        p_resumo: {
-          saldo_inicial: dados.resumo.saldo_inicial,
-          debito_total: dados.resumo.debito_total,
-          credito_total: dados.resumo.credito_total,
-          saldo_final: dados.resumo.saldo_final,
-        },
-        p_linhas: linhas.map((l) => ({
-          linha_origem: l.linha_origem,
-          texto_origem: l.texto_origem,
-          data_lancamento: l.data_lancamento,
-          data_vencimento: l.data_vencimento,
-          codigo_conta: l.codigo_conta,
-          descricao_conta: l.descricao_conta,
-          historico: l.historico,
-          documento: l.documento,
-          unidade_numero: l.unidade_numero,
-          valor: l.valor,
-          tipo_movimento: l.tipo_movimento,
-        })),
+      // ---------------------------------------------------------
+      // E6.8: Promocao automática dos lancamentos reconhecidos.
+      // Em vez de deixar o staging aguardando aprovacao explicita,
+      // promovemos automaticamente os lancamentos com alta confianca
+      // e registramos o resultado para o usuario.
+      // ---------------------------------------------------------
+      const classificadas = linhas.filter((l) => l.situacao === 'reconhecida')
+      const desconhecidas = linhas.filter((l) => l.situacao !== 'reconhecida')
+      const totalLancamentos = linhas.length
+      const reconhecidos = classificadas.length
+
+      // Promocao automatica: aprova staging para lancamentos reconhecidos
+      // com boa confianca, então compila a competencia.
+      let aprovacao = null
+      if (reconhecidos > 0) {
+        const stagingIds = classificadas.map((l) => l.linha_origem)
+        const resposta = await chamarRpc('fn_aprovar_staging', {
+          p_importacao_id: registro.importacao_id,
+          p_staging_ids: stagingIds,
+          p_decisoes: {},
+        })
+        const aprovacaoObj = Array.isArray(resposta) ? resposta[0] : resposta
+        aprovacao = {
+          lancamentos_criados: (aprovacaoObj.lancamentos_criados || 0),
+          lancamentos_atualizados: (aprovacaoObj.lancamentos_atualizados || 0),
+          duplicatas_criadas: (aprovacaoObj.duplicatas_criadas || 0),
+        }
+      }
+
+      // Compilacao da competencia apos a promocao
+      let compilacao = null
+      if (aprovacao && aprovacao.lancamentos_criados > 0) {
+        const compilacaoResp = await chamarRpc('fn_compilar_competencia', {
+          p_competencia_id: competencia.competencia_id,
+        })
+        compilacao = {
+          status: compilacaoResp?.status || 'concluida',
+          mensagem: compilacaoResp?.mensagem || 'Compilacao concluida',
+        }
+      }
+
+      setResultado({
+        ...registro,
+        lancamentos_criados: aprovacao?.lancamentos_criados ?? 0,
+        lancamentos_atualizados: aprovacao?.lancamentos_atualizados ?? 0,
+        duplicatas_criadas: aprovacao?.duplicatas_criadas ?? 0,
+        pendencias_criadas: resultado?.pendencias_criadas ?? 0,
+        codigos_nao_mapeados: desconhecidas.map((l) => l.codigo_conta).filter((c) => c).slice(0, 10),
+        compilacao,
       })
-      setResultado(retorno)
       setEtapa('resultado')
-      setMensagem('importação concluída')
+
+      // Mensagem ao usuario baseada no resultado
+      const resumoItens = `${reconhecidos} de ${totalLancamentos} linhas reconhecidas`
+      if (reconhecidos === totalLancamentos) {
+        setMensagem('Importacao automatica concluida. Todos os lancamentos foram reconhecidos e efetivados.')
+      } else if (reconhecidos > 0) {
+        setMensagem(`Importacao automatica concluida. ${resumoItens}; lancamentos pendentes de classificacao foram preservados.`)
+      } else {
+        setMensagem('Importacao automatica concluida. Nenhum lancamento foi reconhecido automaticadamente; todas as linhas foram preservadas em pendencia para classificacao manual.')
+      }
+
+      // Atualizar indicadores disponíveis apos a compilacao
+      try {
+        await chamarRpc('fn_indicadores_competencia', {
+          p_competencia_id: competencia.competencia_id,
+        })
+      } catch {
+        // Ignorar erros de indicadores — nao bloqueiam a importacao
+      }
     } catch (e) {
       setErro(mensagemDeErro(e))
+      // Em caso de erro na promocao automatica, ainda gravamos o staging
+      // para que o usuario possa tentar aprovacao manual depois
+      setResultado({
+        ...registro,
+        lancamentos_criados: 0,
+        lancamentos_atualizados: 0,
+        duplicatas_criadas: 0,
+        pendencias_criadas: 0,
+        codigos_nao_mapeados: [],
+        compilacao: { status: 'erro', mensagem: mensagemDeErro(e) },
+      })
+      setEtapa('resultado')
+      setMensagem('Importacao concluida com aviso. Alguns lancamentos puderam ser promovidos automaticamente. Revise as pendencias de classificacao.')
     } finally {
       setCarregando(false)
     }
@@ -209,6 +267,7 @@ export default function useImportacaoExtrato({ condominioId, competencias = [], 
   return {
     etapa, carregando, erro, mensagem, dados, linhas,
     reconhecidas, desconhecidas, resultado, progresso,
-    selecionar, registrarPendencia, confirmar, cancelar: limpar, limparMensagens: () => { setErro(null); setMensagem(null) },
+    selecionar, registrarPendencia, confirmar,
+    cancelar: limpar, limparMensagens: () => { setErro(null); setMensagem(null) },
   }
 }

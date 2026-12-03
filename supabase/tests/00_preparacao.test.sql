@@ -29,6 +29,11 @@ create extension if not exists pgcrypto;
 -- ----------------------------------------------------------------------------
 grant create on schema public to app_owner;
 
+-- No Supabase gerenciado o schema auth pertence a supabase_admin: nao e
+-- possivel conceder USAGE/SELECT a app_owner. Os helpers que leem auth.users
+-- permanecem com owner postgres, que ja tem acesso (ver alters removidos).
+
+
 -- ----------------------------------------------------------------------------
 -- CONDOMÍNIOS FICTÍCIOS
 -- ----------------------------------------------------------------------------
@@ -204,7 +209,7 @@ as $fn$
        and al.recurso = p_recurso;
 $fn$;
 
-alter function public.test_contar_acesso_log(text, text) owner to app_owner;
+-- alter function public.test_contar_acesso_log(text, text) owner to app_owner; (owner postgres: le auth.users no DEV gerenciado)
 
 revoke all on function public.test_contar_acesso_log(text, text) from public, anon;
 grant execute on function public.test_contar_acesso_log(text, text) to postgres, authenticated;
@@ -322,7 +327,7 @@ begin
 end;
 $$;
 
-alter function public.test_criar_fixture_cond_b() owner to app_owner;
+-- alter function public.test_criar_fixture_cond_b() owner to app_owner; (owner postgres: le auth.users no DEV gerenciado)
 
 revoke all on function public.test_criar_fixture_cond_b() from public, anon;
 grant execute on function public.test_criar_fixture_cond_b() to postgres;
@@ -1696,7 +1701,7 @@ $fn$;
 --   o app_owner tem USAGE no schema auth e BYPASSRLS, então consegue ler
 --   `auth.users`. Com owner = postgres, a leitura de auth.users falharia
 --   (o postgres local não tem BYPASSRLS efetivo sobre tabelas com FORCE RLS).
-alter function public.test_set_usuario(text) owner to app_owner;
+-- alter function public.test_set_usuario(text) owner to app_owner; (owner postgres: le auth.users no DEV gerenciado)
 
 revoke all on function public.test_criar_usuario(text, text) from public, anon;
 revoke all on function public.test_set_usuario(text) from public, anon;
@@ -1892,7 +1897,7 @@ begin
 end;
 $fn$;
 
-alter function public.test_criar_fixture_matriz() owner to app_owner;
+-- alter function public.test_criar_fixture_matriz() owner to app_owner; (owner postgres: le auth.users no DEV gerenciado)
 
 revoke all on function public.test_criar_fixture_matriz() from public, anon;
 grant execute on function public.test_criar_fixture_matriz() to postgres;
@@ -1901,4 +1906,11 @@ grant execute on function public.test_criar_fixture_matriz() to postgres;
 -- D5: REVOGAÇÃO final do CREATE temporário (todo o boilerplate de owners
 -- acima já transferiu o que precisava).
 -- ----------------------------------------------------------------------------
+-- Garantir o owner correto mesmo quando a funcao ja existia de uma execucao
+-- anterior (create or replace nao muda o owner).
+alter function public.test_contar_acesso_log(text, text) owner to postgres;
+alter function public.test_criar_fixture_cond_b() owner to postgres;
+alter function public.test_set_usuario(text) owner to postgres;
+alter function public.test_criar_fixture_matriz() owner to postgres;
+
 revoke create on schema public from app_owner;

@@ -1,0 +1,138 @@
+name: Publicar site
+
+# Publicacao do ANPEREZ Condominios no GitHub Pages.
+# Este workflow vive no repositorio PRIVADO de desenvolvimento. O repositorio
+# publico de destino recebe SOMENTE o conteudo compilado de front/dist/.
+#
+# Credenciais: nenhuma e gravada neste arquivo. Antes do primeiro disparo,
+# configurar no repositorio de desenvolvimento:
+#   Variables: VITE_SUPABASE_URL
+#   Secrets:   VITE_SUPABASE_ANON_KEY, PAGES_DEPLOY_TOKEN
+# O PAGES_DEPLOY_TOKEN e um token de escopo unico, com permissao de escrita
+# apenas no repositorio publico de destino. Nunca usar service_role.
+# Antes do build, `check:producao` recusa URL ausente/invalida e chave nao
+# publica, sem jamais imprimir os valores.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Menor privilegio: o GITHUB_TOKEN so le. A escrita no repo publico e feita
+# exclusivamente pelo token configurado como secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar codigo-fonte
+        uses: actions/checkout@v4
+
+      - name: Preparar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Instalar dependencias
+        working-directory: front
+        run: npm ci
+
+      - name: Validar codigo e segredos
+        working-directory: front
+        run: |
+          npm run check:ambiente
+          npm run check:segredos
+          # npm test e npm run lint nao sao gates ainda: ha falhas preexistentes
+          # (PD-05 e o erro de `vi` em tests/api.test.js) documentadas no
+          # relatorio da FASE 15.2.
+
+      # Gate obrigatorio (FASE 15.6): nenhum build comeca sem URL HTTPS e chave
+      # publica validas. O script nao imprime valores, apenas nomes e motivos.
+      - name: Validar configuracao de producao
+        working-directory: front
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run check:producao
+
+      - name: Gerar build de producao
+        working-directory: front
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Verificar artefato
+        working-directory: front
+        run: |
+          set -euo pipefail
+          echo '== arquivos do dist/ =='
+          find dist -type f | sort
+
+          test -f dist/index.html
+          test -f dist/404.html
+          test -f dist/.nojekyll
+          test -d dist/assets
+
+          grep -q '/anperez_condominios/assets/' dist/index.html
+          if grep -q '/Anperez_condominios/' dist/index.html; then
+            echo 'ERRO: base com caixa errada no index.html' >&2
+            exit 1
+          fi
+          if grep -q '/Anperez_condominios/' dist/404.html; then
+            echo 'ERRO: base com caixa errada no 404.html' >&2
+            exit 1
+          fi
+          cmp -s dist/index.html dist/404.html || {
+            echo 'ERRO: 404.html divergente do index.html' >&2
+            exit 1
+          }
+
+          if find dist -type f \( -name '*.sql' -o -name '*.md' -o -name '*.csv' \
+              -o -name '*.xlsx' -o -name '*.xls' -o -name '*.pdf' \
+              -o -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' \
+              -o -name 'package.json' -o -name '*.test.js' -o -name '*.test.jsx' \
+              -o -name '*.jsx' \) | grep -q .; then
+            echo 'ERRO: arquivo indevido no dist/' >&2
+            exit 1
+          fi
+
+          echo 'OK: artefato validado'
+
+      - name: Baixar repositorio publico de destino
+        uses: actions/checkout@v4
+        with:
+          repository: andreperez27/anperez_condominios
+          token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+          path: site
+          clean: true
+
+      - name: Substituir conteudo somente pelo dist/
+        run: |
+          set -euo pipefail
+          find site -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a front/dist/. site/
+          test -f site/.nojekyll
+          echo '== arquivos que serao publicados =='
+          find site -type f -not -path 'site/.git/*' | sort
+
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          git -C site add -A
+          if git -C site diff --cached --quiet; then
+            echo 'Sem alteracoes no artefato'
+            exit 0
+          fi
+          git -C site -c user.name='github-actions[bot]' \
+                     -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                     commit -m "Publicar build $GITHUB_SHA"
+          git -C site push origin HEAD:main

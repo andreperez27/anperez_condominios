@@ -139,6 +139,11 @@ function Consolidado({ painel, periodo }) {
                 suprimido={Boolean(totais.suprimido)}
               />
             </div>
+            {totais.ressalva ? (
+              <p className="aviso aviso--permissao" role="status">
+                {totais.ressalva}
+              </p>
+            ) : null}
             <p className="extrato-nota">
               Origem: `v_resultado_liquido`, alimentada pelos lançamentos importados. A
               classificação original da administradora e a classificação analítica do

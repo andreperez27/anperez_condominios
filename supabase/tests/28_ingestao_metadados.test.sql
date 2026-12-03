@@ -52,10 +52,18 @@ insert into public.config_subtipo_documental
 values (public.test_cond_b(), 'TESTE_CONDO_B', 'Subtipo do condominio B', 'nota_fiscal', true)
 on conflict (condominio_id, codigo) where condominio_id is not null do nothing;
 
+-- A validacao de subtipo (MC-03) exige acesso ao condominio na sessao.
+select public.test_set_usuario('auditor@condA.test');
 insert into public.documentos
     (condominio_id, tipo, titulo, numero, subtipo_documental, hash_sha256, caminho)
 values
-    (public.test_cond_a(), 'nota_fiscal', 'DOC P25B A', 'DOC-P25B-A', 'TESTE_CONDO_A', 'hash-p25b-doc-a', 'teste/p25b/a.pdf'),
+    (public.test_cond_a(), 'nota_fiscal', 'DOC P25B A', 'DOC-P25B-A', 'TESTE_CONDO_A', 'hash-p25b-doc-a', 'teste/p25b/a.pdf')
+on conflict do nothing;
+
+select public.test_set_usuario('leitor@condB.test');
+insert into public.documentos
+    (condominio_id, tipo, titulo, numero, subtipo_documental, hash_sha256, caminho)
+values
     (public.test_cond_b(), 'nota_fiscal', 'DOC P25B B', 'DOC-P25B-B', 'TESTE_CONDO_B', 'hash-p25b-doc-b', 'teste/p25b/b.pdf')
 on conflict do nothing;
 

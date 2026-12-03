@@ -86,6 +86,32 @@ const RECUSAS_CONHECIDAS = [
     teste: /fundo informado não pertence|rubrica informada não pertence/i,
     texto: 'O fundo ou a rubrica informada nao pertence a este condominio.',
   },
+  // Aprovacao de staging (importacao separada da efetivacao)
+  {
+    teste: /somente auditor pode aprovar importacao/i,
+    texto: 'Somente o auditor deste condominio pode aprovar a importacao.',
+  },
+  {
+    teste: /ids de staging de outra importacao/i,
+    texto: 'Há registros de outra importacao nesta aprovacao — operacao bloqueada.',
+  },
+  {
+    teste: /fonte de importacao com erro/i,
+    texto: 'A fonte esta com erro e nao pode ser aprovada.',
+  },
+  // E6.7.7 — promoção e rejeição de staging
+  {
+    teste: /somente auditor pode rejeitar staging/i,
+    texto: 'Somente o auditor deste condominio pode rejeitar itens de staging.',
+  },
+  {
+    teste: /lista de ids de staging vazia/i,
+    texto: 'Selecione ao menos um item antes de rejeitar.',
+  },
+  {
+    teste: /sem permissao para promover|nao_autorizado/i,
+    texto: 'Voce nao tem permissao para promover este processamento.',
+  },
 ]
 
 /** Mensagem neutra (a UI nunca revela se o registro existe). */

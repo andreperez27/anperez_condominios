@@ -13,6 +13,15 @@ import {
   validarArquivo,
 } from '../../lib/envioDocumentos.js'
 import { enviarObjeto } from '../../lib/uploadObjeto.js'
+import { iniciarProcessamento } from '../../lib/processamento.js'
+import { lerArquivoExtrato } from '../../lib/leitorExtrato.js'
+import { useProcessamento } from '../../hooks/useProcessamento.js'
+import { usePromocaoAprovacao } from '../../hooks/usePromocaoAprovacao.js'
+import {
+  decisoesParaAprovacao,
+  detalhesPromocao,
+  itensPendentes,
+} from '../../lib/promocaoAprovacao.js'
 
 /* ============================================================================
    PAINEL DE ENVIO DE DOCUMENTOS (ETAPA F2)
@@ -89,6 +98,18 @@ function rotuloSituacao(item) {
   return ''
 }
 
+/** Competência declarada no arquivo. No extrato ela vem do bloco PERIODO; nos
+    demais documentos, do nome quando ele contém AAAA-MM. Nunca inventa mês. */
+async function competenciaDoArquivo(tipo, arquivo) {
+  const extensao = extensaoDoNome(arquivo.name)
+  if (tipo === 'extrato' && ['xls', 'xlsx'].includes(extensao)) {
+    const lido = await lerArquivoExtrato(arquivo)
+    return lido?.competencia || null
+  }
+  const encontrado = String(arquivo.name || '').match(/(20\d{2})[-_]?(0[1-9]|1[0-2])/)
+  return encontrado ? `${encontrado[1]}-${encontrado[2]}` : null
+}
+
 export default function PainelEnvioDocumentos({
   aberto,
   aoFechar,
@@ -104,6 +125,26 @@ export default function PainelEnvioDocumentos({
   const [carregandoTipos, setCarregandoTipos] = useState(false)
 
   const [periodo, setPeriodo] = useState(mesInicial || '')
+  const {
+    itens: processamentos,
+    erro: erroProcessamento,
+    carregando: reprocessando,
+    reprocessar,
+    recarregar: recarregarProcessamento,
+  } = useProcessamento(condominioAtivo)
+  const {
+    promover,
+    aprovar,
+    rejeitar,
+    alternarSelecao,
+    selecionados,
+    promovendo,
+    aprovando,
+    rejeitando,
+    erro: erroPromocaoAprovacao,
+    resultados: resultadosPromocao,
+  } = usePromocaoAprovacao({ aoAtualizar: recarregarProcessamento })
+  const [motivosRejeicao, setMotivosRejeicao] = useState({})
   const [campos, setCampos] = useState({}) // tipo -> estado do campo
   const [fase, setFase] = useState('edição') // 'edição' | 'confirmando' | 'enviando' | 'resumo'
   const [confirmando, setConfirmando] = useState([]) // tipos da proxima versao
@@ -170,6 +211,9 @@ export default function PainelEnvioDocumentos({
 
   if (!aberto) return null
   const auditor = papeis.includes('auditor')
+  // D1 (ADENDO_E6_7_2_B1_1): auditor e síndico promovem; só auditor aprova/rejeita.
+  const podePromover = auditor || papeis.includes('sindico')
+  const podeAprovar = auditor
 
   const campoDoTipo = (tipo) =>
     campos[tipo] || { status: STATUS.vazio, progresso: 0 }
@@ -180,24 +224,21 @@ export default function PainelEnvioDocumentos({
       [tipo]: { ...(atual[tipo] || { status: STATUS.vazio, progresso: 0 }), ...parche },
     }))
 
-  function selecionarArquivo(tipo, arquivo) {
+  async function selecionarArquivo(tipo, arquivo) {
     setAvisoSemArquivo(false)
     const campo = visiveis.find((t) => t.tipo === tipo)
     if (!campo) return
+    const recusar = (mensagem) => setCampo(tipo, {
+      status: STATUS.invalido, mensagem, arquivo: null, hash: null, progresso: 0,
+    })
     const validacao = validarArquivo(
       { nome: arquivo.name, tamanho: arquivo.size },
       campo.extensoes,
     )
-    if (validacao) {
-      setCampo(tipo, {
-        status: STATUS.invalido,
-        mensagem: validacao.mensagem,
-        arquivo: null,
-        hash: null,
-        progresso: 0,
-      })
-      return
-    }
+    if (validacao) { recusar(validacao.mensagem); return }
+
+    // Marca como "calculando" ANTES de qualquer await: a leitura da competência
+    // e o hash são assíncronos e o usuário não deve enviar nessa janela.
     setCampo(tipo, {
       status: STATUS.calculando,
       mensagem: null,
@@ -205,9 +246,30 @@ export default function PainelEnvioDocumentos({
       hash: null,
       progresso: 0,
     })
-    sha256EmHex(arquivo)
-      .then((hash) => setCampo(tipo, { status: STATUS.pronto, hash }))
-      .catch((erro) => setCampo(tipo, { status: STATUS.invalido, mensagem: erro.message }))
+
+    // A competência do arquivo precisa bater com a selecionada antes do envio:
+    // sem isso um XLS de maio/2025 pode ser registrado sob dezembro/2026.
+    let competenciaArquivo = null
+    try {
+      competenciaArquivo = await competenciaDoArquivo(tipo, arquivo)
+    } catch {
+      // Se não for possível ler, não inventamos competência: a validação do
+      // backend e o processamento continuarão responsáveis pelo arquivo.
+      competenciaArquivo = null
+    }
+    if (competenciaArquivo && periodo && competenciaArquivo !== periodo) {
+      recusar(
+        `O arquivo é da competência ${competenciaArquivo}, mas a competência selecionada é ${periodo}. Ajuste a competência antes de enviar.`,
+      )
+      return
+    }
+
+    try {
+      const hash = await sha256EmHex(arquivo)
+      setCampo(tipo, { status: STATUS.pronto, hash })
+    } catch (e) {
+      recusar(e?.message || 'não foi possível calcular o hash')
+    }
   }
 
   function removerArquivo(tipo) {
@@ -406,6 +468,23 @@ export default function PainelEnvioDocumentos({
             reprocessado: Boolean(resposta.reprocessado),
             mensagem: null,
           })
+          // Dispara o processamento interno. Falha aqui nao desfaz o envio.
+          try {
+            const processado = await iniciarProcessamento(resposta.id)
+            setCampo(campo.tipo, {
+              status: STATUS.enviado,
+              versao: resposta.versao,
+              reprocessado: Boolean(resposta.reprocessado),
+              mensagem: processado?.status ? `processamento: ${processado.status}` : null,
+            })
+          } catch {
+            setCampo(campo.tipo, {
+              status: STATUS.enviado,
+              versao: resposta.versao,
+              reprocessado: Boolean(resposta.reprocessado),
+              mensagem: 'enviado; processamento podera ser iniciado na lista abaixo',
+            })
+          }
         } else {
           itens.push({ tipo: campo.tipo, resultado: STATUS.duplicata, enviado_em: resposta?.enviado_em })
           setCampo(campo.tipo, { status: STATUS.duplicata, mensagem: 'já enviado — nada reenviado' })
@@ -520,6 +599,176 @@ export default function PainelEnvioDocumentos({
                   )}
                 </div>
               ) : null}
+
+              <section className="envio__processamento" aria-label="Processamento automático">
+                <h4>Processamento dos documentos</h4>
+                <p className="envio__nota">
+                  Extração automática no backend. Isto NÃO aprova lançamentos e NÃO compila saldos.
+                </p>
+                {erroProcessamento || erroPromocaoAprovacao ? (
+                  <p className="envio__campo-erro" role="alert">{erroProcessamento || erroPromocaoAprovacao}</p>
+                ) : null}
+                {processamentos.length === 0 ? (
+                  <p className="envio__nota">Nenhum documento processado ainda.</p>
+                ) : (
+                  <ul className="envio__processamento-lista">
+                    {processamentos.map((p) => {
+                      const r = resultadosPromocao[p.id] || {}
+                      const decidir = Number(p.registros_ambiguis || 0) + Number(p.registros_desconhecidos || 0)
+                      const identificados = Number(p.registros_reconhecidos || 0) + Number(p.registros_inferidos || 0)
+                      const operavel = ['processado', 'processado_com_pendencias'].includes(p.status)
+                      const ids = r.promocao?.staging_ids || []
+                      const marcados = selecionados[p.id] || []
+                      const pendentes = itensPendentes(r.promocao)
+                      const detalhes = detalhesPromocao(r.promocao)
+                      return (
+                        <li key={p.id}>
+                          <span><strong>{p.tipo_documento}</strong> — {p.status}</span>
+                          <span>
+                            extraídos: {p.registros_extraidos} | identificados: {identificados}
+                            {' '}| reconhecidos: {p.registros_reconhecidos}
+                            {' '}| inferidos: {p.registros_inferidos || 0}
+                            {' '}| ambiguos: {p.registros_ambiguis || 0}
+                            {' '}| desconhecidos: {p.registros_desconhecidos || 0}
+                            {' '}| pendências: {p.pendencias_criadas}
+                          </span>
+                          {decidir > 0 ? (
+                            <span className="envio__aviso">
+                              {decidir} item(ns) exigem decisão humana — não são aprovados automaticamente.
+                            </span>
+                          ) : null}
+                          <span>parser {p.parser_versao} | tentativa {p.tentativa}</span>
+                          {p.erro ? <span className="envio__campo-erro">{p.erro}</span> : null}
+                          {ids.length > 0 ? (
+                            <div className="envio__decisoes">
+                              <p className="envio__nota">
+                                {ids.length} item(ns) em staging. Marque os que deseja aprovar
+                                explicitamente (inclusive inferidos); os não marcados seguem a
+                                regra da RPC. Decisões marcadas são enviadas como aprovação
+                                humana e registradas no banco.
+                              </p>
+                              <ul>
+                                {ids.map((id, indice) => (
+                                  <li key={id}>
+                                    <label>
+                                      <input
+                                        type="checkbox"
+                                        checked={marcados.includes(id)}
+                                        disabled={!podeAprovar}
+                                        onChange={() => alternarSelecao(p.id, id)}
+                                      />
+                                      <span>item {indice + 1} — {String(id).slice(0, 8)}…</span>
+                                    </label>
+                                  </li>
+                                ))}
+                              </ul>
+                              {podeAprovar ? (
+                                <div className="envio__rejeicao">
+                                  <input
+                                    type="text"
+                                    value={motivosRejeicao[p.id] || ''}
+                                    placeholder="Motivo da rejeição"
+                                    aria-label={`Motivo da rejeição de ${p.tipo_documento}`}
+                                    onChange={(e) => setMotivosRejeicao((atual) => ({
+                                      ...atual, [p.id]: e.target.value,
+                                    }))}
+                                  />
+                                  <Botao
+                                    tamanho="pequeno"
+                                    variante="perigo"
+                                    carregando={rejeitando === p.id}
+                                    desabilitado={marcados.length === 0}
+                                    onClick={() => rejeitar(
+                                      p.id,
+                                      r.promocao.importacao_id,
+                                      marcados,
+                                      motivosRejeicao[p.id],
+                                    )}
+                                  >
+                                    Rejeitar selecionados
+                                  </Botao>
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {operavel ? (
+                            <>
+                              {podePromover ? (
+                                <Botao
+                                  tamanho="pequeno"
+                                  carregando={promovendo === p.id}
+                                  onClick={() => promover(p.id)}
+                                >
+                                  Promover para staging
+                                </Botao>
+                              ) : null}
+                              {ids.length > 0 ? (
+                                <>
+                                  <span role="status">{r.mensagem}</span>
+                                  {pendentes.length > 0 ? (
+                                    <span className="envio__aviso">
+                                      {pendentes.length} item(ns) permaneceram pendentes —
+                                      não foram aprovados.
+                                    </span>
+                                  ) : null}
+                                  {detalhes.map((d, i) => (
+                                    <span
+                                      key={`${p.id}-detalhe-${i}`}
+                                      className={d.tipo === 'erro' ? 'envio__campo-erro' : 'envio__nota'}
+                                      role={d.tipo === 'erro' ? 'alert' : undefined}
+                                    >
+                                      {d.texto}
+                                    </span>
+                                  ))}
+                                  {podeAprovar ? (
+                                    <Botao
+                                      tamanho="pequeno"
+                                      variante="primario"
+                                      carregando={aprovando === p.id}
+                                      onClick={() => aprovar(
+                                        p.id,
+                                        r.promocao.importacao_id,
+                                        ids,
+                                        decisoesParaAprovacao(marcados),
+                                      )}
+                                    >
+                                      Aprovar staging
+                                    </Botao>
+                                  ) : (
+                                    <span className="envio__nota">
+                                      Somente o auditor deste condomínio pode aprovar staging.
+                                    </span>
+                                  )}
+                                </>
+                              ) : null}
+                            </>
+                          ) : null}
+                          {r.mensagemAprovacao ? (
+                            <span role="status">
+                              {r.mensagemAprovacao} — compile a competência na aba Conciliação;
+                              os indicadores só são definitivos após a compilação e a
+                              reconciliação.
+                            </span>
+                          ) : null}
+                          {r.mensagemRejeicao ? (
+                            <span role="status">{r.mensagemRejeicao}</span>
+                          ) : null}
+                          {!['processando', 'aguardando_processamento'].includes(p.status) ? (
+                            <Botao
+                              tamanho="pequeno"
+                              variante="secundario"
+                              carregando={reprocessando}
+                              onClick={() => reprocessar(p.fonte_id)}
+                            >
+                              Reprocessar
+                            </Botao>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </section>
             </>
           )}
         </div>

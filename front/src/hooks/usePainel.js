@@ -13,6 +13,7 @@ import {
   evolucaoDoSaldo,
   caixaLocalDoMes,
 } from '../lib/painel.js'
+import { useAtualizacaoFluxo } from '../lib/atualizacaoFluxo.js'
 
 /* ============================================================================
    usePainel — dados do dashboard (Fase 1.3D + Etapa C).
@@ -105,7 +106,7 @@ export function usePainel(condominioId, competenciaId) {
         }),
         lerView(
           'v_resultado_liquido',
-          'ano, mes, creditos, debitos, resultado, qtd_lancamentos, qtd_unidades, suprimido, transferencias_pendentes, transferencias_confirmadas',
+          'ano, mes, creditos, debitos, resultado, qtd_lancamentos, qtd_unidades, suprimido, transferencias_pendentes, transferencias_confirmadas, transferencias_identificadas, ressalva',
           { condominioId, limite: 200 },
         ),
         // Gate de granularidade: o leitor recebe 0 linhas.
@@ -213,6 +214,9 @@ export function usePainel(condominioId, competenciaId) {
   useEffect(() => {
     carregar()
   }, [carregar])
+
+  // E6.7.7: aprovar staging cria lancamentos; recarrega as telas abertas.
+  useAtualizacaoFluxo(carregar)
 
   const painel = useMemo(() => {
     const resumo = dados.resumo || []
@@ -323,6 +327,8 @@ export function usePainel(condominioId, competenciaId) {
         suprimido: Boolean(resultadoLinha?.suprimido),
         transferenciasPendentes: resultadoLinha?.transferencias_pendentes ?? null,
         transferenciasConfirmadas: resultadoLinha?.transferencias_confirmadas ?? null,
+        transferenciasIdentificadas: resultadoLinha?.transferencias_identificadas ?? null,
+        ressalva: resultadoLinha?.ressalva ?? null,
       },
       saldoAcumulado: saldo,
       saldoDisponivel,

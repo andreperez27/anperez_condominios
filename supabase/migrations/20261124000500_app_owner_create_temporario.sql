@@ -1,0 +1,25 @@
+-- ============================================================================
+-- MIGRATION — MC-01a: PREPARO TEMPORARIO DE CREATE PARA TROCA DE OWNER
+-- ============================================================================
+-- FINALIDADE:
+--   permitir que as migrations historicas 20261125000100 e 20261126000200
+--   executem `alter view ... owner to app_owner` em uma reconstrucao limpa,
+--   sem intervencao manual e sem ampliar privilegio permanente.
+--
+-- CONTEXTO:
+--   O PostgreSQL exige que o novo owner tenha CREATE no schema para receber
+--   a propriedade de uma view. `app_owner` e NOLOGIN, tem BYPASSRLS e, por
+--   principio, NAO tem CREATE permanente em public.
+--
+--   Esta migration apenas prepara o privilegio. A revogacao e feita por
+--   20261126000300, depois das duas migrations que trocam o owner.
+--
+-- SEGURANCA:
+--   - nenhum privilegio e concedido a authenticated, anon ou public;
+--   - o privilegio e restrito ao schema public e ao papel app_owner;
+--   - a revogacao e obrigatoria e verificada na migration seguinte.
+--
+-- IDEMPOTENTE: grant e repetivel.
+-- ============================================================================
+
+grant create on schema public to app_owner;

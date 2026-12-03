@@ -62,10 +62,17 @@ function rpcPadrao(nome) {
   }
   if (nome === 'fn_registrar_envio_documento') return { status: 'registrado', id: 'fonte-1' }
   if (nome === 'fn_importar_extrato_web') return {
-    status: 'importado', lancamentos_criados: 1, lancamentos_atualizados: 0,
-    duplicatas_criadas: 0, pendencias_criadas: 0,
+    status: 'staging', importacao_id: 'imp-1', linhas_lidas: 1, staging_gravadas: 1,
+    lancamentos_criados: 0, lancamentos_atualizados: 0, duplicatas_criadas: 0,
+    pendencias_criadas: 0, pendencias_mapeamento: 0,
     internas_sugeridas: 0, pendencias_descricao_1723: 1,
+    codigos_nao_mapeados: [], staging_ids: ['staging-1'],
+    staging_ids_mapeados: ['staging-1'], staging_ids_pendentes: [],
   }
+  if (nome === 'fn_aprovar_staging') return [{
+    lancamentos_criados: 1, lancamentos_atualizados: 0,
+    duplicatas_criadas: 0, pendencias_criadas: 0, transferencias_criadas: 0,
+  }]
   if (nome === 'fn_registrar_identificacao_pendente') return { id: 'pend-1', duplicata: false }
   return {}
 }
@@ -133,14 +140,15 @@ describe('importação — B.2D', () => {
     expect(screen.getByText(/As três validações do RESUMO/)).toBeTruthy()
   })
 
-  it('mostra identificações desconhecidas e bloqueia a gravação', async () => {
+  it('mostra identificações desconhecidas SEM bloquear a gravação', async () => {
     mocks.rpc.mockImplementation(async (nome) => nome === 'fn_consultar_contas_mapeadas'
       ? { total: 0, linhas: [] }
       : rpcPadrao(nome))
     renderizar()
     await selecionar()
     expect(screen.getByText(/não reconhecida/)).toBeTruthy()
-    expect(screen.getByText('Confirmar importação').closest('button').disabled).toBe(true)
+    expect(screen.getByText(/serão preservadas em staging/)).toBeTruthy()
+    expect(screen.getByText('Confirmar importação').closest('button').disabled).toBe(false)
   })
 
   it('registra pendência explicitamente', async () => {
@@ -170,12 +178,46 @@ describe('importação — B.2D', () => {
     expect(mocks.upload).toHaveBeenCalledTimes(1)
   })
 
-  it('mostra o retorno da importação', async () => {
+  it('mostra o retorno da importação em staging e exige aprovação explícita', async () => {
     renderizar()
     await selecionar()
     fireEvent.click(screen.getByText('Confirmar importação'))
-    expect(await screen.findByText('Importação concluída pelo banco.')).toBeTruthy()
+    expect(await screen.findByText(/Importação para staging concluída/)).toBeTruthy()
     expect(screen.getByText(/Lançamentos criados/)).toBeTruthy()
+    expect(screen.getByText('Aprovar staging explicitamente')).toBeTruthy()
+    expect(screen.queryByText(/Importação aprovada explicitamente/)).toBeNull()
+  })
+
+  it('aprova somente depois de acao explicita, com os ids devolvidos pelo banco', async () => {
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Confirmar importação'))
+    await screen.findByText('Aprovar staging explicitamente')
+    expect(mocks.rpc).not.toHaveBeenCalledWith('fn_aprovar_staging', expect.anything())
+    fireEvent.click(screen.getByText('Aprovar staging explicitamente'))
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith(
+      'fn_aprovar_staging',
+      expect.objectContaining({
+        p_importacao_id: 'imp-1',
+        p_staging_ids: ['staging-1'],
+        p_decisoes: {},
+      }),
+    ))
+    expect(await screen.findByText(/Importação aprovada explicitamente/)).toBeTruthy()
+  })
+
+  it('exibe codigos nao mapeados devolvidos pela RPC', async () => {
+    mocks.rpc.mockImplementation(async (nome) => {
+      if (nome === 'fn_importar_extrato_web') {
+        return { ...rpcPadrao(nome), codigos_nao_mapeados: ['9999'], staging_ids_mapeados: [], pendencias_mapeamento: 1 }
+      }
+      return rpcPadrao(nome)
+    })
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Confirmar importação'))
+    expect(await screen.findByText(/Códigos sem mapeamento preservados/)).toBeTruthy()
+    expect(screen.getByText('9999')).toBeTruthy()
   })
 
   it('detecta reenvio do mesmo arquivo', async () => {

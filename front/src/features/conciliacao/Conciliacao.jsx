@@ -40,6 +40,7 @@ export default function Conciliacao({
   const podeReconciliar = papeis.includes('auditor')
   const painel = useConciliacao(condominioId, competencia)
 
+  const [confirmarCompilacao, setConfirmarCompilacao] = useState(false)
   const [pendenciaAberta, setPendenciaAberta] = useState(null)
   const [statusEscolhido, setStatusEscolhido] = useState('resolvida')
   const [justificativa, setJustificativa] = useState('')
@@ -122,6 +123,32 @@ export default function Conciliacao({
         ) : (
           <Badge variante="neutro">nao conciliada</Badge>
         )}
+        {painel.compilacao?.requer_recompilacao ? (
+          <Badge variante="alerta">alteracoes: recompilar</Badge>
+        ) : (
+          <Badge
+            variante={
+              {
+                calculado: 'info',
+                complementado: 'sucesso',
+                conciliado: 'sucesso',
+                divergencia: 'alerta',
+                pendente_documentacao: 'neutro',
+              }[painel.compilacao?.estado_analitico] || 'neutro'
+            }
+          >
+            {{
+              calculado: 'calculado',
+              complementado: 'complementado',
+              conciliado: 'conciliado',
+              divergencia: 'divergencia a esclarecer',
+              pendente_documentacao: 'aguardando documentos',
+            }[painel.compilacao?.estado_analitico] ||
+              (painel.compilacao?.compilada
+                ? `compilada v${painel.compilacao.versao}`
+                : 'nao compilada')}
+          </Badge>
+        )}
       </header>
 
       {painel.ultimaOperacao ? (
@@ -130,17 +157,80 @@ export default function Conciliacao({
         </p>
       ) : null}
 
+      <Card
+        titulo="Analise da competencia"
+        subtitulo="Origem, limitacoes e pendencias da analise progressive"
+      >
+        {painel.compilacao ? (
+          <>
+            <p className="vazio__texto vazio__texto--suave">
+              Fonte principal: extrato mensal. Estado:{' '}
+              {painel.compilacao.estado_analitico || 'nao compilada'}.
+              Atualizado em: {dataHora(painel.compilacao.compilado_em)}.
+            </p>
+            {painel.compilacao.resumo_declarado &&
+            Object.keys(painel.compilacao.resumo_declarado).length ? (
+              <p className="vazio__texto">
+                Saldos DECLARADOS no extrato: inicial {moeda(painel.compilacao.resumo_declarado.saldo_inicial)};
+                final {moeda(painel.compilacao.resumo_declarado.saldo_final)}. Origem: documento.
+              </p>
+            ) : (
+              <p className="vazio__texto vazio__texto--suave">
+                Saldo inicial/final ainda nao declarados em nenhum extrato processado.
+              </p>
+            )}
+            <p className="vazio__texto vazio__texto--suave">
+              Documentos complementares recebidos:{' '}
+              {(painel.compilacao.documentos_complementares || []).length
+                ? (painel.compilacao.documentos_complementares || []).join(', ')
+                : 'nenhum'}.
+            </p>
+            {painel.compilacao.impacto_pendencias ? (
+              <p className="vazio__texto vazio__texto--suave">
+                Pendencias: {painel.compilacao.impacto_pendencias.impede || 0} impede(m) conclusao;{' '}
+                {painel.compilacao.impacto_pendencias.limita || 0} apenas limita(m) o detalhe.
+              </p>
+            ) : null}
+            {painel.compilacao.limitacoes?.length ? (
+              <ul className="cobertura">
+                {painel.compilacao.limitacoes.map((texto) => (
+                  <li key={texto} className="cobertura__item">
+                    <Badge variante="alerta">ressalva</Badge>
+                    <span>{texto}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <p className="vazio__texto vazio__texto--suave">
+            Compilaçao ainda nao executada para esta competencia.
+          </p>
+        )}
+      </Card>
+
       <div className="acoes">
         {podeReconciliar ? (
-          <Botao
-            variante="primario"
-            icone="controle"
-            carregando={painel.executando}
-            desabilitado={painel.executando}
-            onClick={painel.reconciliar}
-          >
-            Reconciliar competencia
-          </Botao>
+          <>
+            <Botao
+              variante="secundario"
+              icone="controle"
+              carregando={painel.compilando}
+              desabilitado={painel.compilando || painel.executando}
+              onClick={() => setConfirmarCompilacao(true)}
+            >
+              Compilar competencia
+            </Botao>
+            <Botao
+              variante="primario"
+              icone="controle"
+              carregando={painel.executando}
+              desabilitado={painel.executando || painel.compilando}
+              onClick={painel.reconciliar}
+            >
+              Reconciliar competencia
+            </Botao>
+          </>
         ) : (
           <p className="aviso aviso--permissao">
             Somente o auditor do condominio pode executar a conciliacao. Voce pode consultar
@@ -331,6 +421,39 @@ export default function Conciliacao({
           />
         </Card>
       </div>
+
+      <Modal
+        aberto={confirmarCompilacao}
+        titulo="Compilar competencia"
+        aoFechar={() => setConfirmarCompilacao(false)}
+        largura={520}
+      >
+        <p className="vazio__texto">
+          A compilacao consolida somente os itens aprovados desta competencia nas tabelas de
+          serie, composicao, caixa local e aplicacoes. Ela NAO aprova pendencias e NAO
+          reconcilia indicadores.
+        </p>
+        <p className="vazio__texto vazio__texto--suave">
+          Pode ser repetida sem duplicar registros. Apos a compilacao, use "Reconciliar
+          competencia" para comparar extrato e balancete.
+        </p>
+        <div className="acoes acoes--fim">
+          <Botao variante="secundario" onClick={() => setConfirmarCompilacao(false)}>
+            Cancelar
+          </Botao>
+          <Botao
+            variante="primario"
+            carregando={painel.compilando}
+            desabilitado={painel.compilando}
+            onClick={async () => {
+              setConfirmarCompilacao(false)
+              await painel.compilar()
+            }}
+          >
+            Confirmar compilacao
+          </Botao>
+        </div>
+      </Modal>
 
       <Modal
         aberto={Boolean(pendenciaAberta)}

@@ -31,7 +31,7 @@ begin;
 select extensions.plan(35);
 
 -- A fixture ficticia (4 competencias: 2024-01 a 2024-04).
-\i /tmp/fixtures/ambiente_teste.sql
+\i supabase/fixtures/ambiente_teste.sql
 
 -- A SESSAO simulada do auditor do condominio A (as views filtram por tenant
 -- a partir do JWT da sessao).
