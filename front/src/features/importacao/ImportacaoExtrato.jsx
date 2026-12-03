@@ -98,41 +98,27 @@ export default function ImportacaoExtrato({ aberto, aoFechar }) {
             <EstadoVazio titulo="Nenhuma linha pendente" />
           )}
 
-          <div className="imp__resultado">
-            <p className="imp__aviso imp__aviso--ok" role="status">
-              {fluxo.resultado?.mensagem || 'Processamento automatico concluido.'}
-            </p>
-            {fluxo.resultado?.compilacao && fluxo.resultado.compilacao.status === 'concluida' ? (
-              <p className="imp__info">Competencia compilada e indicadores atualizados.</p>
-            ) : null}
-            {fluxo.resultado?.lancamentos_criados > 0 && (
-              <p className="imp__sucesso">
-                {fluxo.resultado.lancamentos_criados} lancamento(ns) efetivado(s) automaticamente.
-              </p>
-            )}
-            {fluxo.resultado?.pendencias_criadas > 0 && (
-              <p className="imp__aviso">
-                {fluxo.resultado.pendencias_criadas} pendencia(ns) para classificacao manual.
-              </p>
-            )}
-            {fluxo.resultado?.codigos_nao_mapeados && fluxo.resultado.codigos_nao_mapeados.length > 0 && (
-              <div className="imp__aviso">
-                <p>Codigos sem mapeamento preservados para classificacao:</p>
-                <ul>
-                  {fluxo.resultado.codigos_nao_mapeados.map((codigo) => (
-                    <li key={codigo}>{codigo}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+          {fluxo.carregando ? (
+            <EstadoCarregando mensagem={`Enviando e processando o extrato... ${fluxo.progresso ? fluxo.progresso + '%' : ''}`} />
+          ) : null}
+
+          <div className="imp__acoes">
+            <Botao
+              onClick={fluxo.confirmar}
+              carregando={fluxo.carregando}
+              desabilitado={Boolean(fluxo.dados.divergencias?.length)}
+            >
+              Confirmar importação
+            </Botao>
+            <Botao variante="secundario" onClick={fechar} desabilitado={fluxo.carregando}>Cancelar</Botao>
           </div>
         </div>
       ) : null}
 
       {podeImportar && fluxo.etapa === 'resultado' && fluxo.resultado ? (
         <div className="imp">
-          <p className="imp__aviso imp__aviso--ok" role="status">
-            {fluxo.resultado.mensagem || 'Processamento automatico concluido.'}
+          <p className={`imp__aviso ${fluxo.resultado.aviso ? '' : 'imp__aviso--ok'}`} role="status">
+            {fluxo.resultado.mensagem || 'Importação concluída.'}
           </p>
           <ul className="imp__resultado">
             <li>Linhas lidas: <strong>{fluxo.resultado.linhas_lidas ?? fluxo.linhas.length}</strong></li>
@@ -142,6 +128,14 @@ export default function ImportacaoExtrato({ aberto, aoFechar }) {
             <li>Pendencias de classificacao: <strong>{fluxo.resultado.pendencias_criadas ?? 0}</strong></li>
             <li>Codigos sem mapeamento: <strong>{fluxo.resultado.codigos_nao_mapeados?.length ?? 0}</strong></li>
           </ul>
+          {fluxo.resultado.codigos_nao_mapeados?.length ? (
+            <div className="imp__aviso">
+              <p>Códigos sem mapeamento preservados para classificação:</p>
+              <ul>
+                {fluxo.resultado.codigos_nao_mapeados.map((codigo) => <li key={codigo}>{codigo}</li>)}
+              </ul>
+            </div>
+          ) : null}
           <div className="imp__acoes">
             <Botao variante="secundario" onClick={fechar}>Fechar</Botao>
           </div>

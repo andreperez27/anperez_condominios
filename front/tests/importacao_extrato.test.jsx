@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
   papeis: ['auditor'],
+  competencias: [{ ano: 2026, mes: 10, competencia_id: 'comp-1' }],
   rpc: vi.fn(),
   ler: vi.fn(),
   upload: vi.fn(),
@@ -13,7 +14,7 @@ vi.mock('../src/context/SessaoContexto.jsx', () => ({
   useSessao: () => ({
     papeis: mocks.papeis,
     condominioAtivo: 'cond-A',
-    competencias: [{ ano: 2026, mes: 10, competencia_id: 'comp-1' }],
+    competencias: mocks.competencias,
     sessao: { access_token: 'token-teste' },
   }),
 }))
@@ -73,6 +74,7 @@ function rpcPadrao(nome) {
     lancamentos_criados: 1, lancamentos_atualizados: 0,
     duplicatas_criadas: 0, pendencias_criadas: 0, transferencias_criadas: 0,
   }]
+  if (nome === 'fn_compilar_competencia') return { status: 'compilado', competencia_id: 'comp-1' }
   if (nome === 'fn_registrar_identificacao_pendente') return { id: 'pend-1', duplicata: false }
   return {}
 }
@@ -89,6 +91,7 @@ async function selecionar() {
 
 beforeEach(() => {
   mocks.papeis = ['auditor']
+  mocks.competencias = [{ ano: 2026, mes: 10, competencia_id: 'comp-1' }]
   mocks.rpc.mockReset(); mocks.rpc.mockImplementation(async (nome) => rpcPadrao(nome))
   mocks.ler.mockReset(); mocks.ler.mockResolvedValue(LIDO)
   mocks.upload.mockReset(); mocks.upload.mockResolvedValue({ status: 200, jaExiste: false })
@@ -137,7 +140,7 @@ describe('importação — B.2D', () => {
     renderizar()
     await selecionar()
     expect(screen.getByText(/Caixa Local/)).toBeTruthy()
-    expect(screen.getByText(/As três validações do RESUMO/)).toBeTruthy()
+    expect(screen.getByText(/verificadas no navegador/)).toBeTruthy()
   })
 
   it('mostra identificações desconhecidas SEM bloquear a gravação', async () => {
@@ -146,22 +149,9 @@ describe('importação — B.2D', () => {
       : rpcPadrao(nome))
     renderizar()
     await selecionar()
-    expect(screen.getByText(/não reconhecida/)).toBeTruthy()
-    expect(screen.getByText(/serão preservadas em staging/)).toBeTruthy()
+    expect(screen.getByText(/Outras linhas \(1\)/)).toBeTruthy()
+    expect(screen.getByText(/preservadas para classificacao manual/)).toBeTruthy()
     expect(screen.getByText('Confirmar importação').closest('button').disabled).toBe(false)
-  })
-
-  it('registra pendência explicitamente', async () => {
-    mocks.rpc.mockImplementation(async (nome) => nome === 'fn_consultar_contas_mapeadas'
-      ? { total: 0, linhas: [] }
-      : rpcPadrao(nome))
-    renderizar()
-    await selecionar()
-    fireEvent.click(screen.getByText('Registrar pendência'))
-    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith(
-      'fn_registrar_identificacao_pendente',
-      expect.objectContaining({ p_codigo_original: '1723' }),
-    ))
   })
 
   it('confirma, envia pelo Storage e chama as RPCs na ordem', async () => {
@@ -178,32 +168,58 @@ describe('importação — B.2D', () => {
     expect(mocks.upload).toHaveBeenCalledTimes(1)
   })
 
-  it('mostra o retorno da importação em staging e exige aprovação explícita', async () => {
+  it('aprova automaticamente so os mapeados e compila a competencia', async () => {
     renderizar()
     await selecionar()
     fireEvent.click(screen.getByText('Confirmar importação'))
-    expect(await screen.findByText(/Importação para staging concluída/)).toBeTruthy()
-    expect(screen.getByText(/Lançamentos criados/)).toBeTruthy()
-    expect(screen.getByText('Aprovar staging explicitamente')).toBeTruthy()
-    expect(screen.queryByText(/Importação aprovada explicitamente/)).toBeNull()
+    expect(await screen.findByText(/Importação concluída/)).toBeTruthy()
+    const nomes = mocks.rpc.mock.calls.map(([nome]) => nome)
+    expect(nomes.indexOf('fn_registrar_envio_documento')).toBeLessThan(nomes.indexOf('fn_importar_extrato_web'))
+    expect(nomes.indexOf('fn_importar_extrato_web')).toBeLessThan(nomes.indexOf('fn_aprovar_staging'))
+    expect(nomes.indexOf('fn_aprovar_staging')).toBeLessThan(nomes.indexOf('fn_compilar_competencia'))
+    expect(mocks.rpc).toHaveBeenCalledWith('fn_aprovar_staging', expect.objectContaining({
+      p_importacao_id: 'imp-1', p_staging_ids: ['staging-1'], p_decisoes: {},
+    }))
+    expect(mocks.rpc).toHaveBeenCalledWith('fn_compilar_competencia', { p_competencia_id: 'comp-1' })
   })
 
-  it('aprova somente depois de acao explicita, com os ids devolvidos pelo banco', async () => {
+  it('usa a competencia devolvida pelo banco quando a lista da sessao esta vazia', async () => {
+    mocks.competencias = []
+    mocks.rpc.mockImplementation(async (nome) => nome === 'fn_registrar_envio_documento'
+      ? { status: 'registrado', id: 'fonte-1', competencia_id: 'comp-nova' }
+      : rpcPadrao(nome))
     renderizar()
     await selecionar()
     fireEvent.click(screen.getByText('Confirmar importação'))
-    await screen.findByText('Aprovar staging explicitamente')
-    expect(mocks.rpc).not.toHaveBeenCalledWith('fn_aprovar_staging', expect.anything())
-    fireEvent.click(screen.getByText('Aprovar staging explicitamente'))
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith(
-      'fn_aprovar_staging',
-      expect.objectContaining({
-        p_importacao_id: 'imp-1',
-        p_staging_ids: ['staging-1'],
-        p_decisoes: {},
-      }),
+      'fn_importar_extrato_web',
+      expect.objectContaining({ p_competencia_id: 'comp-nova' }),
     ))
-    expect(await screen.findByText(/Importação aprovada explicitamente/)).toBeTruthy()
+  })
+
+  it('nao aprova nem compila quando nada foi reconhecido', async () => {
+    mocks.rpc.mockImplementation(async (nome) => nome === 'fn_importar_extrato_web'
+      ? { ...rpcPadrao(nome), staging_ids_mapeados: [], staging_ids_pendentes: ['staging-1'] }
+      : rpcPadrao(nome))
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Confirmar importação'))
+    expect(await screen.findByText(/aguardam classificação/)).toBeTruthy()
+    const nomes = mocks.rpc.mock.calls.map(([nome]) => nome)
+    expect(nomes).not.toContain('fn_aprovar_staging')
+    expect(nomes).not.toContain('fn_compilar_competencia')
+  })
+
+  it('mostra a falha real e o ponto em que parou, sem fingir sucesso', async () => {
+    mocks.rpc.mockImplementation(async (nome) => {
+      if (nome === 'fn_importar_extrato_web') throw new Error('permissão negada')
+      return rpcPadrao(nome)
+    })
+    renderizar()
+    await selecionar()
+    fireEvent.click(screen.getByText('Confirmar importação'))
+    expect(await screen.findByText(/Falha ao gravar o staging da importação: permissão negada/)).toBeTruthy()
+    expect(screen.queryByText(/Importação concluída/)).toBeNull()
   })
 
   it('exibe codigos nao mapeados devolvidos pela RPC', async () => {

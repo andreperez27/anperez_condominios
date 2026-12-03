@@ -133,7 +133,9 @@ export function SessaoContexto({ children }) {
     // Atualiza o ultimo condomínio armazenado.
     try {
       localStorage.setItem('anperez:ultimo-condominio-id', condominioAtivo?.toString() ?? '')
-    } catch {}
+    } catch {
+      // armazenamento local indisponivel: nao afeta o funcionamento
+    }
   }, [sessao, condominioAtivo])
 
   // Competencias do condominio ativo.
@@ -193,89 +195,37 @@ export function SessaoContexto({ children }) {
           if (vista) vista.temSaldo = true
         }
 
-        // 2. ADICIONAL: também incluir competencias que tenham lancamentos
-        // aprovados (extrato processado), mesmo sem balancete. Isso permite
-        // que o extrato analitico fique disponivel imediatamente apos a
-        // promocao e aprovacao do extrato, sem aguardar o balancete.
-        // A query filtram por condominioAtivo — isolamento por condomínio.
-        let lancamentosComCompetencia = {}
+        // 2. Meses com lancamentos efetivados (extrato aprovado), lidos pela VIEW
+        //    agregada. A tabela `lancamentos` nao e legivel pelo navegador (so as
+        //    views o sao); consultar a tabela falha em silencio e o mes some.
+        const mesesComLancamento = new Set()
         try {
-          const { data: lancamentos } = await supabase
-            .from('lancamentos')
-            .select('competencia_id')
-            .eq('condominio_id', condominioAtivo)
-            .eq('status', 'ativo')
-          if (lancamentos && lancamentos.length > 0) {
-            for (const l of lancamentos) {
-              const cid = l.competencia_id
-              if (!lancamentosComCompetencia[cid]) {
-                lancamentosComCompetencia[cid] = { ano: l.ano, mes: l.mes }
-                // Buscar also the competencia detail
-                const { data: comp } = await supabase
-                  .from('competencias')
-                  .select('ano, mes')
-                  .eq('id', cid)
-                  .single()
-                if (comp) {
-                  lancamentosComCompetencia[cid].ano = comp.ano
-                  lancamentosComCompetencia[cid].mes = comp.mes
-                }
-              }
-            }
+          const efetivados = await lerView(
+            'v_resultado_liquido',
+            'ano, mes, qtd_lancamentos',
+            { condominioId: condominioAtivo, limite: 1000 },
+          )
+          for (const r of efetivados || []) {
+            if (Number(r.qtd_lancamentos) > 0) mesesComLancamento.add(`${r.ano}-${r.mes}`)
           }
-        } catch (e) {
-          // Se der erro na query de lancamentos, continua sem esse adicional
-          // (nao quebra a funcionalidade principal de balancete)
+        } catch {
+          // Sem extrato efetivado (ou sem permissao): segue so com o balancete.
         }
+        if (!vivo) return
 
-        // 3. Compor a lista final: inclui-se tanto as competencias das views
-        //    (balancete) quanto as que têm lancamentos aprovados (extrato)
-        // TODAS as competencias foram filtradas por condominioAtivo — isolamento.
-        const vistasSet = new Set()
-        for (const linha of cobertura || []) {
-          vistasSet.add(linha.competencia_id)
-        }
-        for (const linha of saldos || []) {
-          vistasSet.add(linha.competencia_id)
-        }
-
+        // 3. Lista final: competencias do condominio ativo que tem balancete,
+        //    saldo OU lancamentos efetivados. Tudo ja filtrado por condominioAtivo.
         const lista = []
-        // Primeiro: competencias das views (com dados de balancete)
         for (const vista of vistas.values()) {
-          if (!vista.temDocumento && !vista.temSaldo) continue
-          const cid = vista.id
-          if (lancamentosComCompetencia[cid]) {
-            // Já tem do balancete, mas também tem dados de lancamento
-            lista.push({
-              id: cid,
-              ano: lancamentosComCompetencia[cid].ano !== undefined ? lancamentosComCompetencia[cid].ano : vista.ano,
-              mes: lancamentosComCompetencia[cid].mes !== undefined ? lancamentosComCompetencia[cid].mes : vista.mes,
-              dataInicio: vista.dataInicio,
-              dataFim: vista.dataFim,
-            })
-          } else if (vista.temDocumento || vista.temSaldo) {
-            lista.push({
-              id: vista.id,
-              ano: vista.ano,
-              mes: vista.mes,
-              dataInicio: vista.dataInicio,
-              dataFim: vista.dataFim,
-            })
-          }
-        }
-        // Depois: competencias que SO têm lancamentos aprovados (sem balancete)
-        for (const [cid, info] of Object.entries(lancamentosComCompetencia)) {
-          // Evitar duplicatas com competencias ja adicionadas
-          const jaExiste = lista.some((l) => l.id === cid)
-          if (!jaExiste) {
-            lista.push({
-              id: cid,
-              ano: info.ano,
-              mes: info.mes,
-              dataInicio: null,
-              dataFim: null,
-            })
-          }
+          const temLancamento = mesesComLancamento.has(`${vista.ano}-${vista.mes}`)
+          if (!vista.temDocumento && !vista.temSaldo && !temLancamento) continue
+          lista.push({
+            id: vista.id,
+            ano: vista.ano,
+            mes: vista.mes,
+            dataInicio: vista.dataInicio,
+            dataFim: vista.dataFim,
+          })
         }
         lista.sort((a, b) => (a.ano === b.ano ? a.mes - b.mes : a.ano - b.ano))
         setCompetencias(lista)

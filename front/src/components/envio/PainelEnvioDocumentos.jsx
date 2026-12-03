@@ -17,6 +17,7 @@ import { iniciarProcessamento } from '../../lib/processamento.js'
 import { lerArquivoExtrato } from '../../lib/leitorExtrato.js'
 import { useProcessamento } from '../../hooks/useProcessamento.js'
 import { usePromocaoAprovacao } from '../../hooks/usePromocaoAprovacao.js'
+import useFluxoAutomatico from '../../hooks/useFluxoAutomatico.js'
 import {
   decisoesParaAprovacao,
   detalhesPromocao,
@@ -144,6 +145,12 @@ export default function PainelEnvioDocumentos({
     erro: erroPromocaoAprovacao,
     resultados: resultadosPromocao,
   } = usePromocaoAprovacao({ aoAtualizar: recarregarProcessamento })
+  const { automatico, registrarFonte } = useFluxoAutomatico({
+    processamentos,
+    aberto,
+    podeAprovar: papeis.includes('auditor'),
+    aoAtualizar: recarregarProcessamento,
+  })
   const [motivosRejeicao, setMotivosRejeicao] = useState({})
   const [campos, setCampos] = useState({}) // tipo -> estado do campo
   const [fase, setFase] = useState('edição') // 'edição' | 'confirmando' | 'enviando' | 'resumo'
@@ -468,6 +475,8 @@ export default function PainelEnvioDocumentos({
             reprocessado: Boolean(resposta.reprocessado),
             mensagem: null,
           })
+          // Marca a fonte para o orquestrador unico acompanhar o processamento.
+          registrarFonte(resposta.id)
           // Dispara o processamento interno. Falha aqui nao desfaz o envio.
           try {
             const processado = await iniciarProcessamento(resposta.id)
@@ -603,7 +612,9 @@ export default function PainelEnvioDocumentos({
               <section className="envio__processamento" aria-label="Processamento automático">
                 <h4>Processamento dos documentos</h4>
                 <p className="envio__nota">
-                  Extração automática no backend. Isto NÃO aprova lançamentos e NÃO compila saldos.
+                  Extração automática no backend. Para extratos, o fluxo interno promove,
+                  aprova apenas os itens elegíveis e compila a competência. Itens ambíguos
+                  e desconhecidos continuam pendentes.
                 </p>
                 {erroProcessamento || erroPromocaoAprovacao ? (
                   <p className="envio__campo-erro" role="alert">{erroProcessamento || erroPromocaoAprovacao}</p>
@@ -621,9 +632,21 @@ export default function PainelEnvioDocumentos({
                       const marcados = selecionados[p.id] || []
                       const pendentes = itensPendentes(r.promocao)
                       const detalhes = detalhesPromocao(r.promocao)
+                      const auto = automatico[p.id]
+                      const autoAtivo = Boolean(auto?.executando || auto?.ok)
                       return (
                         <li key={p.id}>
                           <span><strong>{p.tipo_documento}</strong> — {p.status}</span>
+                          {automatico[p.id] ? (
+                            <span
+                              className={automatico[p.id].executando || automatico[p.id].ok ? 'envio__nota' : 'envio__aviso'}
+                              role="status"
+                            >
+                              {automatico[p.id].executando
+                                ? 'Processando automaticamente: promovendo, aprovando e compilando...'
+                                : automatico[p.id].mensagem}
+                            </span>
+                          ) : null}
                           <span>
                             extraídos: {p.registros_extraidos} | identificados: {identificados}
                             {' '}| reconhecidos: {p.registros_reconhecidos}
@@ -693,7 +716,7 @@ export default function PainelEnvioDocumentos({
                           ) : null}
                           {operavel ? (
                             <>
-                              {podePromover ? (
+                              {podePromover && !autoAtivo ? (
                                 <Botao
                                   tamanho="pequeno"
                                   carregando={promovendo === p.id}
@@ -720,7 +743,7 @@ export default function PainelEnvioDocumentos({
                                       {d.texto}
                                     </span>
                                   ))}
-                                  {podeAprovar ? (
+                                  {podeAprovar && !autoAtivo ? (
                                     <Botao
                                       tamanho="pequeno"
                                       variante="primario"
@@ -734,11 +757,11 @@ export default function PainelEnvioDocumentos({
                                     >
                                       Aprovar staging
                                     </Botao>
-                                  ) : (
+                                  ) : !podeAprovar ? (
                                     <span className="envio__nota">
                                       Somente o auditor deste condomínio pode aprovar staging.
                                     </span>
-                                  )}
+                                  ) : null}
                                 </>
                               ) : null}
                             </>

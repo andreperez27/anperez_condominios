@@ -3,6 +3,8 @@ import { chamarRpc, mensagemDeErro } from '../../lib/api.js'
 import { sha256EmHex, montarCaminho, validarArquivo } from '../../lib/envioDocumentos.js'
 import { enviarObjeto } from '../../lib/uploadObjeto.js'
 import { lerArquivoExtrato } from '../../lib/leitorExtrato.js'
+import { aprovarStaging } from '../../lib/promocaoAprovacao.js'
+import { avisarAtualizacaoFluxo } from '../../lib/atualizacaoFluxo.js'
 
 /* ============================================================================
    USE IMPORTAÇÃO DE EXTRATO — E6.8
@@ -140,24 +142,27 @@ export default function useImportacaoExtrato({ condominioId, competencias = [], 
       setErro('o RESUMO do extrato divergiu — a gravação foi bloqueada')
       return
     }
-    const competencia = competencias.find((c) => Number(c.ano) === dados.ano && Number(c.mes) === dados.mes)
-    if (!competencia?.competencia_id) {
-      setErro('competência não encontrada para este mês — a importação foi bloqueada')
-      return
-    }
+    // A competencia pode ainda nao existir (banco zerado): quem a cria e' a RPC
+    // de registro do arquivo, que devolve o id. A lista da sessao so serve de
+    // reserva; nao bloqueamos a importacao por ela.
+    const competenciaDaLista = competencias.find((c) => Number(c.ano) === dados.ano && Number(c.mes) === dados.mes)
 
-    setCarregando(true); setErro(null); setProgresso(0)
+    setCarregando(true); setErro(null); setMensagem(null); setProgresso(0)
+
+    // Declaradas FORA do try: o catch precisa saber ate onde o fluxo chegou.
+    let registro = null
+    let importacao = null
     try {
       const url = import.meta.env.VITE_SUPABASE_URL
       const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
       const extensao = arquivo.name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'xls'
       const caminho = montarCaminho(condominioId, dados.competencia, 'extrato', hash, extensao)
-      await enviarObjeto({
-        url, anonKey, token, caminho, arquivo,
-        aoProgresso: setProgresso,
-      })
 
-      const registro = await chamarRpc('fn_registrar_envio_documento', {
+      // 1) arquivo no Storage
+      await enviarObjeto({ url, anonKey, token, caminho, arquivo, aoProgresso: setProgresso })
+
+      // 2) registro da fonte (devolve o id da FONTE, nao da importacao)
+      registro = await chamarRpc('fn_registrar_envio_documento', {
         p_condominio_id: condominioId,
         p_tipo: 'extrato',
         p_nome_original: arquivo.name,
@@ -171,91 +176,108 @@ export default function useImportacaoExtrato({ condominioId, competencias = [], 
         throw new Error('o registro do arquivo não foi confirmado pelo banco')
       }
 
-      // ---------------------------------------------------------
-      // E6.8: Promocao automática dos lancamentos reconhecidos.
-      // Em vez de deixar o staging aguardando aprovacao explicita,
-      // promovemos automaticamente os lancamentos com alta confianca
-      // e registramos o resultado para o usuario.
-      // ---------------------------------------------------------
-      const classificadas = linhas.filter((l) => l.situacao === 'reconhecida')
-      const desconhecidas = linhas.filter((l) => l.situacao !== 'reconhecida')
-      const totalLancamentos = linhas.length
-      const reconhecidos = classificadas.length
+      const competenciaId = registro.competencia_id || competenciaDaLista?.competencia_id
+      if (!competenciaId) {
+        throw new Error('o banco não devolveu a competência deste extrato')
+      }
 
-      // Promocao automatica: aprova staging para lancamentos reconhecidos
-      // com boa confianca, então compila a competencia.
-      let aprovacao = null
-      if (reconhecidos > 0) {
-        const stagingIds = classificadas.map((l) => l.linha_origem)
-        const resposta = await chamarRpc('fn_aprovar_staging', {
-          p_importacao_id: registro.importacao_id,
-          p_staging_ids: stagingIds,
-          p_decisoes: {},
-        })
-        const aprovacaoObj = Array.isArray(resposta) ? resposta[0] : resposta
-        aprovacao = {
-          lancamentos_criados: (aprovacaoObj.lancamentos_criados || 0),
-          lancamentos_atualizados: (aprovacaoObj.lancamentos_atualizados || 0),
-          duplicatas_criadas: (aprovacaoObj.duplicatas_criadas || 0),
+      // 3) importacao: grava o STAGING e devolve importacao_id + ids de staging
+      importacao = await chamarRpc('fn_importar_extrato_web', {
+        p_condominio_id: condominioId,
+        p_fonte_id: registro.id,
+        p_competencia_id: competenciaId,
+        p_layout: dados.layout,
+        p_periodo_inicio: dados.periodoInicio,
+        p_periodo_fim: dados.periodoFim,
+        p_resumo: {
+          saldo_inicial: dados.resumo.saldo_inicial,
+          debito_total: dados.resumo.debito_total,
+          credito_total: dados.resumo.credito_total,
+          saldo_final: dados.resumo.saldo_final,
+        },
+        p_linhas: linhas.map((l) => ({
+          linha_origem: l.linha_origem,
+          texto_origem: l.texto_origem,
+          data_lancamento: l.data_lancamento,
+          data_vencimento: l.data_vencimento,
+          codigo_conta: l.codigo_conta,
+          descricao_conta: l.descricao_conta,
+          historico: l.historico,
+          documento: l.documento,
+          unidade_numero: l.unidade_numero,
+          valor: l.valor,
+          tipo_movimento: l.tipo_movimento,
+        })),
+      })
+      if (!importacao?.importacao_id) {
+        throw new Error('a importação não devolveu o identificador esperado')
+      }
+
+      // 4) aprovacao SOMENTE dos itens mapeados (reconhecidos). Os demais
+      //    ficam no staging como pendencia, nunca sao descartados.
+      const mapeados = Array.isArray(importacao.staging_ids_mapeados)
+        ? importacao.staging_ids_mapeados : []
+      let aprovacao = { lancamentos_criados: 0, lancamentos_atualizados: 0, duplicatas_criadas: 0 }
+      let avisoEtapa = null
+      if (mapeados.length > 0) {
+        try {
+          const ap = await aprovarStaging(importacao.importacao_id, mapeados)
+          aprovacao = {
+            lancamentos_criados: Number(ap.lancamentos_criados || 0),
+            lancamentos_atualizados: Number(ap.lancamentos_atualizados || 0),
+            duplicatas_criadas: Number(ap.duplicatas_criadas || 0),
+          }
+        } catch (e) {
+          avisoEtapa = `Os dados foram para o staging, mas a aprovação automática falhou: ${mensagemDeErro(e)}`
         }
       }
 
-      // Compilacao da competencia apos a promocao
+      // 5) compilacao da competencia (so se algo foi efetivado)
       let compilacao = null
-      if (aprovacao && aprovacao.lancamentos_criados > 0) {
-        const compilacaoResp = await chamarRpc('fn_compilar_competencia', {
-          p_competencia_id: competencia.competencia_id,
-        })
-        compilacao = {
-          status: compilacaoResp?.status || 'concluida',
-          mensagem: compilacaoResp?.mensagem || 'Compilacao concluida',
+      if ((aprovacao.lancamentos_criados + aprovacao.lancamentos_atualizados) > 0) {
+        try {
+          const bruto = await chamarRpc('fn_compilar_competencia', {
+            p_competencia_id: competenciaId,
+          })
+          const r = Array.isArray(bruto) ? bruto[0] : bruto
+          const ok = ['compilado', 'compilado_com_pendencias', 'concluido'].includes(r?.status)
+          compilacao = { status: ok ? 'concluida' : 'erro', mensagem: r?.erro || r?.status || '' }
+          if (!ok && !avisoEtapa) {
+            avisoEtapa = 'Os lançamentos foram efetivados, mas a compilação da competência não concluiu. Use a aba Conciliação para compilar.'
+          }
+        } catch (e) {
+          compilacao = { status: 'erro', mensagem: mensagemDeErro(e) }
+          if (!avisoEtapa) {
+            avisoEtapa = `Os lançamentos foram efetivados, mas a compilação falhou: ${mensagemDeErro(e)}`
+          }
         }
       }
 
+      const total = linhas.length
+      const pendentes = Array.isArray(importacao.staging_ids_pendentes)
+        ? importacao.staging_ids_pendentes.length : Math.max(total - mapeados.length, 0)
+      const texto = avisoEtapa
+        || (pendentes === 0
+          ? 'Importação concluída: todas as linhas foram efetivadas.'
+          : `Importação concluída: ${aprovacao.lancamentos_criados} lançamento(s) efetivado(s); ${pendentes} linha(s) aguardam classificação.`)
+
       setResultado({
-        ...registro,
-        lancamentos_criados: aprovacao?.lancamentos_criados ?? 0,
-        lancamentos_atualizados: aprovacao?.lancamentos_atualizados ?? 0,
-        duplicatas_criadas: aprovacao?.duplicatas_criadas ?? 0,
-        pendencias_criadas: resultado?.pendencias_criadas ?? 0,
-        codigos_nao_mapeados: desconhecidas.map((l) => l.codigo_conta).filter((c) => c).slice(0, 10),
+        ...importacao,
+        lancamentos_criados: aprovacao.lancamentos_criados,
+        lancamentos_atualizados: aprovacao.lancamentos_atualizados,
+        duplicatas_criadas: aprovacao.duplicatas_criadas,
         compilacao,
+        mensagem: texto,
+        aviso: Boolean(avisoEtapa),
       })
       setEtapa('resultado')
-
-      // Mensagem ao usuario baseada no resultado
-      const resumoItens = `${reconhecidos} de ${totalLancamentos} linhas reconhecidas`
-      if (reconhecidos === totalLancamentos) {
-        setMensagem('Importacao automatica concluida. Todos os lancamentos foram reconhecidos e efetivados.')
-      } else if (reconhecidos > 0) {
-        setMensagem(`Importacao automatica concluida. ${resumoItens}; lancamentos pendentes de classificacao foram preservados.`)
-      } else {
-        setMensagem('Importacao automatica concluida. Nenhum lancamento foi reconhecido automaticadamente; todas as linhas foram preservadas em pendencia para classificacao manual.')
-      }
-
-      // Atualizar indicadores disponíveis apos a compilacao
-      try {
-        await chamarRpc('fn_indicadores_competencia', {
-          p_competencia_id: competencia.competencia_id,
-        })
-      } catch {
-        // Ignorar erros de indicadores — nao bloqueiam a importacao
-      }
+      avisarAtualizacaoFluxo()
     } catch (e) {
-      setErro(mensagemDeErro(e))
-      // Em caso de erro na promocao automatica, ainda gravamos o staging
-      // para que o usuario possa tentar aprovacao manual depois
-      setResultado({
-        ...registro,
-        lancamentos_criados: 0,
-        lancamentos_atualizados: 0,
-        duplicatas_criadas: 0,
-        pendencias_criadas: 0,
-        codigos_nao_mapeados: [],
-        compilacao: { status: 'erro', mensagem: mensagemDeErro(e) },
-      })
-      setEtapa('resultado')
-      setMensagem('Importacao concluida com aviso. Alguns lancamentos puderam ser promovidos automaticamente. Revise as pendencias de classificacao.')
+      // Erro REAL, com o ponto em que parou. Nada de "sucesso com aviso".
+      const ponto = !registro ? 'no envio do arquivo'
+        : !importacao ? 'ao gravar o staging da importação'
+        : 'após a importação'
+      setErro(`Falha ${ponto}: ${mensagemDeErro(e)}`)
     } finally {
       setCarregando(false)
     }
